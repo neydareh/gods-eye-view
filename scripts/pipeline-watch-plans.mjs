@@ -52,7 +52,7 @@ export function dependencies(cell) {
 export function parseTracker(markdown) {
   const rows = new Map();
   for (const line of markdown.split(/\r?\n/)) {
-    if (!/^\s*\|\s*PW-/.test(line)) continue;
+    if (!/^\s*\|\s*PW-W\d+-\d{3}\s*\|/.test(line)) continue;
     const cells = line
       .trim()
       .slice(1, -1)

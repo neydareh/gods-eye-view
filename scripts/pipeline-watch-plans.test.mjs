@@ -36,6 +36,16 @@ test('enforces tracker identity and expands dependency ranges', () => {
   );
 });
 
+test('ignores PRD requirement mapping rows outside the work-item table', () => {
+  const requirement =
+    '| PW-SEG-01 | P0 | PW-W5-001, PW-W5-002, PW-W1-001 | Route and segment records, map layer, fixture geometry. |';
+
+  const rows = parseTracker(row + '\n' + requirement);
+
+  assert.equal(rows.size, 1);
+  assert.equal(rows.get(id).title, 'Show last review time.');
+});
+
 // Simulate just the Codex CLI response. The actual CLI entry point, tracker,
 // source validation, app-fragment extraction and filesystem writes run normally.
 test(

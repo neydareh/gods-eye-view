@@ -26,6 +26,7 @@ test('imports an approved GeoJSON LineString into validated records', () => {
   assert.equal(result.pipeline.id, fixture.pipeline.id);
   assert.equal(result.segment.id, fixture.segments[0].id);
   assert.equal(result.pipeline.coordinateReference, 'EPSG:4326');
+  assert.equal(result.segment.coordinateReference, 'EPSG:4326');
   assert.deepEqual(result.segment.geometry, fixture.segments[0].geometry);
   assert.equal(clock.timestamp(), '2026-11-23T18:00:00.000Z');
 });
@@ -43,6 +44,7 @@ test('imports GeoJSON MultiLineString and KML LineString coordinates', () => {
   assert.equal(kml.format, 'kml');
   assert.deepEqual(kml.segment.geometry.coordinates, [[-96.7, 30.45, 0], [-96.6, 30.55, 0]]);
   assert.equal(kml.pipeline.id, base.routeId);
+  assert.equal(kml.segment.coordinateReference, 'EPSG:4326');
 });
 
 test('rejects unapproved, malformed, and unsupported sources clearly', () => {

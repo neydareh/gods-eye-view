@@ -1,0 +1,29 @@
+{
+  "pipeline": {
+    "schemaVersion": 1,
+    "id": "pipe-practice-001",
+    "name": "Practice Synthetic Route",
+    "operator": "Pipeline Watch Fixtures",
+    "product": "crude_oil",
+    "countries": ["US"],
+    "regions": ["texas"],
+    "route": { "type": "LineString", "coordinates": [[-96.7, 30.45], [-96.6, 30.55]] },
+    "timezone": "America/Chicago",
+    "status": "active",
+    "riskLevel": "medium",
+    "visibilityPolicy": "private",
+    "source": { "kind": "fixture", "id": "practice-route" },
+    "updatedAt": "2026-11-23T18:00:00.000Z"
+  },
+  "segments": [{
+    "id": "seg-practice-001-a",
+    "pipelineId": "pipe-practice-001",
+    "name": "Practice Synthetic Segment A",
+    "geometry": { "type": "LineString", "coordinates": [[-96.7, 30.45], [-96.6, 30.55]] },
+    "segmentType": "remote_right_of_way",
+    "riskLevel": "medium",
+    "status": "active",
+    "visibility": "private",
+    "metadata": { "fixture": true, "provenance": "synthetic" }
+  }]
+}

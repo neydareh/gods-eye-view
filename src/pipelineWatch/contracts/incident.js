@@ -70,6 +70,8 @@ export function validateIncident(incident) {
   timestamp(incident.createdAt, 'createdAt');
   text(incident.recommendedAction, 'recommendedAction');
   if (!object(incident.audit)) fail('record_required', 'audit', 'audit must be an object');
+  id(incident.audit.createdBy, 'audit.createdBy');
+  timestamp(incident.audit.createdAt, 'audit.createdAt');
   return incident;
 }
 

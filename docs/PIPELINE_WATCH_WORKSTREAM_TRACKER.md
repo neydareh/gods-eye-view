@@ -46,8 +46,8 @@ If a task grows beyond that size, split it into a new child task before continui
 
 | Workstream | Scope                                 | Current status | Ready work          | Primary owner          |
 | ---------- | ------------------------------------- | -------------- | ------------------- | ---------------------- |
-| W0         | Domain contracts and validation       | `PLANNED`      | `PW-W0-001`         | Coordinator / platform |
-| W1         | Fixtures, simulators, and replay      | `PLANNED`      | After `PW-W0-002`   | Test infrastructure    |
+| W0         | Domain contracts and validation       | `PLANNED`      | `PW-W0-004`         | Coordinator / platform |
+| W1         | Fixtures, simulators, and replay      | `PLANNED`      | `PW-W1-001`         | Test infrastructure    |
 | W2         | Future persistent edge boundary       | `DEFERRED`     | None                | Future platform owner  |
 | W3         | Source adapters                       | `PLANNED`      | After W0/W1         | Integrations           |
 | W4         | Analytics and correlation             | `PLANNED`      | After W0/W1         | Detection / data       |
@@ -106,8 +106,8 @@ For parallel agent work, use one branch/worktree per task or per disjoint task g
 | ID        | Task                                             | Depends on             | Primary write scope                          | Done when and verify                                                                                                                                  | Status    |
 | --------- | ------------------------------------------------ | ---------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | PW-W0-001 | Add shared schema version and enum constants.    | None                   | `src/pipelineWatch/contracts/version.js`     | Constants cover source kinds, incident states, review decisions, and response states; run `node --test src/pipelineWatch/contracts/version.test.mjs`. | `DONE`    |
-| PW-W0-002 | Define Pipeline and Segment records.             | W0-001                 | `src/pipelineWatch/contracts/pipeline.js`    | Records validate IDs, geometry, status, visibility, and segment ownership; add unit tests.                                                            | `PLANNED` |
-| PW-W0-003 | Define Observation record.                       | W0-001                 | `src/pipelineWatch/contracts/observation.js` | Camera, thermal, SCADA, drone, and health observations share one validated shape; add unit tests.                                                     | `PLANNED` |
+| PW-W0-002 | Define Pipeline and Segment records.             | W0-001                 | `src/pipelineWatch/contracts/pipeline.js`    | Records validate IDs, geometry, status, visibility, and segment ownership; add unit tests.                                                            | `DONE`    |
+| PW-W0-003 | Define Observation record.                       | W0-001                 | `src/pipelineWatch/contracts/observation.js` | Camera, thermal, SCADA, drone, and health observations share one validated shape; add unit tests.                                                     | `DONE`    |
 | PW-W0-004 | Define Evidence record.                          | W0-001                 | `src/pipelineWatch/contracts/evidence.js`    | Frame, clip, thermal matrix, SCADA payload, drone media, and field photo references validate; add unit tests.                                         | `PLANNED` |
 | PW-W0-005 | Define Incident and Review records.              | W0-002, W0-003, W0-004 | `src/pipelineWatch/contracts/incident.js`    | State transitions, reviewer fields, severity, source references, and audit fields validate; add state-machine tests.                                  | `PLANNED` |
 | PW-W0-006 | Define DispatchApproval and DispatchJob records. | W0-001, W0-005         | `src/pipelineWatch/contracts/dispatch.js`    | Approval records include incident, operator, time, and reason. Jobs require an approval reference and idempotency key; add unit tests. | `PLANNED` |

@@ -1,0 +1,27 @@
+{
+  "fixtureId": "practice-spill-001",
+  "observation": {
+    "schemaVersion": 1,
+    "id": "obs-practice-spill-001",
+    "source": { "kind": "camera", "sourceId": "camera-practice-001", "edgeSiteId": "edge-practice-001" },
+    "pipelineId": "pipe-practice-001",
+    "segmentId": "seg-practice-001-a",
+    "capturedAt": "2026-11-23T18:00:10.000Z",
+    "receivedAt": "2026-11-23T18:00:12.000Z",
+    "type": "liquid",
+    "confidence": 0.89,
+    "location": { "lat": 30.5, "lon": -96.65 },
+    "evidence": ["evidence-practice-spill-frame-001"],
+    "attributes": { "label": "possible_spill", "scenario": "possible_spill", "surface": "right_of_way" },
+    "provenance": { "fixtureId": "practice-spill-001", "modelVersion": "spill-fixture-1" }
+  },
+  "evidence": {
+    "schemaVersion": 1,
+    "id": "evidence-practice-spill-frame-001",
+    "kind": "frame",
+    "locator": "fixture://camera/practice-spill-frame-001.jpg",
+    "sourceId": "camera-practice-001",
+    "capturedAt": "2026-11-23T18:00:10.000Z",
+    "provenance": { "fixtureId": "practice-spill-001", "redacted": false }
+  }
+}

@@ -8,10 +8,16 @@ const observation = { schemaVersion: 1, id: 'adapter-observation-001', source: {
 test('supports repeated start/stop, health reporting, and valid observations', () => {
   const clock = createFixtureClock('2026-11-23T18:00:00.000Z'); const received = [];
   const adapter = createSourceAdapter({ id: 'camera-adapter-001', source: { kind: 'camera', sourceId: 'camera-practice-001' }, clock });
-  const unsubscribe = adapter.subscribe((value) => received.push(value));
-  assert.equal(adapter.health().state, 'stopped'); adapter.start(); clock.advance(1000); adapter.stop(); adapter.start();
-  const emitted = adapter.emit(observation); unsubscribe();
-  assert.equal(emitted.id, observation.id); assert.equal(received.length, 1); assert.equal(adapter.health().state, 'healthy'); assert.equal(adapter.health().startedAt, '2026-11-23T18:00:01.000Z');
+  adapter.subscribe((value) => received.push(`old:${value.id}`));
+  assert.equal(adapter.health().state, 'stopped'); adapter.start();
+  const first = adapter.emit(observation);
+  clock.advance(1000); adapter.stop(); adapter.start();
+  adapter.emit({ ...observation, id: 'adapter-observation-after-restart-001' });
+  assert.equal(received.length, 1); assert.equal(first.id, observation.id);
+  adapter.subscribe((value) => received.push(`new:${value.id}`));
+  const emitted = adapter.emit({ ...observation, id: 'adapter-observation-fresh-subscription-001' });
+  assert.equal(emitted.id, 'adapter-observation-fresh-subscription-001'); assert.deepEqual(received, ['old:adapter-observation-001', 'new:adapter-observation-fresh-subscription-001']);
+  assert.equal(adapter.health().state, 'healthy'); assert.equal(adapter.health().startedAt, '2026-11-23T18:00:01.000Z');
 });
 
 test('reports unavailable sources without requiring an observation', () => {

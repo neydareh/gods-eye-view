@@ -23,7 +23,7 @@ export function createSourceAdapter({ id, source, clock = createFixtureClock(), 
   }
   const health = () => ({ adapterId: id, sourceId: source.sourceId, state, reason, startedAt, stoppedAt, checkedAt: clock.timestamp() });
   const start = () => { state = 'healthy'; reason = null; startedAt = clock.timestamp(); stoppedAt = null; return health(); };
-  const stop = () => { state = 'stopped'; stoppedAt = clock.timestamp(); return health(); };
+  const stop = () => { subscribers.clear(); state = 'stopped'; stoppedAt = clock.timestamp(); return health(); };
   const setHealth = (nextState, nextReason = null) => {
     if (!SOURCE_ADAPTER_STATES.includes(nextState) || nextState === 'starting' || nextState === 'stopped') throw new SourceAdapterError('health_state_invalid', 'health state must be healthy, degraded, or unavailable');
     state = nextState; reason = nextReason; return health();

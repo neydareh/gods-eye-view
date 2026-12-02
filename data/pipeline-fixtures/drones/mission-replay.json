@@ -1,0 +1,19 @@
+{
+  "fixtureId": "drone-mission-replay-001",
+  "missionId": "mission-practice-001",
+  "incidentId": "incident-practice-spill-001",
+  "pipelineId": "pipe-practice-001",
+  "segmentId": "seg-practice-001-a",
+  "media": { "id": "drone-media-practice-001", "locator": "fixture://drone/practice-spill.mp4", "capturedAt": "2026-11-23T18:00:40.000Z" },
+  "events": [
+    { "id": "drone-event-requested-001", "state": "requested", "occurredAt": "2026-11-23T18:00:00.000Z" },
+    { "id": "drone-event-accepted-001", "state": "accepted", "occurredAt": "2026-11-23T18:00:05.000Z" },
+    { "id": "drone-event-launched-001", "state": "launched", "occurredAt": "2026-11-23T18:00:15.000Z" },
+    { "id": "drone-event-failed-001", "state": "failed", "occurredAt": "2026-11-23T18:01:00.000Z" },
+    { "id": "drone-event-requested-002", "state": "requested", "occurredAt": "2026-11-23T18:02:00.000Z" },
+    { "id": "drone-event-accepted-002", "state": "accepted", "occurredAt": "2026-11-23T18:02:05.000Z" },
+    { "id": "drone-event-launched-002", "state": "launched", "occurredAt": "2026-11-23T18:02:15.000Z" },
+    { "id": "drone-event-completed-001", "state": "completed", "occurredAt": "2026-11-23T18:03:00.000Z", "callbackId": "callback-completed-001" },
+    { "id": "drone-event-completed-duplicate-001", "state": "completed", "occurredAt": "2026-11-23T18:03:01.000Z", "callbackId": "callback-completed-001", "duplicateOf": "drone-event-completed-001" }
+  ]
+}

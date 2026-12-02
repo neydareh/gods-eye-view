@@ -11,12 +11,15 @@ function load() {
 
 test('validates one pre-labeled possible-spill observation and its evidence', () => {
   const { fixture, observation, evidence } = load();
+  assert.equal(observation.id, 'obs-practice-spill-001');
+  assert.equal(evidence.id, 'evidence-practice-spill-frame-001');
   assert.equal(observation.attributes.label, 'possible_spill');
   assert.equal(observation.segmentId, 'seg-practice-001-a');
   assert.equal(observation.evidence[0], evidence.id);
   assert.equal(evidence.sourceId, observation.source.sourceId);
-  assert.equal(evidence.capturedAt, observation.capturedAt);
-  assert.equal(fixture.observation.id, 'obs-practice-spill-001');
+  assert.equal(observation.capturedAt, '2026-11-23T18:00:10.000Z');
+  assert.equal(evidence.capturedAt, '2026-11-23T18:00:10.000Z');
+  assert.equal(fixture.observation.id, observation.id);
 });
 
 test('keeps observation, evidence, segment, and timestamps stable across reloads', () => {

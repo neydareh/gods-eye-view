@@ -15,6 +15,18 @@ test('replays timestamps in stable order and preserves ties by input order', () 
   assert.deepEqual(seen.events.map((event) => event.at), ['2026-11-23T18:00:01.000Z', '2026-11-23T18:00:05.000Z', '2026-11-23T18:00:05.000Z', '2026-11-23T18:00:10.000Z']);
 });
 
+test('produces identical output for differently shuffled inputs with the same tie order', () => {
+  const firstInput = [
+    { id: 'late', sourceTimestamp: '2026-11-23T18:00:10.000Z' },
+    { id: 'tie-first', sourceTimestamp: '2026-11-23T18:00:05.000Z' },
+    { id: 'tie-second', sourceTimestamp: '2026-11-23T18:00:05.000Z' },
+    { id: 'early', sourceTimestamp: '2026-11-23T18:00:01.000Z' },
+  ];
+  const shuffledInput = [firstInput[1], firstInput[3], firstInput[0], firstInput[2]];
+  const run = (input) => runReplay(input, (event, clock) => ({ id: event.id, at: clock.timestamp() }), { clock: createFixtureClock('2026-11-23T18:00:00.000Z') });
+  assert.deepEqual(run(firstInput), run(shuffledInput));
+});
+
 test('accepts a partial source set and an empty input without wall-clock dependence', () => {
   const clock = createFixtureClock('2026-11-23T18:00:00.000Z');
   assert.deepEqual(runReplay([], () => { throw new Error('must not run'); }, { clock }), { events: [], timestamp: '2026-11-23T18:00:00.000Z' });

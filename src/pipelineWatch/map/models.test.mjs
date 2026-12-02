@@ -7,10 +7,15 @@ const fixture = { id: 'pipe-model-001', name: 'Model Route', operator: 'Fixture'
 const segment = { id: 'seg-model-001-a', pipelineId: fixture.id, name: 'Model Segment', geometry: fixture.route, segmentType: 'remote_right_of_way', riskLevel: 'medium', status: 'active' };
 
 test('loads route and segment metadata with current freshness', () => {
-  const pipeline = createPipelineModel(createPipeline(fixture), { now: '2026-11-23T18:30:00.000Z', maxAgeMs: 3_600_000 });
-  const model = createSegmentModel(createSegment(segment, createPipeline(fixture)), createPipeline(fixture), { now: '2026-11-23T18:30:00.000Z', maxAgeMs: 3_600_000 });
-  assert.equal(pipeline.id, fixture.id); assert.equal(pipeline.visibilityPolicy, 'public'); assert.deepEqual(pipeline.source, fixture.source); assert.equal(pipeline.freshness.status, 'current');
-  assert.equal(model.id, segment.id); assert.equal(model.pipelineId, fixture.id); assert.equal(model.freshness.status, 'current');
+  const options = { now: '2026-11-23T18:30:00.000Z', maxAgeMs: 3_600_000 };
+  const pipelineRecord = createPipeline(fixture); const segmentRecord = createSegment(segment, pipelineRecord);
+  const pipeline = createPipelineModel(pipelineRecord, options);
+  const model = createSegmentModel(segmentRecord, pipelineRecord, options);
+  assert.equal(pipeline.id, fixture.id); assert.deepEqual(pipeline.route, fixture.route); assert.equal(pipeline.visibilityPolicy, 'public'); assert.deepEqual(pipeline.source, fixture.source); assert.equal(pipeline.freshness.status, 'current');
+  assert.equal(model.id, segment.id); assert.equal(model.pipelineId, fixture.id); assert.deepEqual(model.geometry, segment.geometry); assert.equal(model.visibilityPolicy, 'public'); assert.deepEqual(model.source, fixture.source); assert.equal(model.freshness.status, 'current');
+  const repeatPipeline = createPipelineModel(createPipeline(fixture), options);
+  const repeatModel = createSegmentModel(createSegment(segment, createPipeline(fixture)), createPipeline(fixture), options);
+  assert.deepEqual({ pipeline, model }, { pipeline: repeatPipeline, model: repeatModel });
 });
 
 test('marks expired sources and omits unauthorized protected routes', () => {

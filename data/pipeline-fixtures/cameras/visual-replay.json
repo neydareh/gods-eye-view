@@ -1,0 +1,12 @@
+{
+  "fixtureId": "camera-replay-practice-001",
+  "source": { "kind": "camera", "sourceId": "camera-practice-001", "edgeSiteId": "edge-practice-001" },
+  "pipelineId": "pipe-practice-001",
+  "segmentId": "seg-practice-001-a",
+  "scenes": [
+    { "id": "camera-scene-normal-001", "label": "normal", "capturedAt": "2026-11-23T18:00:00.000Z", "type": "health", "confidence": 0.99, "evidenceId": "evidence-camera-frame-001" },
+    { "id": "camera-scene-intrusion-001", "label": "intrusion", "capturedAt": "2026-11-23T18:00:10.000Z", "type": "person", "confidence": 0.94, "evidenceId": "evidence-camera-frame-002" },
+    { "id": "camera-scene-loitering-001", "label": "loitering", "capturedAt": "2026-11-23T18:00:20.000Z", "type": "person", "confidence": 0.88, "evidenceId": "evidence-camera-frame-003" },
+    { "id": "camera-scene-nuisance-001", "label": "nuisance", "capturedAt": "2026-11-23T18:00:30.000Z", "type": "vehicle", "confidence": 0.73, "evidenceId": "evidence-camera-frame-004" }
+  ]
+}

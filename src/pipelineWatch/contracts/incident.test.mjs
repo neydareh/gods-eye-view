@@ -22,13 +22,40 @@ test('applies valid reviews without changing response state', () => {
   assert.equal(acknowledged.state, 'acknowledged'); assert.equal(acknowledged.responseState, 'not_dispatched'); assert.equal(acknowledged.reviews.length, 1);
 });
 
-test('preserves earlier reviews when a later review reopens the case', () => {
+test('preserves review history through confirmation', () => {
   const first = createReview({ schemaVersion: 1, id: 'review-ack-001', incidentId: incidentInput.id, reviewer: 'operator-1', decision: 'acknowledge', reason: 'Investigating source evidence', reviewedAt: '2026-11-23T18:01:00.000Z' });
   const second = createReview({ schemaVersion: 1, id: 'review-confirm-001', incidentId: incidentInput.id, reviewer: 'operator-2', decision: 'confirm', reason: 'Evidence confirmed', reviewedAt: '2026-11-23T18:02:00.000Z' });
   const acknowledged = applyReview(incidentInput, first);
   const confirmed = applyReview(acknowledged, second);
   assert.deepEqual(confirmed.reviews.map((review) => review.id), ['review-ack-001', 'review-confirm-001']);
   assert.equal(confirmed.responseState, 'not_dispatched');
+});
+
+test('reopens a confirmed incident while preserving every review', () => {
+  const reviews = [
+    createReview({ schemaVersion: 1, id: 'review-reopen-ack-001', incidentId: incidentInput.id, reviewer: 'operator-1', decision: 'acknowledge', reason: 'Investigating source evidence', reviewedAt: '2026-11-23T18:01:00.000Z' }),
+    createReview({ schemaVersion: 1, id: 'review-reopen-confirm-001', incidentId: incidentInput.id, reviewer: 'operator-2', decision: 'confirm', reason: 'Evidence confirmed', reviewedAt: '2026-11-23T18:02:00.000Z' }),
+    createReview({ schemaVersion: 1, id: 'review-reopen-more-001', incidentId: incidentInput.id, reviewer: 'operator-3', decision: 'more_review', reason: 'Requesting additional evidence', reviewedAt: '2026-11-23T18:03:00.000Z' }),
+  ];
+  const acknowledged = applyReview(incidentInput, reviews[0]);
+  const confirmed = applyReview(acknowledged, reviews[1]);
+  const reopened = applyReview(confirmed, reviews[2]);
+
+  assert.equal(reopened.state, 'more_review');
+  assert.deepEqual(reopened.reviews.map((review) => review.id), reviews.map((review) => review.id));
+  assert.equal(reopened.responseState, 'not_dispatched');
+});
+
+test('reopens an escalated incident while preserving review history', () => {
+  const acknowledge = createReview({ schemaVersion: 1, id: 'review-escalated-ack-001', incidentId: incidentInput.id, reviewer: 'operator-1', decision: 'acknowledge', reason: 'Investigating source evidence', reviewedAt: '2026-11-23T18:01:00.000Z' });
+  const escalate = createReview({ schemaVersion: 1, id: 'review-escalated-escalate-001', incidentId: incidentInput.id, reviewer: 'operator-2', decision: 'escalate', reason: 'Requires supervisor review', reviewedAt: '2026-11-23T18:02:00.000Z' });
+  const reopen = createReview({ schemaVersion: 1, id: 'review-escalated-more-001', incidentId: incidentInput.id, reviewer: 'operator-3', decision: 'more_review', reason: 'Requesting additional evidence', reviewedAt: '2026-11-23T18:03:00.000Z' });
+  const escalated = applyReview(applyReview(incidentInput, acknowledge), escalate);
+  const reopened = applyReview(escalated, reopen);
+
+  assert.equal(reopened.state, 'more_review');
+  assert.deepEqual(reopened.reviews.map((review) => review.id), [acknowledge.id, escalate.id, reopen.id]);
+  assert.equal(reopened.responseState, 'not_dispatched');
 });
 
 test('rejects invalid state transitions and malformed review fields', () => {

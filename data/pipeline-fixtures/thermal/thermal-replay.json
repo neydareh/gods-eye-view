@@ -1,0 +1,12 @@
+{
+  "fixtureId": "thermal-replay-practice-001",
+  "source": { "kind": "thermal", "sourceId": "thermal-practice-001", "edgeSiteId": "edge-practice-001" },
+  "pipelineId": "pipe-practice-001",
+  "segmentId": "seg-practice-001-a",
+  "pairedVisual": { "observationId": "obs-practice-visual-001", "capturedAt": "2026-11-23T18:00:00.000Z", "evidenceId": "evidence-camera-frame-001" },
+  "calibration": { "units": "celsius", "emissivity": 0.95, "referenceTemperature": 20, "sensorModel": "fixture-radiometric-1" },
+  "scenarios": [
+    { "id": "thermal-normal-001", "label": "normal", "capturedAt": "2026-11-23T18:00:00.000Z", "matrix": [[20.1, 20.3, 20.2], [20.0, 20.4, 20.2]] },
+    { "id": "thermal-spill-001", "label": "possible_spill", "capturedAt": "2026-11-23T18:00:10.000Z", "matrix": [[20.2, 31.8, 20.3], [20.1, 30.9, 20.2]] }
+  ]
+}

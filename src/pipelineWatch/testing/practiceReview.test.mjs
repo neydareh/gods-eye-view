@@ -12,5 +12,9 @@ test('resolves repeated observations to one reviewed incident and confirms once'
   const replayed = confirmPracticeReview(confirmed, first.incidents[0].id, { operator: 'operator-1', reason: 'Evidence confirmed', reviewedAt: '2026-11-23T18:02:00.000Z' });
   assert.equal(repeated.incidents.length, 1); assert.equal(confirmed.incidents.length, 1);
   assert.deepEqual(confirmed.incidents[0].reviews.map((review) => review.id), ['review-obs-practice-spill-001', 'review-confirm-incident-obs-practice-spill-001']);
+  const confirmation = confirmed.incidents[0].reviews[1];
+  assert.equal(confirmation.reviewer, 'operator-1'); assert.equal(confirmation.reason, 'Evidence confirmed');
+  assert.equal(confirmation.reviewedAt, '2026-11-23T18:02:00.000Z');
+  assert.deepEqual(repeated.incidents[0].evidenceIds, observation.evidenceIds);
   assert.deepEqual(replayed, confirmed); assert.deepEqual(confirmed.dispatches, []);
 });

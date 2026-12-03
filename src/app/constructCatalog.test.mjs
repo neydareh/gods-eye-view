@@ -2,8 +2,9 @@ import { createSurfaceServices } from './surfaceServices.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApplicationCatalog } from './constructCatalog.js';
+import { createApplicationData } from './data.js';
 import { createStandaloneLayerSources } from '../standalone/layerSources.js';
-import { catalogControlServices } from './catalog.js';
+import { catalogControlServices, createLayerCatalog } from './catalog.js';
 import { LayerLifecycle } from '../data/lifecycle.js';
 
 function fixtureSources(ids, calls) {
@@ -39,7 +40,8 @@ test('catalogs construct distinct layers and classification from their supplied 
     signal: b.signal,
     surface: fixtureSurface(b.signal),
   });
-  assert.equal(first.layers.length, 29);
+  assert.equal(first.layers.length, 30);
+  assert.ok(first.get('pipeline-watch-routes'), 'Pipeline Watch routes are registered');
   assert.ok(first.get('local-adsb'), 'Local ADS-B is registered');
   assert.deepEqual(
     first.metadata.find(({ id }) => id === 'local-adsb'),
@@ -131,6 +133,53 @@ test('invalid or already cancelled construction fails before classification can 
       }),
     { name: 'AbortError' },
   );
+});
+
+test('application data path registers Pipeline Watch routes and hides private geometry without authorization', async (t) => {
+  const previousDocument = globalThis.document;
+  globalThis.document = {
+    getElementById: () => null,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  t.after(() => {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  });
+  async function startRouteCatalog(pipelineRoutesAuthorized) {
+    const lifetime = new AbortController();
+    t.after(() => lifetime.abort());
+    const fullCatalog = createApplicationCatalog({
+      sources: createStandaloneLayerSources(),
+      signal: lifetime.signal,
+      surface: fixtureSurface(lifetime.signal),
+      pipelineRoutesAuthorized,
+    });
+    const catalog = createLayerCatalog(
+      [fullCatalog.get('pipeline-watch-routes')],
+      [{ id: 'pipeline-watch-routes', disposition: 'enabled-only' }],
+    );
+    const dataSources = {
+      values: [],
+      add(source) { this.values.push(source); return Promise.resolve(source); },
+      remove(source) { const index = this.values.indexOf(source); if (index >= 0) this.values.splice(index, 1); return true; },
+    };
+    const releases = [];
+    const { dataManager } = createApplicationData({
+      scene: { viewer: { dataSources } },
+      controls: { styleManager: { attachDataManager() {} } },
+      catalog,
+      defer: (release) => releases.push(release),
+    });
+    assert.ok(dataManager.layers.has('pipeline-watch-routes'));
+    await dataManager.setEnabled('pipeline-watch-routes', true);
+    const entityCount = dataSources.values[0]?.entities.values.length ?? 0;
+    for (const release of releases.reverse()) await release();
+    return entityCount;
+  }
+
+  assert.equal(await startRouteCatalog(true), 1, 'authorized route renders through the application data path');
+  assert.equal(await startRouteCatalog(false), 0, 'private route is absent without authorization');
 });
 
 function fixtureSurface(signal) {

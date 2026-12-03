@@ -1,0 +1,141 @@
+import * as Cesium from 'cesium';
+import practiceRoute from '../../../data/pipeline-fixtures/routes/practice-route.json' with { type: 'json' };
+import { createRouteLayer } from '../../pipelineWatch/map/routes.js';
+import { validatePipeline, validateSegment } from '../../pipelineWatch/contracts/pipeline.js';
+import { overlayHost as defaultOverlayHost } from './overlayHost.js';
+
+export const PIPELINE_ROUTES_LAYER_ID = 'pipeline-watch-routes';
+
+function practiceRouteSource() {
+  const pipeline = Object.freeze({ ...practiceRoute.pipeline });
+  const segments = Object.freeze(practiceRoute.segments.map((segment) => Object.freeze({ ...segment })));
+  validatePipeline(pipeline);
+  for (const segment of segments) validateSegment(segment, pipeline);
+  return Object.freeze({
+    label: 'Pipeline Watch practice route',
+    getSnapshot: async () => ({ pipelines: [pipeline], segments }),
+  });
+}
+
+function positionsForGeometry(geometry) {
+  const lines = geometry.type === 'MultiLineString' ? geometry.coordinates : [geometry.coordinates];
+  return lines.flatMap((line) => Cesium.Cartesian3.fromDegreesArray(line.flat()));
+}
+
+function firstCoordinate(geometry) {
+  return geometry.type === 'MultiLineString'
+    ? geometry.coordinates[0][0]
+    : geometry.coordinates[0];
+}
+
+/** Register Pipeline Watch route geometry with the application's real layer lifecycle. */
+export function createApplicationPipelineRoutes({
+  source = practiceRouteSource(),
+  authorized = true,
+  overlayHost = defaultOverlayHost,
+} = {}) {
+  if (typeof source?.getSnapshot !== 'function')
+    throw new TypeError('Pipeline routes require a snapshot source');
+  let viewer = null;
+  let dataSource = null;
+  let routeLayer = null;
+  let enabled = false;
+  let count = 0;
+  let lastUpdate = null;
+  let error = null;
+
+  const publishOverlay = (entities) => {
+    const entries = entities.map((entity) => ({
+      id: entity.id,
+      position: Cesium.Cartesian3.fromDegrees(...firstCoordinate(entity.geometry)),
+      variant: 'label',
+      title: entity.pipelineId,
+      details: [entity.source?.id || 'pipeline geometry'],
+      accessibilityLabel: `${entity.pipelineId} pipeline route`,
+      protected: entity.visibilityPolicy === 'private',
+    }));
+    overlayHost.setEntries(PIPELINE_ROUTES_LAYER_ID, entries, {
+      visible: enabled,
+      collisionCapacity: 32,
+    });
+    overlayHost.setVisible(PIPELINE_ROUTES_LAYER_ID, enabled);
+  };
+
+  const layer = {
+    id: PIPELINE_ROUTES_LAYER_ID,
+    name: 'Pipeline Watch Routes',
+    icon: '⌁',
+    source: source.label,
+    updateInterval: 0,
+
+    init(nextViewer) {
+      viewer = nextViewer;
+      dataSource = new Cesium.CustomDataSource(PIPELINE_ROUTES_LAYER_ID);
+      dataSource.show = false;
+      viewer.dataSources.add(dataSource);
+    },
+
+    enable(nextViewer = viewer) {
+      enabled = true;
+      if (dataSource) dataSource.show = true;
+      return this.update(nextViewer);
+    },
+
+    disable() {
+      enabled = false;
+      if (dataSource) dataSource.show = false;
+      overlayHost.clearSource(PIPELINE_ROUTES_LAYER_ID);
+      overlayHost.setVisible(PIPELINE_ROUTES_LAYER_ID, false);
+    },
+
+    async update(nextViewer = viewer) {
+      if (!dataSource || !enabled) return false;
+      try {
+        const snapshot = await source.getSnapshot();
+        routeLayer = createRouteLayer({
+          pipelines: snapshot.pipelines,
+          segments: snapshot.segments,
+          authorized,
+        });
+        dataSource.entities.removeAll();
+        const entities = routeLayer.entities();
+        for (const entity of entities) {
+          dataSource.entities.add({
+            id: entity.id,
+            pipelineId: entity.pipelineId,
+            polyline: {
+              positions: positionsForGeometry(entity.geometry),
+              width: 3,
+              clampToGround: true,
+              material: Cesium.Color.CYAN,
+            },
+          });
+        }
+        count = entities.length;
+        lastUpdate = new Date().toISOString();
+        error = null;
+        publishOverlay(entities);
+        nextViewer?.scene?.requestRender?.();
+        return true;
+      } catch (caught) {
+        error = caught;
+        return false;
+      }
+    },
+
+    destroy(nextViewer = viewer) {
+      this.disable();
+      if (dataSource) nextViewer?.dataSources?.remove(dataSource, true);
+      dataSource = null;
+      routeLayer = null;
+      viewer = null;
+      count = 0;
+      lastUpdate = null;
+    },
+
+    getStats() {
+      return { count, lastUpdate, error };
+    },
+  };
+  return layer;
+}

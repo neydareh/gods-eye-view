@@ -29,6 +29,7 @@ import { createInfrastructureLayers } from '../data/infrastructure.js';
 import { localGeoJsonServices } from './localGeojsonServices.js';
 import { createBhoteKoshiEventLayer } from '../data/bhoteKoshiEvent.js';
 import { createBhoteKoshiLocatorLayer } from '../data/bhoteKoshiLocator.js';
+import { createApplicationPipelineRoutes } from './layers/pipelineRoutes.js';
 
 const SOURCE_METHODS = Object.freeze({
   flights: ['getSnapshot'],
@@ -68,6 +69,7 @@ export const LOCAL_ONLY_LAYER_METADATA = Object.freeze([
 /** Serialization metadata for every layer the application catalog constructs. */
 export const APPLICATION_LAYER_METADATA = Object.freeze([
   ...LAYER_STATE_REGISTRY,
+  Object.freeze({ id: 'pipeline-watch-routes', disposition: 'enabled-only' }),
   ...LOCAL_ONLY_LAYER_METADATA,
 ]);
 
@@ -83,6 +85,7 @@ export function createApplicationCatalog({
   vesselOptions,
   resolveAsset,
   nepalBoundaryResolver,
+  pipelineRoutesAuthorized = true,
 }) {
   if (!signal?.addEventListener)
     throw new TypeError('An application lifetime signal is required');
@@ -184,6 +187,10 @@ export function createApplicationCatalog({
         createCyclonesLayer({ feed: sources.cyclones }),
         ...createInfrastructureLayers(localGeoJsonServices),
         createApplicationCables({ source: sources.cables }),
+        createApplicationPipelineRoutes({
+          source: sources.pipelineRoutes,
+          authorized: pipelineRoutesAuthorized,
+        }),
         createApplicationFirms({
           surface,
           id: 'local-firms',

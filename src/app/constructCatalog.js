@@ -85,7 +85,7 @@ export function createApplicationCatalog({
   vesselOptions,
   resolveAsset,
   nepalBoundaryResolver,
-  pipelineRoutesAuthorized = true,
+  pipelineRoutesAuthorized = false,
 }) {
   if (!signal?.addEventListener)
     throw new TypeError('An application lifetime signal is required');

@@ -149,12 +149,14 @@ test('application data path registers Pipeline Watch routes and hides private ge
   async function startRouteCatalog(pipelineRoutesAuthorized) {
     const lifetime = new AbortController();
     t.after(() => lifetime.abort());
-    const fullCatalog = createApplicationCatalog({
+    const catalogOptions = {
       sources: createStandaloneLayerSources(),
       signal: lifetime.signal,
       surface: fixtureSurface(lifetime.signal),
-      pipelineRoutesAuthorized,
-    });
+    };
+    if (pipelineRoutesAuthorized !== undefined)
+      catalogOptions.pipelineRoutesAuthorized = pipelineRoutesAuthorized;
+    const fullCatalog = createApplicationCatalog(catalogOptions);
     const catalog = createLayerCatalog(
       [fullCatalog.get('pipeline-watch-routes')],
       [{ id: 'pipeline-watch-routes', disposition: 'enabled-only' }],
@@ -180,6 +182,7 @@ test('application data path registers Pipeline Watch routes and hides private ge
 
   assert.equal(await startRouteCatalog(true), 1, 'authorized route renders through the application data path');
   assert.equal(await startRouteCatalog(false), 0, 'private route is absent without authorization');
+  assert.equal(await startRouteCatalog(), 0, 'unconfigured catalog is fail-closed');
 });
 
 function fixtureSurface(signal) {

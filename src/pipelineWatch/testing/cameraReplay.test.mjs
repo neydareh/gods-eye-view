@@ -7,6 +7,10 @@ test('replays camera scenes as validated observations with evidence references',
   const received = [];
   const adapter = createCameraReplayAdapter(fixture, { onObservation: (observation) => received.push(observation) });
   const observations = adapter.play();
+  adapter.stop();
+  const replayed = adapter.play();
+  assert.deepEqual(replayed.map((observation) => observation.id), observations.map((observation) => observation.id));
+  assert.deepEqual(replayed.map((observation) => observation.evidence), observations.map((observation) => observation.evidence));
   assert.deepEqual(observations.map((observation) => observation.id), fixture.scenes.map((scene) => `obs-${scene.id}`));
   assert.deepEqual(observations.map((observation) => observation.evidence[0]), fixture.scenes.map((scene) => scene.evidenceId));
   assert.equal(received.length, fixture.scenes.length);

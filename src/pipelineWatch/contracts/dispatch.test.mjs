@@ -23,6 +23,10 @@ test('creates immutable approval and job records', () => {
 
 test('rejects missing, mismatched, and repeated dispatch references', () => {
   const createdApproval = createDispatchApproval(approval);
+  const firstJob = createDispatchJob(job, createdApproval);
+  const repeatedJob = createDispatchJob({ ...job }, createdApproval);
+  assert.deepEqual(repeatedJob, firstJob);
+  assert.equal(repeatedJob.idempotencyKey, job.idempotencyKey);
   assert.throws(() => createDispatchJob(job), /requires an approval reference/);
   assert.throws(() => createDispatchJob({ ...job, approvalId: 'approval-other' }, createdApproval), /approvalId must reference/);
   assert.throws(() => createDispatchJob({ ...job, incidentId: 'incident-other' }, createdApproval), /job incidentId must match/);

@@ -11,4 +11,10 @@ test('emits typed evidence-linked events on zone entry, not repeated inside fram
   assert.deepEqual(detectIntrusions([observation('obs-02', 'person', 6, 6)], [zone], tracks), []);
   assert.deepEqual(detectIntrusions([observation('obs-03', 'person', 20, 20)], [zone], tracks), []);
   assert.equal(detectIntrusions([observation('obs-04', 'vehicle', 5, 5)], [zone], tracks).length, 1);
+  const motorcycle = detectIntrusions([observation('obs-05', 'motorcycle', 5, 5)], [zone], new Map());
+  const boat = detectIntrusions([observation('obs-06', 'boat', 5, 5)], [zone], new Map());
+  assert.equal(motorcycle[0].objectType, 'motorcycle'); assert.equal(motorcycle[0].zoneId, 'zone-1');
+  assert.equal(motorcycle[0].segmentId, 'seg-1'); assert.deepEqual(motorcycle[0].evidence, ['evidence-obs-05']);
+  assert.equal(boat[0].objectType, 'boat'); assert.equal(boat[0].zoneId, 'zone-1');
+  assert.equal(boat[0].segmentId, 'seg-1'); assert.deepEqual(boat[0].evidence, ['evidence-obs-06']);
 });

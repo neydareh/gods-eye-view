@@ -37,6 +37,22 @@ test('separate writers and stores isolate independent review operations', () => 
   assert.equal(writerB.events()[0].sequence, 1);
 });
 
+test('a store owns sequence and freezes direct appends across writers', () => {
+  const store = createAuditEventStore();
+  const writerA = createAuditEventWriter({ store, actor: 'a' });
+  const writerB = createAuditEventWriter({ store, actor: 'b' });
+  const first = writerA.append({ action: 'first', entityType: 'incident', entityId: 'i-1' });
+  const second = writerB.append({ action: 'second', entityType: 'dispatch', entityId: 'd-1' });
+  assert.deepEqual([first.sequence, second.sequence], [1, 2]);
+  const raw = { action: 'direct', nested: { value: 1 } };
+  const direct = store.append(raw);
+  assert.equal(direct.sequence, 3);
+  assert.equal(Object.isFrozen(direct), true);
+  assert.equal(Object.isFrozen(direct.nested), true);
+  assert.throws(() => { direct.nested.value = 2; }, TypeError);
+  assert.equal(direct.nested.value, 1);
+});
+
 test('contract calls reject a missing writer instead of discarding events', () => {
   const review = createReview({ schemaVersion: 1, id: 'review-default', incidentId: incident.id, reviewer: 'operator-3', decision: 'acknowledge', reason: 'Default', reviewedAt: '2026-11-23T18:03:00.000Z' });
   assert.throws(() => applyReview(incident, review), /requires an auditWriter/);

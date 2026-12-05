@@ -7,6 +7,7 @@ import { createStandaloneControls } from './controls.js';
 import { createStandaloneData } from './data.js';
 import { createStandaloneTools } from './tools.js';
 import { createGoogleTokenSource } from '../maps/googleTokens.js';
+import { createPipelineWatchRuntime } from '../../server/pipelineWatch/runtime.js';
 
 // The existing controls and layer catalog contain page-scoped state.
 let constructed = false;
@@ -27,7 +28,8 @@ export function createStandaloneApplication({
   const loaderStatus = loadingScreen.querySelector('.loader-status');
   let placeSearch;
   let catalog;
-  return createApplication({
+  const pipelineWatchRuntime = createPipelineWatchRuntime();
+  const application = createApplication({
     createScene: async (context) => {
       placeSearch = createStandalonePlaceSearch({
         // The bundled city and landmark data the offline name provider reads.
@@ -70,8 +72,12 @@ export function createStandaloneApplication({
         catalog,
       }),
     createData: (context) =>
-      createStandaloneData({ ...context, allowQaRegistration, catalog }),
+      {
+        const data = createStandaloneData({ ...context, allowQaRegistration, catalog });
+        return { ...data, pipelineWatchRuntime };
+      },
     createTools: (context) =>
       createStandaloneTools({ ...context, loadingScreen, placeSearch, voice }),
   });
+  return Object.freeze({ ...application, pipelineWatchRuntime });
 }

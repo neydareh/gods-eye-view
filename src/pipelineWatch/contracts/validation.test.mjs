@@ -20,3 +20,8 @@ test('shared helpers preserve values, freeze records, and expose stable errors',
   assert.throws(() => validateTimestamp('bad', 'createdAt'), (error) => error.code === 'timestamp_invalid');
   assert.ok(VALIDATION_ERROR_CODES.includes('id_required'));
 });
+
+test('timestamps accept valid Dates and reject Invalid Dates deliberately', () => {
+  assert.doesNotThrow(() => validateTimestamp(new Date('2026-11-23T18:00:00.000Z'), 'capturedAt'));
+  assert.throws(() => validateTimestamp(new Date('invalid'), 'capturedAt'), (error) => error.code === 'timestamp_invalid' && error.field === 'capturedAt');
+});

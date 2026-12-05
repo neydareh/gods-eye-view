@@ -100,3 +100,9 @@ test('rejects invalid route geometry and missing visibility policy', () => {
     /visibilityPolicy must be a non-empty string or object/,
   );
 });
+
+test('names updatedAt when the pipeline timestamp is invalid', () => {
+  assert.throws(() => createPipeline({ ...pipelineInput, updatedAt: 'not-a-date' }), (error) =>
+    error.code === 'timestamp_invalid' && error.field === 'updatedAt' &&
+    error.message === 'updatedAt must be a valid timestamp');
+});

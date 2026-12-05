@@ -59,8 +59,8 @@ export function requireEnum(value, field, values) {
   if (typeof value !== 'string' || !values.includes(value)) fail('enum_invalid', field, `${field} must be one of ${values.join(', ')}`);
 }
 
-export function validateTimestamp(value, field = 'timestamp') {
-  if (!((value instanceof Date && Number.isFinite(value.getTime())) || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Date.parse(value))))) fail('timestamp_invalid', field, `${field} must be a valid timestamp`);
+export function validateTimestamp(value, field = 'timestamp', message = `${field} must be a valid timestamp`) {
+  if (!((value instanceof Date && Number.isFinite(value.getTime())) || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Date.parse(value))))) fail('timestamp_invalid', field, message);
 }
 
 export function requireConfidence(value, field = 'confidence') {

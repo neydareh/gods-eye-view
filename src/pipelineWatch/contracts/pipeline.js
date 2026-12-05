@@ -184,7 +184,7 @@ export function validatePipeline(pipeline) {
   validateRiskLevel(pipeline.riskLevel, 'riskLevel');
   validateVisibilityPolicy(pipeline.visibilityPolicy);
   validateSource(pipeline.source);
-  validateTimestamp(pipeline.updatedAt, 'updatedAt');
+  validateTimestamp(pipeline.updatedAt, 'updatedAt', 'updatedAt must be a valid date or timestamp string');
   return pipeline;
 }
 

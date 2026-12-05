@@ -1,5 +1,6 @@
 import { PIPELINE_WATCH_SCHEMA_VERSION } from './version.js';
 import { clone, deepFreeze, fail, requireId, requireRecord, requireText, validateTimestamp } from './validation.js';
+import { defaultAuditEventWriter } from '../../../server/pipelineWatch/audit/events.js';
 
 export const PIPELINE_WATCH_DISPATCH_JOB_STATES = Object.freeze([
   'queued', 'sent', 'acknowledged', 'failed', 'completed',
@@ -32,12 +33,13 @@ export function createDispatchApproval(input) {
   const approval = clone(input); validateDispatchApproval(approval); return freeze(approval);
 }
 
-export function createDispatchJob(input, approval) {
+export function createDispatchJob(input, approval, { auditWriter = defaultAuditEventWriter } = {}) {
   const job = clone(input); validateDispatchJob(job);
   if (!approval) fail('approval_required', 'approvalId', 'dispatch job requires an approval reference');
   validateDispatchApproval(approval);
   if (job.approvalId !== approval.id) fail('approval_mismatch', 'approvalId', 'approvalId must reference the supplied approval');
   if (job.incidentId !== approval.incidentId) fail('incident_mismatch', 'incidentId', 'job incidentId must match approval incidentId');
+  auditWriter.append({ action: 'dispatch_created', entityType: 'dispatch', entityId: job.id, incidentId: job.incidentId, actor: approval.operator, occurredAt: job.createdAt });
   return freeze(job);
 }
 

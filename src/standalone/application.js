@@ -18,6 +18,7 @@ export function createStandaloneApplication({
   geospatial = {},
   voice = {},
   allowQaRegistration = false,
+  authorization,
 }) {
   if (constructed)
     throw new Error('The standalone application already owns this page');
@@ -57,6 +58,7 @@ export function createStandaloneApplication({
           ),
         signal: context.signal,
         surface: scene.operations.surface,
+        authorization,
       });
       return scene;
     },

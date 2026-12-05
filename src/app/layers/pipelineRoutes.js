@@ -2,6 +2,7 @@ import * as Cesium from 'cesium';
 import practiceRoute from '../../../data/pipeline-fixtures/routes/practice-route.json' with { type: 'json' };
 import { createRouteLayer } from '../../pipelineWatch/map/routes.js';
 import { createPipelineMarkers } from '../../pipelineWatch/map/markers.js';
+import { createRouteDetailsPanel } from '../../pipelineWatch/map/routeDetails.js';
 import { validatePipeline, validateSegment } from '../../pipelineWatch/contracts/pipeline.js';
 import { overlayHost as defaultOverlayHost } from './overlayHost.js';
 
@@ -34,6 +35,7 @@ export function createApplicationPipelineRoutes({
   source = practiceRouteSource(),
   authorized = true,
   overlayHost = defaultOverlayHost,
+  routeDetails = createRouteDetailsPanel(),
 } = {}) {
   if (typeof source?.getSnapshot !== 'function')
     throw new TypeError('Pipeline routes require a snapshot source');
@@ -45,7 +47,8 @@ export function createApplicationPipelineRoutes({
   let lastUpdate = null;
   let error = null;
 
-  const publishOverlay = (entities, markers) => {
+  const publishOverlay = (entities, markers, pipelines) => {
+    const pipelineById = new Map(pipelines.map((pipeline) => [pipeline.id, pipeline]));
     const entries = entities.map((entity) => ({
       id: entity.id,
       position: Cesium.Cartesian3.fromDegrees(...firstCoordinate(entity.geometry)),
@@ -54,6 +57,7 @@ export function createApplicationPipelineRoutes({
       details: [entity.source?.id || 'pipeline geometry'],
       accessibilityLabel: `${entity.pipelineId} pipeline route`,
       protected: entity.visibilityPolicy === 'private',
+      activate: () => routeDetails.select(pipelineById.get(entity.pipelineId)),
     })).concat(markers.map((marker) => ({
       id: marker.id,
       position: Cesium.Cartesian3.fromDegrees(...marker.position),
@@ -62,6 +66,7 @@ export function createApplicationPipelineRoutes({
       details: ['Pipeline Watch route'],
       accessibilityLabel: `${marker.label} pipeline marker`,
       protected: marker.visibilityPolicy === 'private',
+      activate: () => routeDetails.select(pipelineById.get(marker.pipelineId)),
     })));
     overlayHost.setEntries(PIPELINE_ROUTES_LAYER_ID, entries, {
       visible: enabled,
@@ -124,7 +129,7 @@ export function createApplicationPipelineRoutes({
         count = entities.length;
         lastUpdate = new Date().toISOString();
         error = null;
-        publishOverlay(entities, markers);
+        publishOverlay(entities, markers, snapshot.pipelines);
         nextViewer?.scene?.requestRender?.();
         return true;
       } catch (caught) {
@@ -146,6 +151,7 @@ export function createApplicationPipelineRoutes({
     getStats() {
       return { count, lastUpdate, error };
     },
+    getSelectedRouteDetails() { return routeDetails.getSelected(); },
   };
   return layer;
 }

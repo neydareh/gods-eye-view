@@ -227,6 +227,33 @@ test('application data path registers authorized pipeline markers and hides priv
   deniedLayer.destroy(viewer);
 });
 
+test('application data path selects a route and exposes metadata through the overlay interaction', async (t) => {
+  const previousDocument = globalThis.document;
+  globalThis.document = { getElementById: () => null };
+  t.after(() => {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  });
+  const entries = [];
+  const overlayHost = { setEntries(_id, next) { entries.push(next); }, setVisible() {}, clearSource() {} };
+  const details = [];
+  const lifetime = new AbortController();
+  t.after(() => lifetime.abort());
+  const catalog = createApplicationCatalog({
+    sources: createStandaloneLayerSources(), signal: lifetime.signal, surface: fixtureSurface(lifetime.signal),
+    pipelineRoutesAuthorized: true, pipelineRoutesOverlayHost: overlayHost,
+    pipelineRoutesDetails: { select(pipeline) { details.push({ id: pipeline.id, operator: pipeline.operator, product: pipeline.product, region: pipeline.regions[0], source: pipeline.source.id, freshness: pipeline.updatedAt, confidence: pipeline.confidence ?? null, visibility: pipeline.visibilityPolicy }); }, getSelected() { return details.at(-1) ?? null; } },
+  });
+  const layerCatalog = createLayerCatalog([catalog.get('pipeline-watch-routes')], [{ id: 'pipeline-watch-routes', disposition: 'enabled-only' }]);
+  const releases = [];
+  const { dataManager } = createApplicationData({ scene: { viewer: { dataSources: { add(source) { return Promise.resolve(source); }, remove() { return true; } } } }, controls: { styleManager: { attachDataManager() {} } }, catalog: layerCatalog, defer: (release) => releases.push(release) });
+  await dataManager.setEnabled('pipeline-watch-routes', true);
+  const marker = entries.flat().find((entry) => entry.id === 'pipeline-marker-pipe-practice-001');
+  marker.activate();
+  assert.deepEqual(details[0], { id: 'pipe-practice-001', operator: 'Pipeline Watch Fixtures', product: 'crude_oil', region: 'texas', source: 'practice-route', freshness: '2026-11-23T18:00:00.000Z', confidence: null, visibility: 'private' });
+  for (const release of releases.reverse()) await release();
+});
+
 function fixtureSurface(signal) {
   return createSurfaceServices({
     terrainSource: { getHeights: async () => [] },

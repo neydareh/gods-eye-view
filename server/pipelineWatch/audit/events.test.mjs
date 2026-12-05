@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createAuditEventWriter } from './events.js';
+import { createAuditEventStore, createAuditEventWriter } from './events.js';
 import { applyReview, createIncident, createReview } from '../../../src/pipelineWatch/contracts/incident.js';
 import { createDispatchApproval, createDispatchJob } from '../../../src/pipelineWatch/contracts/dispatch.js';
 
@@ -21,4 +21,23 @@ test('createDispatchJob appends a monotonic dispatch event', () => {
   createDispatchJob({ schemaVersion: 1, id: 'job-audit', incidentId: incident.id, approvalId: approval.id, idempotencyKey: 'dispatch-audit', state: 'queued', createdAt: '2026-11-23T18:05:01.000Z' }, approval, { auditWriter: writer });
   const [event] = writer.events();
   assert.deepEqual({ action: event.action, entityId: event.entityId, actor: event.actor, sequence: event.sequence }, { action: 'dispatch_created', entityId: 'job-audit', actor: 'operator-2', sequence: 1 });
+});
+
+test('separate writers and stores isolate independent review operations', () => {
+  const writerA = createAuditEventWriter({ store: createAuditEventStore() });
+  const writerB = createAuditEventWriter({ store: createAuditEventStore() });
+  const reviewA = createReview({ schemaVersion: 1, id: 'review-a', incidentId: incident.id, reviewer: 'a', decision: 'acknowledge', reason: 'A', reviewedAt: '2026-11-23T18:01:00.000Z' });
+  const reviewB = createReview({ schemaVersion: 1, id: 'review-b', incidentId: incident.id, reviewer: 'b', decision: 'acknowledge', reason: 'B', reviewedAt: '2026-11-23T18:02:00.000Z' });
+  applyReview(incident, reviewA, { auditWriter: writerA });
+  applyReview(incident, reviewB, { auditWriter: writerB });
+  assert.equal(writerA.events()[0].actor, 'a');
+  assert.equal(writerB.events()[0].actor, 'b');
+  assert.equal(writerA.events()[0].sequence, 1);
+  assert.equal(writerB.events()[0].sequence, 1);
+});
+
+test('a fresh writer starts empty after default contract calls', () => {
+  const review = createReview({ schemaVersion: 1, id: 'review-default', incidentId: incident.id, reviewer: 'operator-3', decision: 'acknowledge', reason: 'Default', reviewedAt: '2026-11-23T18:03:00.000Z' });
+  applyReview(incident, review);
+  assert.deepEqual(createAuditEventWriter().events(), []);
 });

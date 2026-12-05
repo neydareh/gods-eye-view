@@ -1,5 +1,3 @@
-const defaultEvents = [];
-
 function freeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) freeze(child);
@@ -8,13 +6,21 @@ function freeze(value) {
   return value;
 }
 
-export function createAuditEventWriter({ clock = () => new Date().toISOString(), actor = 'system' } = {}) {
+export function createAuditEventStore() {
   const events = [];
+  return Object.freeze({
+    append(event) { events.push(event); return event; },
+    list() { return Object.freeze(events.slice()); },
+  });
+}
+
+export function createAuditEventWriter({ store = createAuditEventStore(), clock = () => new Date().toISOString(), actor = 'system' } = {}) {
+  let sequence = 0;
   return Object.freeze({
     append(input) {
       const event = freeze({
-        id: input.id ?? `audit-${events.length + 1}`,
-        sequence: events.length + 1,
+        id: input.id ?? `audit-${sequence + 1}`,
+        sequence: ++sequence,
         actor: input.actor ?? actor,
         action: input.action,
         entityType: input.entityType,
@@ -22,11 +28,8 @@ export function createAuditEventWriter({ clock = () => new Date().toISOString(),
         incidentId: input.incidentId,
         occurredAt: input.occurredAt ?? clock(),
       });
-      events.push(event);
-      return event;
+      return store.append(event);
     },
-    events() { return Object.freeze(events.slice()); },
+    events() { return store.list(); },
   });
 }
-
-export const defaultAuditEventWriter = createAuditEventWriter();

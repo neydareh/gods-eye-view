@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDispatchApproval, createDispatchJob, PIPELINE_WATCH_DISPATCH_JOB_STATES } from './dispatch.js';
+import { createAuditEventWriter } from '../../../server/pipelineWatch/audit/events.js';
+
+const dispatchJob = (input, approval) => createDispatchJob(input, approval, { auditWriter: createAuditEventWriter() });
 
 const approval = {
   schemaVersion: 1, id: 'approval-001', incidentId: 'incident-001', operator: 'operator-1',
@@ -13,7 +16,7 @@ const job = {
 
 test('creates immutable approval and job records', () => {
   const createdApproval = createDispatchApproval(approval);
-  const createdJob = createDispatchJob(job, createdApproval);
+  const createdJob = dispatchJob(job, createdApproval);
   assert.deepEqual(createdApproval, approval);
   assert.deepEqual(createdJob, job);
   assert.equal(Object.isFrozen(createdApproval), true);
@@ -23,13 +26,13 @@ test('creates immutable approval and job records', () => {
 
 test('rejects missing, mismatched, and repeated dispatch references', () => {
   const createdApproval = createDispatchApproval(approval);
-  const firstJob = createDispatchJob(job, createdApproval);
-  const repeatedJob = createDispatchJob({ ...job }, createdApproval);
+  const firstJob = dispatchJob(job, createdApproval);
+  const repeatedJob = dispatchJob({ ...job }, createdApproval);
   assert.deepEqual(repeatedJob, firstJob);
   assert.equal(repeatedJob.idempotencyKey, job.idempotencyKey);
-  assert.throws(() => createDispatchJob(job), /requires an approval reference/);
-  assert.throws(() => createDispatchJob({ ...job, approvalId: 'approval-other' }, createdApproval), /approvalId must reference/);
-  assert.throws(() => createDispatchJob({ ...job, incidentId: 'incident-other' }, createdApproval), /job incidentId must match/);
+  assert.throws(() => createDispatchJob(job, undefined, { auditWriter: createAuditEventWriter() }), /requires an approval reference/);
+  assert.throws(() => dispatchJob({ ...job, approvalId: 'approval-other' }, createdApproval), /approvalId must reference/);
+  assert.throws(() => dispatchJob({ ...job, incidentId: 'incident-other' }, createdApproval), /job incidentId must match/);
   assert.throws(() => createDispatchApproval({ ...approval, reason: '' }), /reason must be a non-empty string/);
-  assert.throws(() => createDispatchJob({ ...job, idempotencyKey: '' }, createdApproval), /idempotencyKey must be a non-empty string/);
+  assert.throws(() => dispatchJob({ ...job, idempotencyKey: '' }, createdApproval), /idempotencyKey must be a non-empty string/);
 });

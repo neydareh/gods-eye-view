@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createAuditEventStore, createAuditEventWriter } from './events.js';
 import { applyReview, createIncident, createReview } from '../../../src/pipelineWatch/contracts/incident.js';
 import { createDispatchApproval, createDispatchJob } from '../../../src/pipelineWatch/contracts/dispatch.js';
+import { createPipelineWatchRuntime } from '../runtime.js';
 
 const incident = createIncident({ schemaVersion: 1, id: 'incident-audit', idempotencyKey: 'obs-audit', pipelineId: 'pipe-practice-001', segmentId: 'seg-practice-001-a', type: 'possible_spill', severity: 'high', confidence: 0.9, observationIds: ['obs-audit'], evidenceIds: ['evidence-audit'], state: 'new', responseState: 'not_dispatched', createdAt: '2026-11-23T18:00:00.000Z', recommendedAction: 'Review evidence', audit: { createdBy: 'fixture', createdAt: '2026-11-23T18:00:00.000Z' } });
 
@@ -36,8 +37,19 @@ test('separate writers and stores isolate independent review operations', () => 
   assert.equal(writerB.events()[0].sequence, 1);
 });
 
-test('a fresh writer starts empty after default contract calls', () => {
+test('contract calls reject a missing writer instead of discarding events', () => {
   const review = createReview({ schemaVersion: 1, id: 'review-default', incidentId: incident.id, reviewer: 'operator-3', decision: 'acknowledge', reason: 'Default', reviewedAt: '2026-11-23T18:03:00.000Z' });
-  applyReview(incident, review);
-  assert.deepEqual(createAuditEventWriter().events(), []);
+  assert.throws(() => applyReview(incident, review), /requires an auditWriter/);
+});
+
+test('runtime wiring retains review and dispatch events in order', () => {
+  const runtime = createPipelineWatchRuntime();
+  const review = createReview({ schemaVersion: 1, id: 'review-runtime', incidentId: incident.id, reviewer: 'operator-runtime', decision: 'acknowledge', reason: 'Runtime review', reviewedAt: '2026-11-23T18:04:00.000Z' });
+  runtime.applyReview(incident, review);
+  const approval = createDispatchApproval({ schemaVersion: 1, id: 'approval-runtime', incidentId: incident.id, operator: 'operator-runtime', approvedAt: '2026-11-23T18:05:00.000Z', reason: 'Runtime dispatch' });
+  runtime.createDispatchJob({ schemaVersion: 1, id: 'job-runtime', incidentId: incident.id, approvalId: approval.id, idempotencyKey: 'runtime-dispatch', state: 'queued', createdAt: '2026-11-23T18:05:01.000Z' }, approval);
+  const events = runtime.auditStore.list();
+  assert.deepEqual(events.map((event) => event.action), ['review_applied', 'dispatch_created']);
+  assert.deepEqual(events.map((event) => event.sequence), [1, 2]);
+  assert.ok(events.every((event) => Object.isFrozen(event)));
 });

@@ -1,6 +1,5 @@
 import { PIPELINE_WATCH_SCHEMA_VERSION } from './version.js';
 import { clone, deepFreeze, fail, requireId, requireRecord, requireText, validateTimestamp } from './validation.js';
-import { createAuditEventWriter } from '../../../server/pipelineWatch/audit/events.js';
 
 export const PIPELINE_WATCH_DISPATCH_JOB_STATES = Object.freeze([
   'queued', 'sent', 'acknowledged', 'failed', 'completed',
@@ -33,7 +32,8 @@ export function createDispatchApproval(input) {
   const approval = clone(input); validateDispatchApproval(approval); return freeze(approval);
 }
 
-export function createDispatchJob(input, approval, { auditWriter = createAuditEventWriter() } = {}) {
+export function createDispatchJob(input, approval, { auditWriter } = {}) {
+  if (typeof auditWriter?.append !== 'function') throw new TypeError('createDispatchJob requires an auditWriter');
   const job = clone(input); validateDispatchJob(job);
   if (!approval) fail('approval_required', 'approvalId', 'dispatch job requires an approval reference');
   validateDispatchApproval(approval);

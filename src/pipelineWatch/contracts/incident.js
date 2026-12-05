@@ -5,7 +5,6 @@ import {
   PIPELINE_WATCH_SCHEMA_VERSION,
 } from './version.js';
 import { clone, deepFreeze, fail, isPlainObject, requireConfidence, requireEnum, requireId, requireStringList, requireText, validateTimestamp } from './validation.js';
-import { createAuditEventWriter } from '../../../server/pipelineWatch/audit/events.js';
 
 export const PIPELINE_WATCH_SEVERITIES = Object.freeze(['low', 'medium', 'high', 'critical']);
 
@@ -63,7 +62,8 @@ export function createIncident(input) {
 export function createReview(input) {
   const review = clone(input); validateReview(review); return freeze(review);
 }
-export function applyReview(incidentInput, reviewInput, { auditWriter = createAuditEventWriter() } = {}) {
+export function applyReview(incidentInput, reviewInput, { auditWriter } = {}) {
+  if (typeof auditWriter?.append !== 'function') throw new TypeError('applyReview requires an auditWriter');
   const incident = clone(incidentInput); const review = clone(reviewInput);
   validateIncident(incident); validateReview(review);
   if (review.incidentId !== incident.id) fail('incident_mismatch', 'incidentId', 'review incidentId must match incident id');

@@ -86,6 +86,7 @@ export function createApplicationCatalog({
   resolveAsset,
   nepalBoundaryResolver,
   pipelineRoutesAuthorized = false,
+  pipelineRoutesOverlayHost,
 }) {
   if (!signal?.addEventListener)
     throw new TypeError('An application lifetime signal is required');
@@ -190,6 +191,7 @@ export function createApplicationCatalog({
         createApplicationPipelineRoutes({
           source: sources.pipelineRoutes,
           authorized: pipelineRoutesAuthorized,
+          ...(pipelineRoutesOverlayHost ? { overlayHost: pipelineRoutesOverlayHost } : {}),
         }),
         createApplicationFirms({
           surface,

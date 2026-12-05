@@ -185,6 +185,48 @@ test('application data path registers Pipeline Watch routes and hides private ge
   assert.equal(await startRouteCatalog(), 0, 'unconfigured catalog is fail-closed');
 });
 
+test('application data path registers authorized pipeline markers and hides private markers', async (t) => {
+  const previousDocument = globalThis.document;
+  globalThis.document = { getElementById: () => null };
+  t.after(() => {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  });
+  const entries = [];
+  const overlayHost = {
+    setEntries(_id, next) { entries.push(next); },
+    setVisible() {},
+    clearSource() {},
+  };
+  const lifetime = new AbortController();
+  t.after(() => lifetime.abort());
+  const catalog = createApplicationCatalog({
+    sources: createStandaloneLayerSources(),
+    signal: lifetime.signal,
+    surface: fixtureSurface(lifetime.signal),
+    pipelineRoutesAuthorized: true,
+    pipelineRoutesOverlayHost: overlayHost,
+  });
+  const layerCatalog = createLayerCatalog([catalog.get('pipeline-watch-routes')], [{ id: 'pipeline-watch-routes', disposition: 'enabled-only' }]);
+  const releases = [];
+  const { dataManager } = createApplicationData({
+    scene: { viewer: { dataSources: { add(source) { return Promise.resolve(source); }, remove() { return true; } } } },
+    controls: { styleManager: { attachDataManager() {} } },
+    catalog: layerCatalog,
+    defer: (release) => releases.push(release),
+  });
+  await dataManager.setEnabled('pipeline-watch-routes', true);
+  assert.ok(entries.flat().some((entry) => entry.id === 'pipeline-marker-pipe-practice-001'));
+  for (const release of releases.reverse()) await release();
+  const denied = createApplicationCatalog({ sources: createStandaloneLayerSources(), signal: lifetime.signal, surface: fixtureSurface(lifetime.signal), pipelineRoutesAuthorized: false, pipelineRoutesOverlayHost: overlayHost });
+  const deniedLayer = denied.get('pipeline-watch-routes');
+  const viewer = { dataSources: { add(source) { return Promise.resolve(source); }, remove() { return true; } }, scene: { requestRender() {} } };
+  deniedLayer.init(viewer);
+  await deniedLayer.enable(viewer);
+  assert.equal(entries.at(-1).some((entry) => entry.id === 'pipeline-marker-pipe-practice-001'), false);
+  deniedLayer.destroy(viewer);
+});
+
 function fixtureSurface(signal) {
   return createSurfaceServices({
     terrainSource: { getHeights: async () => [] },

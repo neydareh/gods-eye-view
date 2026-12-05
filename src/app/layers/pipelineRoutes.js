@@ -1,6 +1,7 @@
 import * as Cesium from 'cesium';
 import practiceRoute from '../../../data/pipeline-fixtures/routes/practice-route.json' with { type: 'json' };
 import { createRouteLayer } from '../../pipelineWatch/map/routes.js';
+import { createPipelineMarkers } from '../../pipelineWatch/map/markers.js';
 import { validatePipeline, validateSegment } from '../../pipelineWatch/contracts/pipeline.js';
 import { overlayHost as defaultOverlayHost } from './overlayHost.js';
 
@@ -44,7 +45,7 @@ export function createApplicationPipelineRoutes({
   let lastUpdate = null;
   let error = null;
 
-  const publishOverlay = (entities) => {
+  const publishOverlay = (entities, markers) => {
     const entries = entities.map((entity) => ({
       id: entity.id,
       position: Cesium.Cartesian3.fromDegrees(...firstCoordinate(entity.geometry)),
@@ -53,7 +54,15 @@ export function createApplicationPipelineRoutes({
       details: [entity.source?.id || 'pipeline geometry'],
       accessibilityLabel: `${entity.pipelineId} pipeline route`,
       protected: entity.visibilityPolicy === 'private',
-    }));
+    })).concat(markers.map((marker) => ({
+      id: marker.id,
+      position: Cesium.Cartesian3.fromDegrees(...marker.position),
+      variant: 'label',
+      title: marker.label,
+      details: ['Pipeline Watch route'],
+      accessibilityLabel: `${marker.label} pipeline marker`,
+      protected: marker.visibilityPolicy === 'private',
+    })));
     overlayHost.setEntries(PIPELINE_ROUTES_LAYER_ID, entries, {
       visible: enabled,
       collisionCapacity: 32,
@@ -99,6 +108,7 @@ export function createApplicationPipelineRoutes({
         });
         dataSource.entities.removeAll();
         const entities = routeLayer.entities();
+        const markers = createPipelineMarkers({ pipelines: snapshot.pipelines, segments: snapshot.segments, authorized });
         for (const entity of entities) {
           dataSource.entities.add({
             id: entity.id,
@@ -114,7 +124,7 @@ export function createApplicationPipelineRoutes({
         count = entities.length;
         lastUpdate = new Date().toISOString();
         error = null;
-        publishOverlay(entities);
+        publishOverlay(entities, markers);
         nextViewer?.scene?.requestRender?.();
         return true;
       } catch (caught) {

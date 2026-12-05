@@ -21,75 +21,8 @@ export const PIPELINE_VISIBILITY_POLICIES = Object.freeze([
   'customer',
   'private',
 ]);
-
-export class PipelineWatchContractError extends TypeError {
-  constructor(code, field, message) {
-    super(message);
-    this.name = 'PipelineWatchContractError';
-    this.code = code;
-    this.field = field;
-  }
-}
-
-function fail(code, field, message) {
-  throw new PipelineWatchContractError(code, field, message);
-}
-
-function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function clone(value) {
-  if (value instanceof Date) return new Date(value.getTime());
-  if (Array.isArray(value)) return value.map((entry) => clone(entry));
-  if (isPlainObject(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, clone(entry)]),
-    );
-  }
-  return value;
-}
-
-function deepFreeze(value) {
-  if (value instanceof Date || value === null || typeof value !== 'object') {
-    return value;
-  }
-  for (const entry of Object.values(value)) deepFreeze(entry);
-  return Object.freeze(value);
-}
-
-function requireRecord(value, field = 'record') {
-  if (!isPlainObject(value)) {
-    fail('record_required', field, `${field} must be an object`);
-  }
-}
-
-function requireId(value, field) {
-  if (typeof value !== 'string' || value.trim() === '') {
-    fail('id_required', field, `${field} must be a non-empty string`);
-  }
-  return value;
-}
-
-function requireText(value, field) {
-  if (typeof value !== 'string' || value.trim() === '') {
-    fail('text_required', field, `${field} must be a non-empty string`);
-  }
-  return value;
-}
-
-function requireStringList(value, field) {
-  if (!Array.isArray(value) || value.length === 0) {
-    fail('list_required', field, `${field} must be a non-empty array`);
-  }
-  if (value.some((entry) => typeof entry !== 'string' || entry.trim() === '')) {
-    fail(
-      'list_strings_required',
-      field,
-      `${field} must contain non-empty strings`,
-    );
-  }
-}
+import { clone, deepFreeze, fail, isPlainObject, requireId, requireRecord, requireStringList, requireText, validateTimestamp } from './validation.js';
+export { PipelineWatchContractError } from './validation.js';
 
 function validatePosition(position, field) {
   if (!Array.isArray(position) || position.length < 2 || position.length > 3) {
@@ -205,21 +138,6 @@ function validateVisibilityPolicy(value) {
       'visibility_policy_invalid',
       'visibilityPolicy',
       'visibilityPolicy must be a non-empty string or object',
-    );
-  }
-}
-
-function validateTimestamp(value) {
-  if (
-    !(value instanceof Date) &&
-    (typeof value !== 'string' ||
-      value.trim() === '' ||
-      !Number.isFinite(Date.parse(value)))
-  ) {
-    fail(
-      'timestamp_invalid',
-      'updatedAt',
-      'updatedAt must be a valid date or timestamp string',
     );
   }
 }

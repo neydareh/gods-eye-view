@@ -4,7 +4,7 @@ import {
   PIPELINE_WATCH_REVIEW_DECISIONS,
   PIPELINE_WATCH_SCHEMA_VERSION,
 } from './version.js';
-import { PipelineWatchContractError } from './pipeline.js';
+import { clone, deepFreeze, fail, isPlainObject, requireConfidence, requireEnum, requireId, requireStringList, requireText, validateTimestamp } from './validation.js';
 
 export const PIPELINE_WATCH_SEVERITIES = Object.freeze(['low', 'medium', 'high', 'critical']);
 
@@ -22,41 +22,14 @@ const REVIEW_TRANSITIONS = Object.freeze({
 });
 const REVIEW_DECISIONS = Object.freeze(['acknowledge', ...PIPELINE_WATCH_REVIEW_DECISIONS]);
 
-function fail(code, field, message) { throw new PipelineWatchContractError(code, field, message); }
-function object(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
-function clone(value) {
-  if (value instanceof Date) return new Date(value.getTime());
-  if (Array.isArray(value)) return value.map(clone);
-  if (object(value)) return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, clone(entry)]));
-  return value;
-}
-function freeze(value) {
-  if (value === null || typeof value !== 'object' || value instanceof Date) return value;
-  for (const entry of Object.values(value)) freeze(entry);
-  return Object.freeze(value);
-}
-function id(value, field) {
-  if (typeof value !== 'string' || value.trim() === '') fail('id_required', field, `${field} must be a non-empty string`);
-}
-function text(value, field) {
-  if (typeof value !== 'string' || value.trim() === '') fail('text_required', field, `${field} must be a non-empty string`);
-}
-function list(value, field, required = true) {
-  if (!Array.isArray(value) || (required && value.length === 0) || value.some((entry) => typeof entry !== 'string' || entry.trim() === '')) {
-    fail('list_invalid', field, `${field} must contain non-empty string references`);
-  }
-}
-function timestamp(value, field) {
-  if (!((value instanceof Date && Number.isFinite(value.getTime())) || (typeof value === 'string' && Number.isFinite(Date.parse(value))))) {
-    fail('timestamp_invalid', field, `${field} must be a valid timestamp`);
-  }
-}
-function enumValue(value, field, values) {
-  if (!values.includes(value)) fail('enum_invalid', field, `${field} must be one of ${values.join(', ')}`);
-}
-function confidence(value) {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) fail('confidence_invalid', 'confidence', 'confidence must be a number in [0, 1]');
-}
+const freeze = deepFreeze;
+const id = requireId;
+const text = requireText;
+const list = requireStringList;
+const timestamp = validateTimestamp;
+const enumValue = requireEnum;
+const confidence = requireConfidence;
+const object = isPlainObject;
 
 export function validateIncident(incident) {
   if (!object(incident)) fail('record_required', 'incident', 'incident must be an object');

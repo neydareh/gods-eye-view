@@ -1,45 +1,15 @@
 import { PIPELINE_WATCH_SCHEMA_VERSION } from './version.js';
-import { PipelineWatchContractError } from './pipeline.js';
+import { clone, deepFreeze, fail, requireId, requireRecord, requireText, validateTimestamp } from './validation.js';
 
 export const PIPELINE_WATCH_DISPATCH_JOB_STATES = Object.freeze([
   'queued', 'sent', 'acknowledged', 'failed', 'completed',
 ]);
 
-function fail(code, field, message) {
-  throw new PipelineWatchContractError(code, field, message);
-}
-
-function object(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function clone(value) {
-  if (Array.isArray(value)) return value.map(clone);
-  if (object(value)) return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, clone(entry)]));
-  return value;
-}
-
-function freeze(value) {
-  if (value === null || typeof value !== 'object') return value;
-  for (const entry of Object.values(value)) freeze(entry);
-  return Object.freeze(value);
-}
-
-function id(value, field) {
-  if (typeof value !== 'string' || value.trim() === '') fail('id_required', field, `${field} must be a non-empty string`);
-}
-
-function text(value, field) {
-  if (typeof value !== 'string' || value.trim() === '') fail('text_required', field, `${field} must be a non-empty string`);
-}
-
-function timestamp(value, field) {
-  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) fail('timestamp_invalid', field, `${field} must be a valid timestamp`);
-}
-
-function record(value, field) {
-  if (!object(value)) fail('record_required', field, `${field} must be an object`);
-}
+const freeze = deepFreeze;
+const id = requireId;
+const text = requireText;
+const timestamp = validateTimestamp;
+const record = requireRecord;
 
 export function validateDispatchApproval(approval) {
   record(approval, 'approval');

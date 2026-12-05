@@ -1,5 +1,5 @@
 import { PIPELINE_WATCH_SCHEMA_VERSION } from './version.js';
-import { PipelineWatchContractError } from './pipeline.js';
+import { clone, deepFreeze, fail, isPlainObject, requireId, validateTimestamp } from './validation.js';
 
 export const PIPELINE_WATCH_EVIDENCE_KINDS = Object.freeze([
   'frame',
@@ -10,47 +10,10 @@ export const PIPELINE_WATCH_EVIDENCE_KINDS = Object.freeze([
   'field_photo',
 ]);
 
-function fail(code, field, message) {
-  throw new PipelineWatchContractError(code, field, message);
-}
-
-function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function clone(value) {
-  if (value instanceof Date) return new Date(value.getTime());
-  if (Array.isArray(value)) return value.map((entry) => clone(entry));
-  if (isPlainObject(value)) {
-    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, clone(entry)]));
-  }
-  return value;
-}
-
-function deepFreeze(value) {
-  if (value === null || typeof value !== 'object' || value instanceof Date) return value;
-  for (const entry of Object.values(value)) deepFreeze(entry);
-  return Object.freeze(value);
-}
-
-function requireId(value, field) {
-  if (typeof value !== 'string' || value.trim() === '') {
-    fail('id_required', field, `${field} must be a non-empty string`);
-  }
-}
-
 function requireLocator(value) {
   if (typeof value === 'string' && value.trim() !== '') return;
   if (isPlainObject(value) && Object.keys(value).length > 0) return;
   fail('locator_required', 'locator', 'locator must be a non-empty string or object');
-}
-
-function requireTimestamp(value) {
-  if (
-    (value instanceof Date && Number.isFinite(value.getTime())) ||
-    (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Date.parse(value)))
-  ) return;
-  fail('timestamp_invalid', 'capturedAt', 'capturedAt must be a valid timestamp');
 }
 
 function requireProvenance(value) {
@@ -70,7 +33,7 @@ export function validateEvidence(evidence) {
   }
   requireLocator(evidence.locator);
   requireId(evidence.sourceId, 'sourceId');
-  requireTimestamp(evidence.capturedAt);
+  validateTimestamp(evidence.capturedAt, 'capturedAt');
   requireProvenance(evidence.provenance);
   return evidence;
 }

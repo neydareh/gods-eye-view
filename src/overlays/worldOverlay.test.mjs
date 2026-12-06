@@ -11,6 +11,8 @@ import {
   setKeyholeFadeTuning,
 } from '../celestialRing.js';
 import { createCctvThumbnailOverlayEntry, createFrameSlot } from '../data/cctvCards.js';
+import { createApplicationPipelineRoutes } from '../app/layers/pipelineRoutes.js';
+import { overlayHost as applicationOverlayHost } from '../app/layers/overlayHost.js';
 import { combinedOverlayAlpha } from './worldOverlayDraw.js';
 import {
   AMBIENT_CARD_COLLISION_CAPACITY,
@@ -1079,6 +1081,50 @@ test('route selection renders metadata in the visible overlay details element', 
   assert.match(panel.textContent, /Freshness: 2026-11-23T18:00:00.000Z/);
   assert.match(panel.textContent, /Confidence: Not available/);
   assert.match(panel.textContent, /Visibility: private/);
+  env.cleanup();
+});
+
+test('route overlay button activation renders the selected route details', async () => {
+  const env = installMockEnvironment();
+  env.viewer.dataSources = {
+    add(source) { return Promise.resolve(source); },
+    remove() { return true; },
+  };
+  initWorldOverlay(env.viewer);
+  const routeLayer = createApplicationPipelineRoutes({
+    authorized: true,
+    overlayHost: {
+      ...applicationOverlayHost,
+      setEntries(sourceId, entries, options) {
+        applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({
+          ...entry,
+          position: position(),
+          horizonCull: false,
+          edgeFade: 'none',
+        })), options);
+      },
+    },
+  });
+  routeLayer.init(env.viewer);
+  await routeLayer.enable(env.viewer);
+  env.postRender.raise();
+  env.postRender.raise();
+
+  const actions = env.document.getElementById('world-overlay-action-list');
+  const routeButton = actions.children.find((button) => button.textContent.includes('pipeline marker'));
+  assert.ok(routeButton, 'route activation button is exposed by the overlay');
+  routeButton.click();
+
+  const panel = env.document.getElementById('world-overlay-route-details');
+  assert.equal(panel.hidden, false);
+  assert.match(panel.textContent, /Operator: Pipeline Watch Fixtures/);
+  assert.match(panel.textContent, /Product: crude_oil/);
+  assert.match(panel.textContent, /Region: texas/);
+  assert.match(panel.textContent, /Source: practice-route/);
+  assert.match(panel.textContent, /Freshness: 2026-11-23T18:00:00.000Z/);
+  assert.match(panel.textContent, /Confidence: Not available/);
+  assert.match(panel.textContent, /Visibility: private/);
+  routeLayer.destroy(env.viewer);
   env.cleanup();
 });
 

@@ -60,6 +60,7 @@ export function createApplicationPipelineRoutes({
       details: [entity.source?.id || 'pipeline geometry'],
       accessibilityLabel: `${entity.pipelineId} pipeline route`,
       protected: entity.visibilityPolicy === 'private',
+      interactive: true,
       activate: () => detailsPanel.select(pipelineById.get(entity.pipelineId)),
     })).concat(markers.map((marker) => ({
       id: marker.id,
@@ -69,6 +70,7 @@ export function createApplicationPipelineRoutes({
       details: ['Pipeline Watch route'],
       accessibilityLabel: `${marker.label} pipeline marker`,
       protected: marker.visibilityPolicy === 'private',
+      interactive: true,
       activate: () => detailsPanel.select(pipelineById.get(marker.pipelineId)),
     })));
     overlayHost.setEntries(PIPELINE_ROUTES_LAYER_ID, entries, {

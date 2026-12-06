@@ -35,7 +35,7 @@ export function createApplicationPipelineRoutes({
   source = practiceRouteSource(),
   authorized = true,
   overlayHost = defaultOverlayHost,
-  routeDetails = createRouteDetailsPanel(),
+  routeDetails,
 } = {}) {
   if (typeof source?.getSnapshot !== 'function')
     throw new TypeError('Pipeline routes require a snapshot source');
@@ -46,6 +46,9 @@ export function createApplicationPipelineRoutes({
   let count = 0;
   let lastUpdate = null;
   let error = null;
+  const detailsPanel = routeDetails ?? createRouteDetailsPanel({
+    onSelect: (details) => overlayHost.setRouteDetails?.(details),
+  });
 
   const publishOverlay = (entities, markers, pipelines) => {
     const pipelineById = new Map(pipelines.map((pipeline) => [pipeline.id, pipeline]));
@@ -57,7 +60,7 @@ export function createApplicationPipelineRoutes({
       details: [entity.source?.id || 'pipeline geometry'],
       accessibilityLabel: `${entity.pipelineId} pipeline route`,
       protected: entity.visibilityPolicy === 'private',
-      activate: () => routeDetails.select(pipelineById.get(entity.pipelineId)),
+      activate: () => detailsPanel.select(pipelineById.get(entity.pipelineId)),
     })).concat(markers.map((marker) => ({
       id: marker.id,
       position: Cesium.Cartesian3.fromDegrees(...marker.position),
@@ -66,7 +69,7 @@ export function createApplicationPipelineRoutes({
       details: ['Pipeline Watch route'],
       accessibilityLabel: `${marker.label} pipeline marker`,
       protected: marker.visibilityPolicy === 'private',
-      activate: () => routeDetails.select(pipelineById.get(marker.pipelineId)),
+      activate: () => detailsPanel.select(pipelineById.get(marker.pipelineId)),
     })));
     overlayHost.setEntries(PIPELINE_ROUTES_LAYER_ID, entries, {
       visible: enabled,
@@ -151,7 +154,7 @@ export function createApplicationPipelineRoutes({
     getStats() {
       return { count, lastUpdate, error };
     },
-    getSelectedRouteDetails() { return routeDetails.getSelected(); },
+    getSelectedRouteDetails() { return detailsPanel.getSelected(); },
   };
   return layer;
 }

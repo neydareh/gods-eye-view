@@ -173,6 +173,23 @@ body {
   border: 0;
 }
 
+.world-overlay-route-details {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 8;
+  min-width: 250px;
+  max-width: min(360px, calc(100vw - 48px));
+  padding: 14px 16px;
+  border: 1px solid rgba(0, 212, 255, 0.38);
+  border-radius: 12px;
+  background: rgba(8, 12, 20, 0.94);
+  color: #e8eaed;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  font: 600 11px/1.55 var(--font-mono);
+  white-space: pre-line;
+}
+
 /* ── Source-backed cockpit weather ─────────────
    Low-resolution GPU cloud pass composited only inside the cockpit keyhole. */
 #cockpit-cloud-effects {

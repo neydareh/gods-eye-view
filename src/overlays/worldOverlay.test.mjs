@@ -29,6 +29,7 @@ import {
   removeOverlayEntry,
   selectBoundedOverlayCohort,
   setOverlayEntries,
+  setOverlayRouteDetails,
   setOverlaySourceVisible,
   upsertOverlayEntry,
 } from './worldOverlay.js';
@@ -1054,6 +1055,30 @@ test('accessible actions announce only accepted focus and expose selected state'
   list.children[0].click();
   assert.equal(staleActivations, 1);
   assert.equal(status.textContent, 'Focus unchanged');
+  env.cleanup();
+});
+
+test('route selection renders metadata in the visible overlay details element', () => {
+  const env = installMockEnvironment();
+  initWorldOverlay(env.viewer);
+  const panel = env.document.getElementById('world-overlay-route-details');
+  setOverlayRouteDetails({
+    operator: 'Pipeline Watch Fixtures',
+    product: 'crude_oil',
+    region: 'texas',
+    source: 'practice-route',
+    freshness: '2026-11-23T18:00:00.000Z',
+    confidence: null,
+    visibility: 'private',
+  });
+  assert.equal(panel.hidden, false);
+  assert.match(panel.textContent, /Operator: Pipeline Watch Fixtures/);
+  assert.match(panel.textContent, /Product: crude_oil/);
+  assert.match(panel.textContent, /Region: texas/);
+  assert.match(panel.textContent, /Source: practice-route/);
+  assert.match(panel.textContent, /Freshness: 2026-11-23T18:00:00.000Z/);
+  assert.match(panel.textContent, /Confidence: Not available/);
+  assert.match(panel.textContent, /Visibility: private/);
   env.cleanup();
 });
 

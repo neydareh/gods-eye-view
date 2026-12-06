@@ -35,6 +35,7 @@ const DETECTION_SURFACE_ID = 'world-overlay-detection-surface';
 const ACCESSIBILITY_ROOT_ID = 'world-overlay-actions';
 const ACCESSIBILITY_LIST_ID = 'world-overlay-action-list';
 const ACCESSIBILITY_STATUS_ID = 'world-overlay-status';
+const ROUTE_DETAILS_ID = 'world-overlay-route-details';
 const PAINT_TARGET_SHARED = 'shared';
 const PAINT_TARGET_DETECTION = 'detection';
 const OCCLUDER_PADDING_PX = 6;
@@ -162,6 +163,8 @@ let _accessibilityRoot = null;
 let _accessibilityList = null;
 /** @type {HTMLElement|null} */
 let _accessibilityStatus = null;
+/** @type {HTMLElement|null} */
+let _routeDetails = null;
 let _accessibilitySignature = '';
 const _accessibleActivatorByKey = new Map();
 /** @type {HTMLCanvasElement|null} Host-owned detection blend-isolation surface. */
@@ -1110,6 +1113,26 @@ export function getWorldOverlayDiagnostics() {
   };
 }
 
+export function setOverlayRouteDetails(details) {
+  if (!_routeDetails) return;
+  if (!details) {
+    _routeDetails.hidden = true;
+    _routeDetails.textContent = '';
+    return;
+  }
+  _routeDetails.hidden = false;
+  _routeDetails.textContent = [
+    'PIPELINE ROUTE',
+    `Operator: ${details.operator ?? 'Not available'}`,
+    `Product: ${details.product ?? 'Not available'}`,
+    `Region: ${details.region ?? 'Not available'}`,
+    `Source: ${details.source ?? 'Not available'}`,
+    `Freshness: ${details.freshness ?? 'Not available'}`,
+    `Confidence: ${details.confidence ?? 'Not available'}`,
+    `Visibility: ${details.visibility ?? 'Not available'}`,
+  ].join('\n');
+}
+
 /**
  * True when a candidate survives the explicit horizon/viewport policies.
  * The horizon test prefers `entry.cullPosition` when the source supplied one
@@ -1286,6 +1309,15 @@ function ensureOverlayDom() {
     _accessibilityStatus.setAttribute('aria-live', 'polite');
     _accessibilityStatus.setAttribute('aria-atomic', 'true');
     _accessibilityRoot.appendChild(_accessibilityStatus);
+  }
+  _routeDetails = document.getElementById(ROUTE_DETAILS_ID);
+  if (!_routeDetails) {
+    _routeDetails = document.createElement('aside');
+    _routeDetails.id = ROUTE_DETAILS_ID;
+    _routeDetails.className = 'world-overlay-route-details';
+    _routeDetails.setAttribute('aria-label', 'Selected pipeline route details');
+    _routeDetails.hidden = true;
+    document.body.appendChild(_routeDetails);
   }
   _ctx = _canvas.getContext('2d', { alpha: true, desynchronized: true });
   _detectionCtx = _detectionSurface.getContext('2d', {
@@ -2792,6 +2824,7 @@ export function destroyWorldOverlay() {
   _accessibilityRoot = null;
   _accessibilityList = null;
   _accessibilityStatus = null;
+  _routeDetails = null;
   _detectionSurface = null;
   _detectionCtx = null;
   _occluder = null;

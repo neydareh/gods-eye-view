@@ -2,7 +2,7 @@
 
 **Program:** Pipeline Watch  
 **Tracker status:** Active planning  
-**Last updated:** November 22, 2026
+**Last updated:** December 8, 2026
 **Primary plan:** [Pipeline Watch Software Master Plan](MASTER_PLAN_PIPELINE_WATCH_SOFTWARE.md)  
 **Product requirements:** [Pipeline Watch PRD](PRD_PIPELINE_WATCH.md)
 
@@ -44,16 +44,16 @@ If a task grows beyond that size, split it into a new child task before continui
 
 ## 2. Workstream rollup
 
-| Workstream | Scope                                 | Current status | Ready work          | Primary owner          |
-| ---------- | ------------------------------------- | -------------- | ------------------- | ---------------------- |
-| W0         | Domain contracts and validation       | `PLANNED`      | `PW-W0-004`         | Coordinator / platform |
-| W1         | Fixtures, simulators, and replay      | `PLANNED`      | `PW-W1-001`         | Test infrastructure    |
-| W2         | Future persistent edge boundary       | `DEFERRED`     | None                | Future platform owner  |
-| W3         | Source adapters                       | `PLANNED`      | After W0/W1         | Integrations           |
-| W4         | Analytics and correlation             | `PLANNED`      | After W0/W1         | Detection / data       |
-| W5         | Operator console and map              | `PLANNED`      | After W0/W1         | Frontend / geospatial  |
-| W6         | SCADA, drone, dispatch, and response  | `PLANNED`      | After W0/W3/W4/W5   | Integrations           |
-| W7         | Security, audit, and pilot operations | `PLANNED`      | After core workflow | Platform / QA          |
+| Workstream | Scope                                 | Current status | Done   | Ready work                                                  | Primary owner          |
+| ---------- | ------------------------------------- | -------------- | ------ | ----------------------------------------------------------- | ---------------------- |
+| W0         | Domain contracts and validation       | `DONE`         | 8/8    | None                                                        | Coordinator / platform |
+| W1         | Fixtures, simulators, and replay      | `IN_PROGRESS`  | 9/12   | `PW-W1-011`                                                 | Test infrastructure    |
+| W2         | Future persistent edge boundary       | `DEFERRED`     | 0/5    | None                                                        | Future platform owner  |
+| W3         | Source adapters                       | `IN_PROGRESS`  | 6/7    | `PW-W3-006`                                                 | Integrations           |
+| W4         | Analytics and correlation             | `IN_PROGRESS`  | 9/16   | `PW-W4-008`, `PW-W4-016`                                    | Detection / data       |
+| W5         | Operator console and map              | `IN_PROGRESS`  | 9/20   | `PW-W5-012`, `PW-W5-013`, `PW-W5-020`                       | Frontend / geospatial  |
+| W6         | SCADA, drone, dispatch, and response  | `IN_PROGRESS`  | 3/12   | `PW-W6-012`                                                 | Integrations           |
+| W7         | Security, audit, and pilot operations | `IN_PROGRESS`  | 1/7    | None (`PW-W7-001` is `BLOCKED`)                             | Platform / QA          |
 
 The coordinator updates this rollup after each accepted task. Agents should report status in their handoff; they should not concurrently edit this tracker unless assigned a tracker-maintenance task.
 

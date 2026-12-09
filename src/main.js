@@ -40,6 +40,9 @@ async function loadGodEyeApplication() {
     googleApiKey: import.meta.env.GOOGLE_MAPS_API_KEY,
     cesiumToken: import.meta.env.CESIUM_ION_TOKEN,
     allowQaRegistration: import.meta.env.DEV,
+    // Opt-in local grant so protected Pipeline Watch routes can be inspected.
+    // Unset in every other environment, which keeps the layer fail-closed.
+    authorization: import.meta.env.PIPELINE_WATCH_AUTHORIZED === 'true',
   });
   for (const listener of pendingApplicationSubscribers) {
     applicationUnsubscribers.set(

@@ -67,6 +67,7 @@ export function createBrowserViteConfig({
   publicDir,
   googleApiKey,
   cesiumToken,
+  pipelineWatchAuthorized,
   host = 'localhost',
   port = 4173,
   allowedHosts = DEFAULT_ALLOWED_HOSTS,
@@ -119,6 +120,11 @@ export function createBrowserViteConfig({
     define: {
       'import.meta.env.GOOGLE_MAPS_API_KEY': JSON.stringify(googleApiKey),
       'import.meta.env.CESIUM_ION_TOKEN': JSON.stringify(cesiumToken),
+      // Local-testing grant for protected Pipeline Watch routes. Absent means
+      // the layer stays fail-closed, exactly as a production caller would see.
+      'import.meta.env.PIPELINE_WATCH_AUTHORIZED': JSON.stringify(
+        pipelineWatchAuthorized,
+      ),
     },
     build: {
       chunkSizeWarningLimit: 1500,

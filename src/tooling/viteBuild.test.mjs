@@ -11,6 +11,7 @@ test('explicit build inputs preserve browser-only defines, plugin order and loop
     plugins: [plugin],
     googleApiKey: 'browser-fixture',
     cesiumToken: 'ion-fixture',
+    pipelineWatchAuthorized: 'true',
   });
   // The Host check runs before every other plugin's middleware.
   assert.equal(config.plugins[0].name, 'host-check');
@@ -38,6 +39,7 @@ test('explicit build inputs preserve browser-only defines, plugin order and loop
   assert.deepEqual(config.define, {
     'import.meta.env.GOOGLE_MAPS_API_KEY': '"browser-fixture"',
     'import.meta.env.CESIUM_ION_TOKEN': '"ion-fixture"',
+    'import.meta.env.PIPELINE_WATCH_AUTHORIZED': '"true"',
   });
   // A wildcard bind keeps the Host-header check; LAN names are explicit.
   for (const host of ['0.0.0.0', '::'])
@@ -65,6 +67,11 @@ test('build helper does not discover environment values or construct local provi
     const config = createBrowserViteConfig();
     assert.equal(
       config.define['import.meta.env.GOOGLE_MAPS_API_KEY'],
+      undefined,
+    );
+    // Absent by default, so a local build cannot grant route access by accident.
+    assert.equal(
+      config.define['import.meta.env.PIPELINE_WATCH_AUTHORIZED'],
       undefined,
     );
     assert.deepEqual(

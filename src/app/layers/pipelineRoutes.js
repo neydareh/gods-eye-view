@@ -3,6 +3,7 @@ import practiceRoute from '../../../data/pipeline-fixtures/routes/practice-route
 import { createRouteLayer } from '../../pipelineWatch/map/routes.js';
 import { createPipelineMarkers } from '../../pipelineWatch/map/markers.js';
 import { createRouteDetailsPanel } from '../../pipelineWatch/map/routeDetails.js';
+import { PIPELINE_LOD_LEVELS, resolvePipelineLod } from '../../pipelineWatch/map/lod.js';
 import { validatePipeline, validateSegment } from '../../pipelineWatch/contracts/pipeline.js';
 import { overlayHost as defaultOverlayHost } from './overlayHost.js';
 
@@ -46,13 +47,33 @@ export function createApplicationPipelineRoutes({
   let count = 0;
   let lastUpdate = null;
   let error = null;
+  // A layer can be enabled before Cesium has published a camera height. Keep
+  // the established route representation until the first measured frame.
+  let lodLevel = PIPELINE_LOD_LEVELS.ROUTE;
+  let selectedId = null;
+  let selectedPipelineId = null;
+  let lastOverlaySignature = null;
   const detailsPanel = routeDetails ?? createRouteDetailsPanel({
     onSelect: (details) => overlayHost.setRouteDetails?.(details),
   });
 
-  const publishOverlay = (entities, markers, pipelines) => {
+  const publishOverlay = (level, entities, markers, pipelines) => {
     const pipelineById = new Map(pipelines.map((pipeline) => [pipeline.id, pipeline]));
-    const entries = entities.map((entity) => ({
+    const visiblePipelineIds = new Set(markers.map((marker) => marker.pipelineId));
+    const routeEntries = pipelines.filter((pipeline) => visiblePipelineIds.has(pipeline.id)).map((pipeline) => ({
+      id: pipeline.id,
+      geometry: pipeline.route,
+      pipelineId: pipeline.id,
+      source: pipeline.source,
+      visibilityPolicy: pipeline.visibilityPolicy,
+    }));
+    const activeEntities = level === PIPELINE_LOD_LEVELS.LOCAL
+      ? entities
+      : level === PIPELINE_LOD_LEVELS.ROUTE
+        ? routeEntries
+        : [];
+    const activeMarkers = level === PIPELINE_LOD_LEVELS.WORLD ? markers : [];
+    const entries = activeEntities.map((entity) => ({
       id: entity.id,
       position: Cesium.Cartesian3.fromDegrees(...firstCoordinate(entity.geometry)),
       variant: 'label',
@@ -60,9 +81,14 @@ export function createApplicationPipelineRoutes({
       details: [entity.source?.id || 'pipeline geometry'],
       accessibilityLabel: `${entity.pipelineId} pipeline route`,
       protected: entity.visibilityPolicy === 'private',
+      selected: entity.id === selectedId || entity.pipelineId === selectedPipelineId,
       interactive: true,
-      activate: () => detailsPanel.select(pipelineById.get(entity.pipelineId)),
-    })).concat(markers.map((marker) => ({
+      activate: () => {
+        selectedId = entity.id;
+        selectedPipelineId = entity.pipelineId;
+        detailsPanel.select(pipelineById.get(entity.pipelineId));
+      },
+    })).concat(activeMarkers.map((marker) => ({
       id: marker.id,
       position: Cesium.Cartesian3.fromDegrees(...marker.position),
       variant: 'label',
@@ -70,8 +96,13 @@ export function createApplicationPipelineRoutes({
       details: ['Pipeline Watch route'],
       accessibilityLabel: `${marker.label} pipeline marker`,
       protected: marker.visibilityPolicy === 'private',
+      selected: marker.id === selectedId || marker.pipelineId === selectedPipelineId,
       interactive: true,
-      activate: () => detailsPanel.select(pipelineById.get(marker.pipelineId)),
+      activate: () => {
+        selectedId = marker.id;
+        selectedPipelineId = marker.pipelineId;
+        detailsPanel.select(pipelineById.get(marker.pipelineId));
+      },
     })));
     overlayHost.setEntries(PIPELINE_ROUTES_LAYER_ID, entries, {
       visible: enabled,
@@ -119,7 +150,25 @@ export function createApplicationPipelineRoutes({
         dataSource.entities.removeAll();
         const entities = routeLayer.entities();
         const markers = createPipelineMarkers({ pipelines: snapshot.pipelines, segments: snapshot.segments, authorized });
+        lodLevel = resolvePipelineLod(nextViewer?.camera?.positionCartographic?.height, lodLevel);
+        const visiblePipelineIds = new Set(markers.map((marker) => marker.pipelineId));
+        const routeEntityIds = new Set(snapshot.pipelines.filter((pipeline) => visiblePipelineIds.has(pipeline.id)).map((pipeline) => `pipeline-route-${pipeline.id}`));
+        for (const pipeline of snapshot.pipelines) {
+          if (!visiblePipelineIds.has(pipeline.id)) continue;
+          if (lodLevel !== PIPELINE_LOD_LEVELS.ROUTE) continue;
+          dataSource.entities.add({
+            id: `pipeline-route-${pipeline.id}`,
+            pipelineId: pipeline.id,
+            polyline: {
+              positions: positionsForGeometry(pipeline.route),
+              width: 3,
+              clampToGround: true,
+              material: Cesium.Color.CYAN,
+            },
+          });
+        }
         for (const entity of entities) {
+          if (lodLevel !== PIPELINE_LOD_LEVELS.LOCAL) continue;
           dataSource.entities.add({
             id: entity.id,
             pipelineId: entity.pipelineId,
@@ -131,10 +180,23 @@ export function createApplicationPipelineRoutes({
             },
           });
         }
-        count = entities.length;
+        count = lodLevel === PIPELINE_LOD_LEVELS.WORLD
+          ? markers.length
+          : lodLevel === PIPELINE_LOD_LEVELS.ROUTE
+            ? routeEntityIds.size
+            : entities.length;
         lastUpdate = new Date().toISOString();
         error = null;
-        publishOverlay(entities, markers, snapshot.pipelines);
+        const activeIds = lodLevel === PIPELINE_LOD_LEVELS.WORLD
+          ? markers.map((marker) => marker.id)
+          : lodLevel === PIPELINE_LOD_LEVELS.ROUTE
+            ? snapshot.pipelines.map((pipeline) => pipeline.id)
+            : entities.map((entity) => entity.id);
+        const overlaySignature = `${lodLevel}:${activeIds.join(',')}:${selectedId ?? ''}:${selectedPipelineId ?? ''}`;
+        if (overlaySignature !== lastOverlaySignature) {
+          publishOverlay(lodLevel, entities, markers, snapshot.pipelines);
+          lastOverlaySignature = overlaySignature;
+        }
         nextViewer?.scene?.requestRender?.();
         return true;
       } catch (caught) {
@@ -151,10 +213,14 @@ export function createApplicationPipelineRoutes({
       viewer = null;
       count = 0;
       lastUpdate = null;
+      lodLevel = PIPELINE_LOD_LEVELS.WORLD;
+      selectedId = null;
+      selectedPipelineId = null;
+      lastOverlaySignature = null;
     },
 
     getStats() {
-      return { count, lastUpdate, error };
+      return { count, lastUpdate, error, lodLevel };
     },
     getSelectedRouteDetails() { return detailsPanel.getSelected(); },
   };

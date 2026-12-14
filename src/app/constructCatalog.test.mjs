@@ -185,7 +185,7 @@ test('application data path registers Pipeline Watch routes and hides private ge
   assert.equal(await startRouteCatalog(), 0, 'unconfigured catalog is fail-closed');
 });
 
-test('application data path registers authorized pipeline markers and hides private markers', async (t) => {
+test('application data path registers the active route representation and hides private routes', async (t) => {
   const previousDocument = globalThis.document;
   globalThis.document = { getElementById: () => null };
   t.after(() => {
@@ -216,14 +216,14 @@ test('application data path registers authorized pipeline markers and hides priv
     defer: (release) => releases.push(release),
   });
   await dataManager.setEnabled('pipeline-watch-routes', true);
-  assert.ok(entries.flat().some((entry) => entry.id === 'pipeline-marker-pipe-practice-001'));
+  assert.ok(entries.flat().some((entry) => entry.id === 'pipe-practice-001'));
   for (const release of releases.reverse()) await release();
   const denied = createApplicationCatalog({ sources: createStandaloneLayerSources(), signal: lifetime.signal, surface: fixtureSurface(lifetime.signal), pipelineRoutesAuthorized: false, pipelineRoutesOverlayHost: overlayHost });
   const deniedLayer = denied.get('pipeline-watch-routes');
   const viewer = { dataSources: { add(source) { return Promise.resolve(source); }, remove() { return true; } }, scene: { requestRender() {} } };
   deniedLayer.init(viewer);
   await deniedLayer.enable(viewer);
-  assert.equal(entries.at(-1).some((entry) => entry.id === 'pipeline-marker-pipe-practice-001'), false);
+  assert.equal(entries.at(-1).some((entry) => entry.id === 'pipe-practice-001'), false);
   deniedLayer.destroy(viewer);
 });
 
@@ -248,8 +248,8 @@ test('application data path selects a route and exposes metadata through the ove
   const releases = [];
   const { dataManager } = createApplicationData({ scene: { viewer: { dataSources: { add(source) { return Promise.resolve(source); }, remove() { return true; } } } }, controls: { styleManager: { attachDataManager() {} } }, catalog: layerCatalog, defer: (release) => releases.push(release) });
   await dataManager.setEnabled('pipeline-watch-routes', true);
-  const marker = entries.flat().find((entry) => entry.id === 'pipeline-marker-pipe-practice-001');
-  marker.activate();
+  const routeEntry = entries.flat().find((entry) => entry.id === 'pipe-practice-001');
+  routeEntry.activate();
   assert.deepEqual(details[0], { id: 'pipe-practice-001', operator: 'Pipeline Watch Fixtures', product: 'crude_oil', region: 'texas', source: 'practice-route', freshness: '2026-11-23T18:00:00.000Z', confidence: null, visibility: 'private' });
   for (const release of releases.reverse()) await release();
 });

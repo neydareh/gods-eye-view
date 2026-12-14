@@ -1091,6 +1091,7 @@ test('route overlay button activation renders the selected route details', async
     remove() { return true; },
   };
   initWorldOverlay(env.viewer);
+  env.viewer.camera.positionCartographic.height = 800_000;
   const routeLayer = createApplicationPipelineRoutes({
     authorized: true,
     overlayHost: {
@@ -1111,8 +1112,8 @@ test('route overlay button activation renders the selected route details', async
   env.postRender.raise();
 
   const actions = env.document.getElementById('world-overlay-action-list');
-  const routeButton = actions.children.find((button) => button.textContent.includes('pipeline marker'));
-  assert.ok(routeButton, 'route activation button is exposed by the overlay');
+  const routeButton = actions.children.find((button) => button.textContent.includes('Practice Synthetic Route'));
+  assert.ok(routeButton, 'active Pipeline Watch representation is exposed by the overlay');
   routeButton.click();
 
   const panel = env.document.getElementById('world-overlay-route-details');

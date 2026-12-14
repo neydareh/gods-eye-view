@@ -21,19 +21,24 @@ function validHeight(height) {
 export function resolvePipelineLod(height, previousLevel) {
   if (!validHeight(height)) return previousLevel ?? PIPELINE_LOD_LEVELS.WORLD;
   const { routeEnter, routeExit, localEnter, localExit } = PIPELINE_LOD_THRESHOLDS;
-  if (previousLevel === PIPELINE_LOD_LEVELS.LOCAL) {
-    return height > localExit ? PIPELINE_LOD_LEVELS.ROUTE : PIPELINE_LOD_LEVELS.LOCAL;
-  }
-  if (previousLevel === PIPELINE_LOD_LEVELS.ROUTE) {
-    if (height <= localEnter) return PIPELINE_LOD_LEVELS.LOCAL;
-    if (height >= routeExit) return PIPELINE_LOD_LEVELS.WORLD;
-    return PIPELINE_LOD_LEVELS.ROUTE;
-  }
-  if (previousLevel === PIPELINE_LOD_LEVELS.WORLD) {
-    return height < routeEnter ? PIPELINE_LOD_LEVELS.ROUTE : PIPELINE_LOD_LEVELS.WORLD;
-  }
-  if (height <= localEnter) return PIPELINE_LOD_LEVELS.LOCAL;
-  return height < routeEnter ? PIPELINE_LOD_LEVELS.ROUTE : PIPELINE_LOD_LEVELS.WORLD;
+  const target = height <= localEnter
+    ? PIPELINE_LOD_LEVELS.LOCAL
+    : height < routeEnter
+      ? PIPELINE_LOD_LEVELS.ROUTE
+      : PIPELINE_LOD_LEVELS.WORLD;
+  if (!previousLevel || previousLevel === target) return target;
+  const distance = Math.abs([PIPELINE_LOD_LEVELS.LOCAL, PIPELINE_LOD_LEVELS.ROUTE, PIPELINE_LOD_LEVELS.WORLD].indexOf(target)
+    - [PIPELINE_LOD_LEVELS.LOCAL, PIPELINE_LOD_LEVELS.ROUTE, PIPELINE_LOD_LEVELS.WORLD].indexOf(previousLevel));
+  if (distance > 1) return target;
+  if (previousLevel === PIPELINE_LOD_LEVELS.LOCAL && target === PIPELINE_LOD_LEVELS.ROUTE)
+    return height > localExit ? target : previousLevel;
+  if (previousLevel === PIPELINE_LOD_LEVELS.ROUTE && target === PIPELINE_LOD_LEVELS.LOCAL)
+    return height <= localEnter ? target : previousLevel;
+  if (previousLevel === PIPELINE_LOD_LEVELS.ROUTE && target === PIPELINE_LOD_LEVELS.WORLD)
+    return height >= routeExit ? target : previousLevel;
+  if (previousLevel === PIPELINE_LOD_LEVELS.WORLD && target === PIPELINE_LOD_LEVELS.ROUTE)
+    return height < routeEnter ? target : previousLevel;
+  return target;
 }
 
 export function pipelineLodForHeight(height) {

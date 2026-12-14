@@ -33,9 +33,48 @@ test('hysteresis holds a level through repeated near-threshold updates', () => {
   for (const height of [routeEnter + 1, routeEnter - 1, routeEnter + 1, routeEnter - 1])
     level = resolvePipelineLod(height, level);
   assert.equal(level, PIPELINE_LOD_LEVELS.ROUTE);
+  level = resolvePipelineLod(localEnter, level);
+  assert.equal(level, PIPELINE_LOD_LEVELS.LOCAL);
   for (const height of [localExit - 1, localExit + 1, localExit - 1, localExit + 1])
     level = resolvePipelineLod(height, level);
   assert.equal(level, PIPELINE_LOD_LEVELS.ROUTE);
+});
+
+function jumpFixture(initialHeight) {
+  const calls = [];
+  const viewer = {
+    camera: { positionCartographic: { height: initialHeight } },
+    dataSources: { add(source) { return source; }, remove() {} },
+    scene: { requestRender() {} },
+  };
+  const source = { label: 'LOD jump fixture', getSnapshot: async () => ({
+    pipelines: [{ id: 'pipe-jump', name: 'Jump route', operator: 'Fixture', product: 'oil', countries: ['US'], regions: ['texas'], route: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] }, timezone: 'UTC', status: 'active', riskLevel: 'medium', visibilityPolicy: 'public', source: { id: 'fixture' }, updatedAt: '2026-11-23T18:00:00Z' }],
+    segments: [{ id: 'seg-jump', pipelineId: 'pipe-jump', name: 'Jump segment', geometry: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] }, segmentType: 'remote_right_of_way', riskLevel: 'medium', status: 'active' }],
+  }) };
+  const overlayHost = { setEntries(_source, entries) { calls.push(entries.map((entry) => entry.id)); }, setVisible() {}, clearSource() {}, setRouteDetails() {} };
+  const layer = createApplicationPipelineRoutes({ source, overlayHost });
+  layer.init(viewer);
+  return { calls, layer, viewer };
+}
+
+test('real layer jumps directly from world to local on one update', async () => {
+  const { calls, layer, viewer } = jumpFixture(800_000);
+  await layer.enable(viewer);
+  assert.deepEqual(calls.at(-1), ['pipeline-marker-pipe-jump']);
+  viewer.camera.positionCartographic.height = 89_999;
+  await layer.update(viewer);
+  assert.deepEqual(calls.at(-1), ['seg-jump']);
+  layer.destroy(viewer);
+});
+
+test('real layer jumps directly from local to world on one update', async () => {
+  const { calls, layer, viewer } = jumpFixture(40_000);
+  await layer.enable(viewer);
+  assert.deepEqual(calls.at(-1), ['seg-jump']);
+  viewer.camera.positionCartographic.height = 800_000;
+  await layer.update(viewer);
+  assert.deepEqual(calls.at(-1), ['pipeline-marker-pipe-jump']);
+  layer.destroy(viewer);
 });
 
 test('selection identity is representable across marker, route and segment transitions', () => {

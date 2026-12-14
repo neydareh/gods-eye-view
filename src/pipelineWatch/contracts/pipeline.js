@@ -156,6 +156,10 @@ function validateSource(value) {
   }
 }
 
+function validateOwner(value) {
+  if (value !== undefined) requireId(value, 'owner');
+}
+
 function validateCountryRegionFields(record) {
   const countries = record.countries;
   const regions = record.regions;
@@ -183,6 +187,7 @@ export function validatePipeline(pipeline) {
   validateStatus(pipeline.status, 'status');
   validateRiskLevel(pipeline.riskLevel, 'riskLevel');
   validateVisibilityPolicy(pipeline.visibilityPolicy);
+  validateOwner(pipeline.owner);
   validateSource(pipeline.source);
   validateTimestamp(pipeline.updatedAt, 'updatedAt', 'updatedAt must be a valid date or timestamp string');
   return pipeline;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPipelineModel, createSegmentModel, loadPipelineModels } from './models.js';
+import { createPipelineModel, createSegmentModel, isPipelineVisible, loadPipelineModels } from './models.js';
 import { createPipeline, createSegment } from '../contracts/pipeline.js';
 
 const fixture = { id: 'pipe-model-001', name: 'Model Route', operator: 'Fixture', product: 'crude_oil', countries: ['US'], regions: ['texas'], route: { type: 'LineString', coordinates: [[-96.7, 30.45], [-96.6, 30.55]] }, timezone: 'UTC', status: 'active', riskLevel: 'medium', visibilityPolicy: 'public', source: { kind: 'fixture', id: 'model-source' }, updatedAt: '2026-11-23T18:00:00.000Z' };
@@ -24,4 +24,16 @@ test('marks expired sources and omits unauthorized protected routes', () => {
   const protectedPipeline = createPipeline({ ...fixture, id: 'pipe-private-001', visibilityPolicy: 'private' });
   assert.equal(createPipelineModel(protectedPipeline, { authorized: false, now: '2026-11-23T18:30:00.000Z' }), null);
   assert.equal(loadPipelineModels(protectedPipeline, [segment], { authorized: false }), null);
+});
+
+test('resolves protected visibility per caller ownership while keeping public routes visible', () => {
+  const owned = createPipeline({ ...fixture, id: 'pipe-owned-001', visibilityPolicy: 'private', owner: 'owner-alpha' });
+  const publicPipeline = createPipeline({ ...fixture, id: 'pipe-public-001', visibilityPolicy: 'public' });
+
+  assert.equal(isPipelineVisible(owned, { authorization: true, ownerId: 'owner-alpha' }), true, 'owner match');
+  assert.equal(isPipelineVisible(owned, { authorization: true, ownerId: 'owner-beta' }), false, 'owner mismatch');
+  assert.equal(isPipelineVisible(publicPipeline), true, 'public route');
+  assert.equal(createPipelineModel(owned, { callerContext: { authorization: true, ownerId: 'owner-alpha' } }).owner, 'owner-alpha');
+  assert.equal(createPipelineModel(owned, { callerContext: { authorization: true, ownerId: 'owner-beta' } }), null);
+  assert.equal(createPipelineModel(owned), null, 'missing context fails closed');
 });

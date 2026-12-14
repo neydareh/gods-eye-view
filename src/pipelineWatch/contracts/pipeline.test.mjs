@@ -101,6 +101,13 @@ test('rejects invalid route geometry and missing visibility policy', () => {
   );
 });
 
+test('accepts an optional owner reference and rejects malformed owner references', () => {
+  const owned = createPipeline({ ...pipelineInput, owner: 'owner-north-001' });
+  assert.equal(owned.owner, 'owner-north-001');
+  assert.throws(() => createPipeline({ ...pipelineInput, owner: '' }), /owner must be a non-empty string/);
+  assert.doesNotThrow(() => createPipeline({ ...pipelineInput }));
+});
+
 test('names updatedAt when the pipeline timestamp is invalid', () => {
   assert.throws(() => createPipeline({ ...pipelineInput, updatedAt: 'not-a-date' }), (error) =>
     error.code === 'timestamp_invalid' && error.field === 'updatedAt' &&

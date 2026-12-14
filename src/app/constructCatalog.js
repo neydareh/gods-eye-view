@@ -86,6 +86,7 @@ export function createApplicationCatalog({
   resolveAsset,
   nepalBoundaryResolver,
   pipelineRoutesAuthorized = false,
+  pipelineRoutesOwnerId,
   pipelineRoutesOverlayHost,
   pipelineRoutesDetails,
 }) {
@@ -94,6 +95,12 @@ export function createApplicationCatalog({
   signal.throwIfAborted();
   if (!surface?.groundFloor || !surface?.terrain)
     throw new TypeError('Application surface services are required');
+
+  // W5-013 will supply caller identity; until then an absent ownerId is intentional.
+  const pipelineRoutesCallerContext = Object.freeze({
+    authorization: pipelineRoutesAuthorized === true,
+    ...(pipelineRoutesOwnerId === undefined ? {} : { ownerId: pipelineRoutesOwnerId }),
+  });
 
   for (const [name, methods] of Object.entries(SOURCE_METHODS)) {
     if (
@@ -191,7 +198,7 @@ export function createApplicationCatalog({
         createApplicationCables({ source: sources.cables }),
         createApplicationPipelineRoutes({
           source: sources.pipelineRoutes,
-          authorized: pipelineRoutesAuthorized,
+          callerContext: pipelineRoutesCallerContext,
           ...(pipelineRoutesOverlayHost ? { overlayHost: pipelineRoutesOverlayHost } : {}),
           ...(pipelineRoutesDetails ? { routeDetails: pipelineRoutesDetails } : {}),
         }),

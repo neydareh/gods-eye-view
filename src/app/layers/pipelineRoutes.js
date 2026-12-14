@@ -36,11 +36,14 @@ function firstCoordinate(geometry) {
 export function createApplicationPipelineRoutes({
   source = practiceRouteSource(),
   authorized = true,
+  callerContext,
   overlayHost = defaultOverlayHost,
   routeDetails,
 } = {}) {
   if (typeof source?.getSnapshot !== 'function')
     throw new TypeError('Pipeline routes require a snapshot source');
+  // Direct legacy callers may still provide authorized; production passes callerContext.
+  const resolvedCallerContext = callerContext ?? { authorization: authorized === true };
   let viewer = null;
   let dataSource = null;
   let routeLayer = null;
@@ -152,11 +155,11 @@ export function createApplicationPipelineRoutes({
         routeLayer = createRouteLayer({
           pipelines: snapshot.pipelines,
           segments: snapshot.segments,
-          authorized,
+          callerContext: resolvedCallerContext,
         });
         dataSource.entities.removeAll();
         const entities = routeLayer.entities();
-        const markers = createPipelineMarkers({ pipelines: snapshot.pipelines, segments: snapshot.segments, authorized });
+        const markers = createPipelineMarkers({ pipelines: snapshot.pipelines, segments: snapshot.segments, callerContext: resolvedCallerContext });
         lodLevel = resolvePipelineLod(nextViewer?.camera?.positionCartographic?.height, lodLevel);
         const visiblePipelineIds = new Set(markers.map((marker) => marker.pipelineId));
         const routeEntityIds = new Set(snapshot.pipelines.filter((pipeline) => visiblePipelineIds.has(pipeline.id)).map((pipeline) => `pipeline-route-${pipeline.id}`));

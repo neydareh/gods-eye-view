@@ -1,4 +1,5 @@
 import { validatePipeline } from '../contracts/pipeline.js';
+import { isPipelineVisible } from './models.js';
 
 function representativePoint(geometry) {
   const lines = geometry.type === 'MultiLineString' ? geometry.coordinates : [geometry.coordinates];
@@ -7,11 +8,12 @@ function representativePoint(geometry) {
   return [middle[0], middle[1]];
 }
 
-export function createPipelineMarkers({ pipelines = [], segments = [], authorized = true } = {}) {
+export function createPipelineMarkers({ pipelines = [], segments = [], authorized = true, callerContext } = {}) {
+  const resolvedCallerContext = callerContext ?? { authorization: authorized === true };
   const used = new Set();
   return pipelines.flatMap((pipeline) => {
     validatePipeline(pipeline);
-    if (!authorized && ['authorized', 'customer', 'private'].includes(pipeline.visibilityPolicy)) return [];
+    if (!isPipelineVisible(pipeline, resolvedCallerContext)) return [];
     const geometry = pipeline.route ?? segments.find((segment) => segment.pipelineId === pipeline.id)?.geometry;
     if (!geometry) return [];
     const position = representativePoint(geometry);

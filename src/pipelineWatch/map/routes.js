@@ -1,14 +1,16 @@
 import { validatePipeline, validateSegment } from '../contracts/pipeline.js';
-import { isPipelineVisible } from './models.js';
+import { createPipelineModel } from './models.js';
 
-export function createRouteLayer({ pipelines = [], segments = [], authorized = true } = {}) {
+export function createRouteLayer({ pipelines = [], segments = [], authorized = true, callerContext } = {}) {
+  const resolvedCallerContext = callerContext ?? { authorization: authorized === true };
   const entities = new Map(); let enabled = true;
   const refresh = () => {
     entities.clear();
     if (!enabled) return [];
     for (const pipeline of pipelines) {
       validatePipeline(pipeline);
-      if (!isPipelineVisible(pipeline, { authorization: authorized })) continue;
+      const pipelineModel = createPipelineModel(pipeline, { callerContext: resolvedCallerContext });
+      if (!pipelineModel) continue;
       const routeSegments = segments.filter((segment) => segment.pipelineId === pipeline.id);
       routeSegments.forEach((segment) => { validateSegment(segment, pipeline); entities.set(segment.id, { id: segment.id, pipelineId: pipeline.id, geometry: segment.geometry, source: pipeline.source }); });
     }

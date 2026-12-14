@@ -227,6 +227,50 @@ test('application data path registers the active route representation and hides 
   deniedLayer.destroy(viewer);
 });
 
+test('application path applies owner context to owned pipeline visibility', async (t) => {
+  const previousDocument = globalThis.document;
+  globalThis.document = { getElementById: () => null };
+  t.after(() => {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  });
+  const sources = createStandaloneLayerSources();
+  sources.pipelineRoutes = {
+    label: 'Owned pipeline fixture',
+    getSnapshot: async () => ({
+      pipelines: [{ id: 'owned-pipeline', name: 'Owned route', operator: 'Fixture', product: 'oil', countries: ['US'], regions: ['texas'], route: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] }, timezone: 'UTC', status: 'active', riskLevel: 'medium', visibilityPolicy: 'private', owner: 'owner-alpha', source: { id: 'owned-fixture' }, updatedAt: '2026-11-23T18:00:00Z' }],
+      segments: [{ id: 'owned-segment', pipelineId: 'owned-pipeline', name: 'Owned segment', geometry: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] }, segmentType: 'remote_right_of_way', riskLevel: 'medium', status: 'active', visibility: 'private' }],
+    }),
+  };
+  async function visibleEntries(ownerId) {
+    const lifetime = new AbortController();
+    t.after(() => lifetime.abort());
+    const entries = [];
+    const catalog = createApplicationCatalog({
+      sources,
+      signal: lifetime.signal,
+      surface: fixtureSurface(lifetime.signal),
+      pipelineRoutesAuthorized: true,
+      pipelineRoutesOwnerId: ownerId,
+      pipelineRoutesOverlayHost: { setEntries(_id, next) { entries.push(next); }, setVisible() {}, clearSource() {} },
+    });
+    const layerCatalog = createLayerCatalog([catalog.get('pipeline-watch-routes')], [{ id: 'pipeline-watch-routes', disposition: 'enabled-only' }]);
+    const releases = [];
+    const { dataManager } = createApplicationData({
+      scene: { viewer: { dataSources: { add(source) { return Promise.resolve(source); }, remove() { return true; } } } },
+      controls: { styleManager: { attachDataManager() {} } },
+      catalog: layerCatalog,
+      defer: (release) => releases.push(release),
+    });
+    await dataManager.setEnabled('pipeline-watch-routes', true);
+    const ids = entries.flat().map((entry) => entry.id);
+    for (const release of releases.reverse()) await release();
+    return ids;
+  }
+  assert.deepEqual(await visibleEntries('owner-beta'), [], 'owner mismatch hides the owned pipeline');
+  assert.deepEqual(await visibleEntries('owner-alpha'), ['owned-pipeline'], 'owner match shows the owned pipeline');
+});
+
 test('application data path selects a route and exposes metadata through the overlay interaction', async (t) => {
   const previousDocument = globalThis.document;
   globalThis.document = { getElementById: () => null };

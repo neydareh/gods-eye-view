@@ -1129,6 +1129,49 @@ test('route overlay button activation renders the selected route details', async
   env.cleanup();
 });
 
+test('segment overlay activation renders the selected evidence panel', async () => {
+  const env = installMockEnvironment();
+  env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
+  env.viewer.camera.positionCartographic.height = 40_000;
+  initWorldOverlay(env.viewer);
+  let publishedEntries = [];
+  const routeLayer = createApplicationPipelineRoutes({
+    source: {
+      label: 'Segment overlay fixture',
+      getSnapshot: async () => ({
+        pipelines: [{ id: 'pipe-segment-001', name: 'Segment route', operator: 'Fixture', product: 'oil', countries: ['US'], regions: ['texas'], route: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] }, timezone: 'UTC', status: 'active', riskLevel: 'medium', visibilityPolicy: 'public', source: { id: 'fixture' }, updatedAt: '2026-11-23T18:00:00Z' }],
+        segments: [{ id: 'seg-segment-001', pipelineId: 'pipe-segment-001', name: 'North segment', geometry: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] }, segmentType: 'remote_right_of_way', riskLevel: 'medium', status: 'active', cameras: [{ name: 'North camera', health: { state: 'offline' } }], sensors: [], coverage: { status: 'Partial', reason: 'camera feed unavailable' }, incidents: [{ name: 'Possible spill' }], readiness: { status: 'Limited', reason: 'camera is offline' } }],
+      }),
+    },
+    overlayHost: {
+      ...applicationOverlayHost,
+      setEntries(sourceId, entries, options) {
+        publishedEntries = entries;
+        applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({
+          ...entry,
+          position: position(),
+          horizonCull: false,
+          edgeFade: 'none',
+        })), options);
+      },
+    },
+  });
+  routeLayer.init(env.viewer);
+  await routeLayer.enable(env.viewer);
+  env.postRender.raise();
+  env.postRender.raise();
+  assert.equal(publishedEntries.length, 1, 'segment representation is published by the real layer');
+  publishedEntries[0].activate();
+  const panel = env.document.getElementById('world-overlay-route-details');
+  assert.match(panel.textContent, /PIPELINE SEGMENT/);
+  assert.match(panel.textContent, /North camera \(offline\)/);
+  assert.match(panel.textContent, /No linked sensors/);
+  assert.match(panel.textContent, /Possible spill/);
+  assert.match(panel.textContent, /Readiness: Limited: camera is offline/);
+  routeLayer.destroy(env.viewer);
+  env.cleanup();
+});
+
 test('viewport and horizon culling obey explicit policy inputs', () => {
   const point = position();
   const hiddenOccluder = { isPointVisible: () => false };

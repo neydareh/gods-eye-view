@@ -1121,7 +1121,7 @@ export function setOverlayRouteDetails(details) {
     return;
   }
   _routeDetails.hidden = false;
-  _routeDetails.textContent = [
+  const lines = details.lines ?? [
     'PIPELINE ROUTE',
     `Operator: ${details.operator ?? 'Not available'}`,
     `Product: ${details.product ?? 'Not available'}`,
@@ -1130,7 +1130,8 @@ export function setOverlayRouteDetails(details) {
     `Freshness: ${details.freshness ?? 'Not available'}`,
     `Confidence: ${details.confidence ?? 'Not available'}`,
     `Visibility: ${details.visibility ?? 'Not available'}`,
-  ].join('\n');
+  ];
+  _routeDetails.textContent = lines.join('\n');
 }
 
 /**

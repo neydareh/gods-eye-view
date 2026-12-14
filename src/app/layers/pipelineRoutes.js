@@ -3,6 +3,7 @@ import practiceRoute from '../../../data/pipeline-fixtures/routes/practice-route
 import { createRouteLayer } from '../../pipelineWatch/map/routes.js';
 import { createPipelineMarkers } from '../../pipelineWatch/map/markers.js';
 import { createRouteDetailsPanel } from '../../pipelineWatch/map/routeDetails.js';
+import { createSegmentDetailsPanel } from '../../pipelineWatch/map/segmentDetails.js';
 import { PIPELINE_LOD_LEVELS, resolvePipelineLod } from '../../pipelineWatch/map/lod.js';
 import { validatePipeline, validateSegment } from '../../pipelineWatch/contracts/pipeline.js';
 import { overlayHost as defaultOverlayHost } from './overlayHost.js';
@@ -56,9 +57,13 @@ export function createApplicationPipelineRoutes({
   const detailsPanel = routeDetails ?? createRouteDetailsPanel({
     onSelect: (details) => overlayHost.setRouteDetails?.(details),
   });
+  const segmentDetailsPanel = createSegmentDetailsPanel({
+    onSelect: (details) => overlayHost.setRouteDetails?.(details),
+  });
 
-  const publishOverlay = (level, entities, markers, pipelines) => {
+  const publishOverlay = (level, entities, markers, pipelines, segments) => {
     const pipelineById = new Map(pipelines.map((pipeline) => [pipeline.id, pipeline]));
+    const segmentById = new Map(segments.map((segment) => [segment.id, segment]));
     const visiblePipelineIds = new Set(markers.map((marker) => marker.pipelineId));
     const routeEntries = pipelines.filter((pipeline) => visiblePipelineIds.has(pipeline.id)).map((pipeline) => ({
       id: pipeline.id,
@@ -86,7 +91,9 @@ export function createApplicationPipelineRoutes({
       activate: () => {
         selectedId = entity.id;
         selectedPipelineId = entity.pipelineId;
-        detailsPanel.select(pipelineById.get(entity.pipelineId));
+        const segment = segmentById.get(entity.id);
+        if (segment) segmentDetailsPanel.select(segment);
+        else detailsPanel.select(pipelineById.get(entity.pipelineId));
       },
     })).concat(activeMarkers.map((marker) => ({
       id: marker.id,
@@ -194,7 +201,7 @@ export function createApplicationPipelineRoutes({
             : entities.map((entity) => entity.id);
         const overlaySignature = `${lodLevel}:${activeIds.join(',')}:${selectedId ?? ''}:${selectedPipelineId ?? ''}`;
         if (overlaySignature !== lastOverlaySignature) {
-          publishOverlay(lodLevel, entities, markers, snapshot.pipelines);
+          publishOverlay(lodLevel, entities, markers, snapshot.pipelines, snapshot.segments);
           lastOverlaySignature = overlaySignature;
         }
         nextViewer?.scene?.requestRender?.();

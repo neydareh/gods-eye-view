@@ -76,7 +76,10 @@ export function createApplicationPipelineRoutes({
       visibilityPolicy: pipeline.visibilityPolicy,
     }));
     const activeEntities = level === PIPELINE_LOD_LEVELS.LOCAL
-      ? entities
+      ? entities.map((entity) => ({
+        ...entity,
+        visibilityPolicy: pipelineById.get(entity.pipelineId)?.visibilityPolicy,
+      }))
       : level === PIPELINE_LOD_LEVELS.ROUTE
         ? routeEntries
         : [];

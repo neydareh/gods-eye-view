@@ -1093,7 +1093,7 @@ test('route overlay button activation renders the selected route details', async
   initWorldOverlay(env.viewer);
   env.viewer.camera.positionCartographic.height = 800_000;
   const routeLayer = createApplicationPipelineRoutes({
-    authorized: true,
+    callerContext: { authorization: true },
     overlayHost: {
       ...applicationOverlayHost,
       setEntries(sourceId, entries, options) {
@@ -1136,6 +1136,7 @@ test('segment overlay activation renders the selected evidence panel', async () 
   initWorldOverlay(env.viewer);
   let publishedEntries = [];
   const routeLayer = createApplicationPipelineRoutes({
+    callerContext: { authorization: true },
     source: {
       label: 'Segment overlay fixture',
       getSnapshot: async () => ({

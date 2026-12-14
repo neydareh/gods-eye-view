@@ -6,6 +6,7 @@ import { createApplicationData } from './data.js';
 import { createStandaloneLayerSources } from '../standalone/layerSources.js';
 import { catalogControlServices, createLayerCatalog } from './catalog.js';
 import { LayerLifecycle } from '../data/lifecycle.js';
+import { createApplicationPipelineRoutes } from './layers/pipelineRoutes.js';
 
 function fixtureSources(ids, calls) {
   const sources = createStandaloneLayerSources();
@@ -269,6 +270,25 @@ test('application path applies owner context to owned pipeline visibility', asyn
   }
   assert.deepEqual(await visibleEntries('owner-beta'), [], 'owner mismatch hides the owned pipeline');
   assert.deepEqual(await visibleEntries('owner-alpha'), ['owned-pipeline'], 'owner match shows the owned pipeline');
+});
+
+test('application route layer fails closed when caller context is absent', async (t) => {
+  const entries = [];
+  const layer = createApplicationPipelineRoutes({
+    source: {
+      label: 'No-context fixture',
+      getSnapshot: async () => ({
+        pipelines: [{ id: 'private-no-context', name: 'Private route', operator: 'Fixture', product: 'oil', countries: ['US'], regions: ['texas'], route: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] }, timezone: 'UTC', status: 'active', riskLevel: 'medium', visibilityPolicy: 'private', source: { id: 'fixture' }, updatedAt: '2026-11-23T18:00:00Z' }],
+        segments: [{ id: 'private-no-context-segment', pipelineId: 'private-no-context', name: 'Private segment', geometry: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] }, segmentType: 'remote_right_of_way', riskLevel: 'medium', status: 'active', visibility: 'private' }],
+      }),
+    },
+    overlayHost: { setEntries(_id, next) { entries.push(next); }, setVisible() {}, clearSource() {} },
+  });
+  const viewer = { dataSources: { add(source) { return Promise.resolve(source); }, remove() { return true; } }, scene: { requestRender() {} } };
+  layer.init(viewer);
+  await layer.enable(viewer);
+  assert.deepEqual(entries.at(-1), [], 'no caller context publishes no protected marker, route, or segment');
+  layer.destroy(viewer);
 });
 
 test('application data path selects a route and exposes metadata through the overlay interaction', async (t) => {

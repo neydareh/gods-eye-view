@@ -35,15 +35,14 @@ function firstCoordinate(geometry) {
 /** Register Pipeline Watch route geometry with the application's real layer lifecycle. */
 export function createApplicationPipelineRoutes({
   source = practiceRouteSource(),
-  authorized = true,
   callerContext,
   overlayHost = defaultOverlayHost,
   routeDetails,
 } = {}) {
   if (typeof source?.getSnapshot !== 'function')
     throw new TypeError('Pipeline routes require a snapshot source');
-  // Direct legacy callers may still provide authorized; production passes callerContext.
-  const resolvedCallerContext = callerContext ?? { authorization: authorized === true };
+  // Application callers must opt in explicitly; missing context is fail-closed.
+  const resolvedCallerContext = callerContext ?? { authorization: false };
   let viewer = null;
   let dataSource = null;
   let routeLayer = null;

@@ -6,10 +6,12 @@ import { createRouteDetailsPanel } from '../../pipelineWatch/map/routeDetails.js
 import { createSegmentDetailsPanel } from '../../pipelineWatch/map/segmentDetails.js';
 import { PIPELINE_LOD_LEVELS, resolvePipelineLod } from '../../pipelineWatch/map/lod.js';
 import { filterVisiblePipelineData } from '../../pipelineWatch/access/visibility.js';
+import { composeSessionHealth, createSessionHealthEntry } from '../../pipelineWatch/health/session.js';
 import { validatePipeline, validateSegment } from '../../pipelineWatch/contracts/pipeline.js';
 import { overlayHost as defaultOverlayHost } from './overlayHost.js';
 
 export const PIPELINE_ROUTES_LAYER_ID = 'pipeline-watch-routes';
+export const PIPELINE_SESSION_HEALTH_LAYER_ID = 'pipeline-watch-session-health';
 
 function practiceRouteSource() {
   const pipeline = Object.freeze({ ...practiceRoute.pipeline });
@@ -18,7 +20,7 @@ function practiceRouteSource() {
   for (const segment of segments) validateSegment(segment, pipeline);
   return Object.freeze({
     label: 'Pipeline Watch practice route',
-    getSnapshot: async () => ({ pipelines: [pipeline], segments }),
+    getSnapshot: async () => ({ pipelines: [pipeline], segments, sessionHealth: { sources: [] } }),
   });
 }
 
@@ -63,6 +65,11 @@ export function createApplicationPipelineRoutes({
   const segmentDetailsPanel = createSegmentDetailsPanel({
     onSelect: (details) => overlayHost.setRouteDetails?.(details),
   });
+
+  const healthPosition = (pipelines) => {
+    const first = pipelines[0]?.route?.coordinates?.[0];
+    return first ? Cesium.Cartesian3.fromDegrees(...first) : Cesium.Cartesian3.fromDegrees(0, 0);
+  };
 
   const publishOverlay = (level, entities, markers, pipelines, segments) => {
     const pipelineById = new Map(pipelines.map((pipeline) => [pipeline.id, pipeline]));
@@ -148,7 +155,9 @@ export function createApplicationPipelineRoutes({
       enabled = false;
       if (dataSource) dataSource.show = false;
       overlayHost.clearSource(PIPELINE_ROUTES_LAYER_ID);
+      overlayHost.clearSource(PIPELINE_SESSION_HEALTH_LAYER_ID);
       overlayHost.setVisible(PIPELINE_ROUTES_LAYER_ID, false);
+      overlayHost.setVisible(PIPELINE_SESSION_HEALTH_LAYER_ID, false);
     },
 
     async update(nextViewer = viewer) {
@@ -160,6 +169,15 @@ export function createApplicationPipelineRoutes({
           segments: snapshot.segments,
           callerContext: resolvedCallerContext,
         });
+        if (snapshot.sessionHealth) {
+          const health = composeSessionHealth(snapshot.sessionHealth);
+          overlayHost.setEntries(PIPELINE_SESSION_HEALTH_LAYER_ID, [createSessionHealthEntry({
+            health,
+            position: healthPosition(snapshot.pipelines),
+            onAction: snapshot.sessionHealth.onAction,
+          })], { visible: enabled, collisionCapacity: 1 });
+          overlayHost.setVisible(PIPELINE_SESSION_HEALTH_LAYER_ID, enabled);
+        }
         routeLayer = createRouteLayer({
           pipelines: visibleSnapshot.pipelines,
           segments: visibleSnapshot.segments,

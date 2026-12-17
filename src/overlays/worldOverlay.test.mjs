@@ -1129,6 +1129,53 @@ test('route overlay button activation renders the selected route details', async
   env.cleanup();
 });
 
+test('session health renders all five states and exposes each recovery action', async () => {
+  const cases = [
+    ['active', { sources: [{ sourceId: 'camera', state: 'healthy' }] }, 'Refresh health'],
+    ['paused', { sources: [{ sourceId: 'camera', state: 'healthy' }], paused: true }, 'Resume session'],
+    ['stale', { sources: [{ sourceId: 'camera', state: 'stale' }] }, 'Retry sources'],
+    ['offline', { sources: [{ sourceId: 'camera', state: 'offline' }] }, 'Retry connection'],
+    ['unavailable', { sources: [] }, 'Wait for source data'],
+  ];
+  for (const [state, sessionHealth, action] of cases) {
+    const env = installMockEnvironment();
+    env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
+    initWorldOverlay(env.viewer);
+    env.viewer.camera.positionCartographic.height = 800_000;
+    const source = {
+      label: `Health ${state}`,
+      getSnapshot: async () => ({
+        pipelines: [{ id: `health-${state}`, name: 'Health route', operator: 'Fixture', product: 'oil', countries: ['US'], regions: ['texas'], route: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] }, timezone: 'UTC', status: 'active', riskLevel: 'medium', visibilityPolicy: 'public', source: { id: 'fixture' }, updatedAt: '2026-11-23T18:00:00Z' }],
+        segments: [], sessionHealth,
+      }),
+    };
+    let healthEntry;
+    const routeLayer = createApplicationPipelineRoutes({
+      source,
+      overlayHost: {
+        ...applicationOverlayHost,
+        setEntries(sourceId, entries, options) {
+          if (sourceId === 'pipeline-watch-session-health') healthEntry = entries[0];
+          applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({ ...entry, position: position(), horizonCull: false, edgeFade: 'none' })), options);
+        },
+      },
+    });
+    routeLayer.init(env.viewer);
+    await routeLayer.enable(env.viewer);
+    env.postRender.raise();
+    env.postRender.raise();
+    const actions = env.document.getElementById('world-overlay-action-list');
+    const button = actions.children.find((candidate) => candidate.textContent.includes(`Session health: ${state[0].toUpperCase()}${state.slice(1)}`));
+    assert.ok(button, `${state} state is visible in the overlay`);
+    assert.match(button.textContent, new RegExp(action.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    button.click();
+    assert.match(env.document.getElementById('world-overlay-status').textContent, new RegExp(action.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.equal(typeof healthEntry.activate, 'function');
+    routeLayer.destroy(env.viewer);
+    env.cleanup();
+  }
+});
+
 test('real route layer stays empty for an absent caller context across all camera heights', async () => {
   const env = installMockEnvironment();
   let registeredDataSource;

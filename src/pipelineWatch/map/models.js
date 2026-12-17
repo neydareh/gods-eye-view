@@ -19,9 +19,7 @@ export function isPipelineVisible(pipeline, callerContext) {
 }
 
 function callerContextOf(options) {
-  if (Object.hasOwn(options, 'callerContext')) return options.callerContext;
-  if (typeof options.authorized === 'boolean') return { authorization: options.authorized };
-  return undefined;
+  return options.callerContext;
 }
 
 export function createPipelineModel(pipelineInput, options = {}) {

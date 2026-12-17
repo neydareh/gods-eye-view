@@ -23,6 +23,7 @@ test('marks expired sources and omits unauthorized protected routes', () => {
   assert.equal(expired.freshness.status, 'expired'); assert.ok(expired.freshness.ageMs > 3_600_000);
   const protectedPipeline = createPipeline({ ...fixture, id: 'pipe-private-001', visibilityPolicy: 'private' });
   assert.equal(createPipelineModel(protectedPipeline, { callerContext: { authorization: false }, now: '2026-11-23T18:30:00.000Z' }), null);
+  assert.equal(createPipelineModel(protectedPipeline, { authorized: true, now: '2026-11-23T18:30:00.000Z' }), null, 'boolean authorization is not a caller context');
   assert.equal(loadPipelineModels(protectedPipeline, [segment], { callerContext: { authorization: false } }), null);
 });
 

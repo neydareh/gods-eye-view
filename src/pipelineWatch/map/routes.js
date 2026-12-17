@@ -1,8 +1,8 @@
 import { validatePipeline, validateSegment } from '../contracts/pipeline.js';
 import { createPipelineModel } from './models.js';
 
-export function createRouteLayer({ pipelines = [], segments = [], authorized = true, callerContext } = {}) {
-  const resolvedCallerContext = callerContext ?? { authorization: authorized === true };
+export function createRouteLayer({ pipelines = [], segments = [], callerContext } = {}) {
+  const resolvedCallerContext = callerContext ?? { authorization: false };
   const entities = new Map(); let enabled = true;
   const refresh = () => {
     entities.clear();

@@ -22,8 +22,8 @@ test('marks expired sources and omits unauthorized protected routes', () => {
   const expired = createPipelineModel(createPipeline(fixture), { now: '2026-11-25T18:30:00.000Z', maxAgeMs: 3_600_000 });
   assert.equal(expired.freshness.status, 'expired'); assert.ok(expired.freshness.ageMs > 3_600_000);
   const protectedPipeline = createPipeline({ ...fixture, id: 'pipe-private-001', visibilityPolicy: 'private' });
-  assert.equal(createPipelineModel(protectedPipeline, { authorized: false, now: '2026-11-23T18:30:00.000Z' }), null);
-  assert.equal(loadPipelineModels(protectedPipeline, [segment], { authorized: false }), null);
+  assert.equal(createPipelineModel(protectedPipeline, { callerContext: { authorization: false }, now: '2026-11-23T18:30:00.000Z' }), null);
+  assert.equal(loadPipelineModels(protectedPipeline, [segment], { callerContext: { authorization: false } }), null);
 });
 
 test('resolves protected visibility per caller ownership while keeping public routes visible', () => {

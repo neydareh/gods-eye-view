@@ -1129,6 +1129,41 @@ test('route overlay button activation renders the selected route details', async
   env.cleanup();
 });
 
+test('real route layer stays empty for an absent caller context across all camera heights', async () => {
+  const env = installMockEnvironment();
+  let registeredDataSource;
+  env.viewer.dataSources = {
+    add(source) { registeredDataSource = source; return Promise.resolve(source); },
+    remove() { return true; },
+  };
+  initWorldOverlay(env.viewer);
+  const pipeline = {
+    id: 'pipe-private-ownerless', name: 'Private route', operator: 'Fixture', product: 'crude_oil',
+    countries: ['US'], regions: ['texas'], route: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] },
+    timezone: 'UTC', status: 'active', riskLevel: 'medium', visibilityPolicy: 'private',
+    source: { id: 'private-fixture' }, updatedAt: '2026-11-23T18:00:00Z',
+  };
+  const segment = {
+    id: 'seg-private-ownerless', pipelineId: pipeline.id, name: 'Private segment', geometry: pipeline.route,
+    segmentType: 'remote_right_of_way', riskLevel: 'medium', status: 'active',
+  };
+  const routeLayer = createApplicationPipelineRoutes({
+    source: { label: 'Private route fixture', getSnapshot: async () => ({ pipelines: [pipeline], segments: [segment] }) },
+    overlayHost: applicationOverlayHost,
+  });
+  routeLayer.init(env.viewer);
+  await routeLayer.enable(env.viewer);
+  for (const height of [800_000, 300_000, 40_000]) {
+    env.viewer.camera.positionCartographic.height = height;
+    await routeLayer.update(env.viewer);
+    assert.equal(routeLayer.getStats().count, 0, `no route representation at ${height}m`);
+    assert.deepEqual(registeredDataSource.entities.values, [], `Cesium data source has no geometry at ${height}m`);
+    assert.equal(getWorldOverlayDiagnostics().entriesBySource['pipeline-watch-routes'] ?? 0, 0, `overlay has no marker, route, or segment at ${height}m`);
+  }
+  routeLayer.destroy(env.viewer);
+  env.cleanup();
+});
+
 test('segment overlay activation renders the selected evidence panel', async () => {
   const env = installMockEnvironment();
   env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };

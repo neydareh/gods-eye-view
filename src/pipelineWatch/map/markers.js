@@ -8,8 +8,8 @@ function representativePoint(geometry) {
   return [middle[0], middle[1]];
 }
 
-export function createPipelineMarkers({ pipelines = [], segments = [], authorized = true, callerContext } = {}) {
-  const resolvedCallerContext = callerContext ?? { authorization: authorized === true };
+export function createPipelineMarkers({ pipelines = [], segments = [], callerContext } = {}) {
+  const resolvedCallerContext = callerContext ?? { authorization: false };
   const used = new Set();
   return pipelines.flatMap((pipeline) => {
     validatePipeline(pipeline);

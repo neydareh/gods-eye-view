@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Implement camera readiness scoring</title>
+<style>:root{--bg:#10131a;--accent:#00d4ff;--accent-dim:rgba(0,212,255,.15);--text:#e8eaed;--muted:#bfccd8;--rule:#38424d;--mono:'JetBrains Mono','SF Mono','Fira Code',monospace;--sans:'Inter',-apple-system,BlinkMacSystemFont,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--sans)}
+main{max-width:840px;margin:auto;padding:clamp(16px,4vw,40px)}
+main>header{border-bottom:2px solid var(--accent);padding:16px 0 24px}
+main>section{padding:22px 0;border-bottom:1px solid var(--rule)}
+h1{font-size:clamp(27px,5vw,42px);line-height:1.14;margin:8px 0}
+main>section>h2{margin:0 0 12px;font-size:21px}
+a{color:#85eaff}nav{display:flex;flex-wrap:wrap;gap:12px}
+p,figure,ol,ul{margin:8px 0}ol,ul{padding-left:1.5em}li+li{margin-top:9px}
+.meta,code,small{font-family:var(--mono)}small,.meta,figcaption{color:var(--muted)}
+code{overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;table-layout:fixed}
+td,th{text-align:left;vertical-align:top;padding:10px 6px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
+th:first-child{width:38%}
+pre{background:#19232d;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;overflow:auto;font-family:var(--mono);font-size:14px}
+pre code{display:block}
+.verdict{display:inline-block;padding:.2em .7em;border-radius:.75em;border:1px solid #327b90;background:var(--accent-dim);color:#a4efff;font-family:var(--mono);font-size:.9rem}
+.notebox{border-left:3px solid #f0d36d;background:#29251d;margin:10px 0;padding:10px 14px}
+@media(max-width:480px){th,td{font-size:14px}}</style></head>
+<body><main>
+<header>
+<nav><a href="../../PIPELINE_WATCH_WORKSTREAM_TRACKER.md">Workstream tracker</a> <a href="./index.html">All plans</a></nav>
+<p class="meta">PW-W4-015 &middot; W4 analytics &middot; depends on W0-002, W3-007 &middot; server/pipelineWatch/analytics/readiness.js</p>
+<h1>Implement camera readiness scoring</h1>
+<p><span class="verdict">DONE</span> audit verdict <span class="verdict">PASS</span></p>
+<p class="meta">Commits cc10fd96f</p>
+</header>
+
+<section>
+<h2>Acceptance criteria</h2>
+<p>Cameras score as Ready, Limited, or Not usable with plain-language gap reasons; metadata or health changes create timestamped re-scores; add unit tests.</p>
+</section>
+
+<section>
+<h2>What exists</h2>
+<p>Scoring returns one of the three named states plus gap reasons written for an operator, and re-scores when metadata or health changes, stamping the new instant.</p>
+</section>
+
+<section>
+<h2>Verify the proposed implementation</h2>
+<pre><code>node --test src/pipelineWatch/testing/readiness.test.mjs</code></pre>
+<p>This page was added after the item was completed, which is why it was missing during the acceptance-criteria audit. The command is the check the audit used.</p>
+</section>
+
+<section>
+<h2>Evidence from the audit</h2>
+<p>Tests assert all three states explicitly, the gap-reason wording, and a timestamped re-score after a metadata change and after a health change. They check the values named in the acceptance sentence, not merely the shape of the response.</p>
+</section>
+
+<section>
+<h2>Caller and limits</h2>
+<p>No production importer. The segment detail panel shows readiness from fixture data, so the scorer is not yet the source of that panel.</p>
+<div class="notebox"><p>A wrong threshold here would be a user-visible lie once wired. The tests pin the current thresholds, so a later change has to be deliberate.</p></div>
+</section>
+</main></body></html>

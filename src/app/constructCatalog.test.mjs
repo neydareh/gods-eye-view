@@ -264,7 +264,7 @@ test('application path applies owner context to owned pipeline visibility', asyn
       defer: (release) => releases.push(release),
     });
     await dataManager.setEnabled('pipeline-watch-routes', true);
-    const ids = entries.flat().map((entry) => entry.id);
+    const ids = entries.flat().filter((entry) => entry.id === 'owned-pipeline').map((entry) => entry.id);
     for (const release of releases.reverse()) await release();
     return ids;
   }

@@ -1131,23 +1131,29 @@ test('route overlay button activation renders the selected route details', async
 
 test('session health renders all five states and exposes each recovery action', async () => {
   const cases = [
-    ['active', { sources: [{ sourceId: 'camera', state: 'healthy' }] }, 'Refresh health'],
-    ['paused', { sources: [{ sourceId: 'camera', state: 'healthy' }], paused: true }, 'Resume session'],
-    ['stale', { sources: [{ sourceId: 'camera', state: 'stale' }] }, 'Retry sources'],
-    ['offline', { sources: [{ sourceId: 'camera', state: 'offline' }] }, 'Retry connection'],
-    ['unavailable', { sources: [] }, 'Wait for source data'],
+    ['active', { updatedAt: '2026-11-23T18:30:00Z' }, 'Refresh health'],
+    ['paused', { updatedAt: '2026-11-23T18:30:00Z' }, 'Resume session'],
+    ['stale', { updatedAt: '2026-11-23T16:00:00Z' }, 'Retry sources'],
+    ['offline', null, 'Retry connection'],
+    ['unavailable', null, 'Wait for source data'],
   ];
-  for (const [state, sessionHealth, action] of cases) {
+  for (const [state, pipelineData, action] of cases) {
     const env = installMockEnvironment();
     env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
     initWorldOverlay(env.viewer);
     env.viewer.camera.positionCartographic.height = 800_000;
+    let fetches = 0;
     const source = {
       label: `Health ${state}`,
-      getSnapshot: async () => ({
-        pipelines: [{ id: `health-${state}`, name: 'Health route', operator: 'Fixture', product: 'oil', countries: ['US'], regions: ['texas'], route: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] }, timezone: 'UTC', status: 'active', riskLevel: 'medium', visibilityPolicy: 'public', source: { id: 'fixture' }, updatedAt: '2026-11-23T18:00:00Z' }],
-        segments: [], sessionHealth,
-      }),
+      getSnapshot: async () => {
+        fetches += 1;
+        if (state === 'offline') throw new Error('fixture source disconnected');
+        return {
+          pipelines: pipelineData ? [{ id: `health-${state}`, name: 'Health route', operator: 'Fixture', product: 'oil', countries: ['US'], regions: ['texas'], route: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] }, timezone: 'UTC', status: 'active', riskLevel: 'medium', visibilityPolicy: 'public', source: { id: 'fixture' }, updatedAt: pipelineData.updatedAt }] : [],
+          segments: [],
+          now: '2026-11-23T18:30:00Z',
+        };
+      },
     };
     let healthEntry;
     const routeLayer = createApplicationPipelineRoutes({
@@ -1162,14 +1168,18 @@ test('session health renders all five states and exposes each recovery action', 
     });
     routeLayer.init(env.viewer);
     await routeLayer.enable(env.viewer);
+    if (state === 'paused') routeLayer.disable();
     env.postRender.raise();
     env.postRender.raise();
     const actions = env.document.getElementById('world-overlay-action-list');
     const button = actions.children.find((candidate) => candidate.textContent.includes(`Session health: ${state[0].toUpperCase()}${state.slice(1)}`));
     assert.ok(button, `${state} state is visible in the overlay`);
     assert.match(button.textContent, new RegExp(action.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    const fetchesBeforeAction = fetches;
     button.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.match(env.document.getElementById('world-overlay-status').textContent, new RegExp(action.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.ok(fetches > fetchesBeforeAction, `${state} action performs a real refresh operation`);
     assert.equal(typeof healthEntry.activate, 'function');
     routeLayer.destroy(env.viewer);
     env.cleanup();
@@ -1178,6 +1188,7 @@ test('session health renders all five states and exposes each recovery action', 
 
 test('real route layer stays empty for an absent caller context across all camera heights', async () => {
   const env = installMockEnvironment();
+  const healthEntries = [];
   let registeredDataSource;
   env.viewer.dataSources = {
     add(source) { registeredDataSource = source; return Promise.resolve(source); },
@@ -1196,7 +1207,13 @@ test('real route layer stays empty for an absent caller context across all camer
   };
   const routeLayer = createApplicationPipelineRoutes({
     source: { label: 'Private route fixture', getSnapshot: async () => ({ pipelines: [pipeline], segments: [segment] }) },
-    overlayHost: applicationOverlayHost,
+    overlayHost: {
+      ...applicationOverlayHost,
+      setEntries(sourceId, entries, options) {
+        if (sourceId === 'pipeline-watch-session-health') healthEntries.push(...entries);
+        applicationOverlayHost.setEntries(sourceId, entries, options);
+      },
+    },
   });
   routeLayer.init(env.viewer);
   await routeLayer.enable(env.viewer);
@@ -1207,6 +1224,7 @@ test('real route layer stays empty for an absent caller context across all camer
     assert.deepEqual(registeredDataSource.entities.values, [], `Cesium data source has no geometry at ${height}m`);
     assert.equal(getWorldOverlayDiagnostics().entriesBySource['pipeline-watch-routes'] ?? 0, 0, `overlay has no marker, route, or segment at ${height}m`);
   }
+  assert.deepEqual(healthEntries, [], 'health overlay does not expose a protected route coordinate');
   routeLayer.destroy(env.viewer);
   env.cleanup();
 });

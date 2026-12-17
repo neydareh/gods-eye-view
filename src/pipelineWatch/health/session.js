@@ -1,6 +1,7 @@
 import { SOURCE_HEALTH_STATES } from '../../../server/pipelineWatch/adapters/health.js';
 
 export const SESSION_HEALTH_STATES = Object.freeze(['active', 'paused', 'stale', 'offline', 'unavailable']);
+export const SESSION_HEALTH_STALE_AFTER_MS = 60_000;
 
 const PRESENTATION = Object.freeze({
   active: ['Session health: Active. Sources are delivering fresh data. Action: Refresh health.', 'Refresh health'],
@@ -21,6 +22,19 @@ export function composeSessionHealth({ sources = [], paused = false } = {}) {
   else if (known.includes('healthy')) state = paused ? 'paused' : 'active';
   const [label, actionLabel] = PRESENTATION[state];
   return Object.freeze({ state, label, actionLabel, reason: state === 'unavailable' ? 'no source data exists' : null });
+}
+
+/** Derive health from facts the route source actually supplied. */
+export function deriveSessionHealth({ pipelines = [], enabled = true, now = new Date(), staleAfterMs = SESSION_HEALTH_STALE_AFTER_MS } = {}) {
+  if (!enabled) return composeSessionHealth({ sources: [{ state: 'healthy' }], paused: true });
+  if (!Array.isArray(pipelines)) throw new TypeError('session health pipelines must be an array');
+  const instant = new Date(now);
+  if (!Number.isFinite(instant.getTime())) throw new TypeError('session health now must be a valid instant');
+  const sources = pipelines.map((pipeline) => {
+    const updated = Date.parse(pipeline?.updatedAt ?? '');
+    return { state: Number.isFinite(updated) && instant.getTime() - updated <= staleAfterMs ? 'healthy' : 'stale' };
+  });
+  return composeSessionHealth({ sources });
 }
 
 /** Build an actionable entry for the real world-overlay accessibility mirror. */

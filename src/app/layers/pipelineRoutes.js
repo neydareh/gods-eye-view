@@ -6,7 +6,7 @@ import { createRouteDetailsPanel } from '../../pipelineWatch/map/routeDetails.js
 import { createSegmentDetailsPanel } from '../../pipelineWatch/map/segmentDetails.js';
 import { PIPELINE_LOD_LEVELS, resolvePipelineLod } from '../../pipelineWatch/map/lod.js';
 import { filterVisiblePipelineData } from '../../pipelineWatch/access/visibility.js';
-import { composeSessionHealth, createSessionHealthEntry } from '../../pipelineWatch/health/session.js';
+import { composeSessionHealth, createSessionHealthEntry, deriveSessionHealth } from '../../pipelineWatch/health/session.js';
 import { validatePipeline, validateSegment } from '../../pipelineWatch/contracts/pipeline.js';
 import { overlayHost as defaultOverlayHost } from './overlayHost.js';
 
@@ -20,7 +20,7 @@ function practiceRouteSource() {
   for (const segment of segments) validateSegment(segment, pipeline);
   return Object.freeze({
     label: 'Pipeline Watch practice route',
-    getSnapshot: async () => ({ pipelines: [pipeline], segments, sessionHealth: { sources: [] } }),
+    getSnapshot: async () => ({ pipelines: [pipeline], segments }),
   });
 }
 
@@ -53,6 +53,7 @@ export function createApplicationPipelineRoutes({
   let count = 0;
   let lastUpdate = null;
   let error = null;
+  let lastVisiblePipelines = [];
   // A layer can be enabled before Cesium has published a camera height. Keep
   // the established route representation until the first measured frame.
   let lodLevel = PIPELINE_LOD_LEVELS.ROUTE;
@@ -69,6 +70,19 @@ export function createApplicationPipelineRoutes({
   const healthPosition = (pipelines) => {
     const first = pipelines[0]?.route?.coordinates?.[0];
     return first ? Cesium.Cartesian3.fromDegrees(...first) : Cesium.Cartesian3.fromDegrees(0, 0);
+  };
+
+  const publishHealth = (health, pipelines = []) => {
+    overlayHost.setEntries(PIPELINE_SESSION_HEALTH_LAYER_ID, [createSessionHealthEntry({
+      health,
+      position: healthPosition(pipelines),
+      onAction: (state) => {
+        if (state === 'paused') return layer.enable(viewer);
+        if (state === 'active' || state === 'stale' || state === 'offline') return layer.update(viewer);
+        return layer.update(viewer);
+      },
+    })], { visible: true, collisionCapacity: 1 });
+    overlayHost.setVisible(PIPELINE_SESSION_HEALTH_LAYER_ID, true);
   };
 
   const publishOverlay = (level, entities, markers, pipelines, segments) => {
@@ -155,9 +169,8 @@ export function createApplicationPipelineRoutes({
       enabled = false;
       if (dataSource) dataSource.show = false;
       overlayHost.clearSource(PIPELINE_ROUTES_LAYER_ID);
-      overlayHost.clearSource(PIPELINE_SESSION_HEALTH_LAYER_ID);
       overlayHost.setVisible(PIPELINE_ROUTES_LAYER_ID, false);
-      overlayHost.setVisible(PIPELINE_SESSION_HEALTH_LAYER_ID, false);
+      publishHealth(composeSessionHealth({ sources: [{ state: 'healthy' }], paused: true }));
     },
 
     async update(nextViewer = viewer) {
@@ -169,14 +182,12 @@ export function createApplicationPipelineRoutes({
           segments: snapshot.segments,
           callerContext: resolvedCallerContext,
         });
-        if (snapshot.sessionHealth) {
-          const health = composeSessionHealth(snapshot.sessionHealth);
-          overlayHost.setEntries(PIPELINE_SESSION_HEALTH_LAYER_ID, [createSessionHealthEntry({
-            health,
-            position: healthPosition(snapshot.pipelines),
-            onAction: snapshot.sessionHealth.onAction,
-          })], { visible: enabled, collisionCapacity: 1 });
-          overlayHost.setVisible(PIPELINE_SESSION_HEALTH_LAYER_ID, enabled);
+        lastVisiblePipelines = visibleSnapshot.pipelines;
+        if (visibleSnapshot.pipelines.length > 0 || snapshot.pipelines.length === 0) {
+          publishHealth(deriveSessionHealth({ pipelines: snapshot.pipelines, enabled, now: snapshot.now }), lastVisiblePipelines);
+        } else {
+          overlayHost.clearSource(PIPELINE_SESSION_HEALTH_LAYER_ID);
+          overlayHost.setVisible(PIPELINE_SESSION_HEALTH_LAYER_ID, false);
         }
         routeLayer = createRouteLayer({
           pipelines: visibleSnapshot.pipelines,
@@ -237,6 +248,7 @@ export function createApplicationPipelineRoutes({
         return true;
       } catch (caught) {
         error = caught;
+        publishHealth(composeSessionHealth({ sources: [{ state: 'offline' }] }), lastVisiblePipelines);
         return false;
       }
     },
@@ -253,6 +265,8 @@ export function createApplicationPipelineRoutes({
       selectedId = null;
       selectedPipelineId = null;
       lastOverlaySignature = null;
+      lastVisiblePipelines = [];
+      overlayHost.clearSource(PIPELINE_SESSION_HEALTH_LAYER_ID);
     },
 
     getStats() {

@@ -51,8 +51,8 @@ If a task grows beyond that size, split it into a new child task before continui
 | W2         | Future persistent edge boundary       | `DEFERRED`     | 0/5    | None                                                        | Future platform owner  |
 | W3         | Source adapters                       | `IN_PROGRESS`  | 6/7    | `PW-W3-006`                                                 | Integrations           |
 | W4         | Analytics and correlation             | `IN_PROGRESS`  | 9/16   | `PW-W4-008`, `PW-W4-016`                                    | Detection / data       |
-| W5         | Operator console and map              | `IN_PROGRESS`  | 9/20   | `PW-W5-012`, `PW-W5-013`, `PW-W5-020`                       | Frontend / geospatial  |
-| W6         | SCADA, drone, dispatch, and response  | `IN_PROGRESS`  | 3/12   | `PW-W6-012`                                                 | Integrations           |
+| W5         | Operator console and map              | `IN_PROGRESS`  | 9/20   | `PW-W5-012`, `PW-W5-013`, `PW-W5-020`, `PW-W5-007`                       | Frontend / geospatial  |
+| W6         | SCADA, drone, dispatch, and response  | `IN_PROGRESS`  | 3/12   | `PW-W6-012`, `PW-W6-002`                                                 | Integrations           |
 | W7         | Security, audit, and pilot operations | `IN_PROGRESS`  | 1/7    | None (`PW-W7-001` is `BLOCKED`)                             | Platform / QA          |
 
 The coordinator updates this rollup after each accepted task. Agents should report status in their handoff; they should not concurrently edit this tracker unless assigned a tracker-maintenance task.
@@ -193,7 +193,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | PW-W5-004 | Add map level-of-detail transitions.            | W5-002, W5-003 | `src/pipelineWatch/map/lod.js`            | World markers transition to route lines, then segments/assets at local zoom.                      | `DONE` |
 | PW-W5-005 | Add route metadata and provenance panel.        | W5-001, W5-002, W5-018 | `src/pipelineWatch/map/routeDetails.js`   | Selecting a route shows operator, product, region, source, freshness, confidence, and visibility. | `DONE`   |
 | PW-W5-006 | Add segment detail panel.                       | W5-001, W5-005 | `src/pipelineWatch/map/segmentDetails.js` | Segment view lists cameras, sensors, coverage, incidents, and readiness.                          | `DONE` |
-| PW-W5-007 | Add zone editor.                                | W4-001, W5-006 | `src/pipelineWatch/zones/editor.js`       | Operator can create, edit, disable, schedule, and snooze a zone.                                  | `PLANNED` |
+| PW-W5-007 | Add zone editor.                                | W4-001, W5-006 | `src/pipelineWatch/zones/editor.js`       | Operator can create, edit, disable, schedule, and snooze a zone.                                  | `IN_PROGRESS` |
 | PW-W5-008 | Add unified alert queue.                        | W0-005, W4-013 | `src/pipelineWatch/incidents/queue.js`    | Queue sorts by severity/age and opens the selected incident.                                      | `PLANNED` |
 | PW-W5-009 | Add evidence panel.                             | W0-004, W5-008 | `src/pipelineWatch/incidents/evidence.js` | Visual, thermal, SCADA, drone, and field evidence render with provenance.                         | `PLANNED` |
 | PW-W5-010 | Add review actions and reasons.                 | W0-005, W5-008 | `src/pipelineWatch/incidents/review.js`   | Confirm, dismiss, escalate, and more-review persist with operator and reason.                     | `PLANNED` |
@@ -213,7 +213,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | ID        | Task                                   | Depends on     | Primary write scope                                   | Done when and verify                                                        | Status    |
 | --------- | -------------------------------------- | -------------- | ----------------------------------------------------- | --------------------------------------------------------------------------- | --------- |
 | PW-W6-001 | Map SCADA points to pipeline segments. | W0-002, W3-004 | `server/pipelineWatch/integrations/scadaMapping.js`   | Approved tags resolve to the correct route/station/segment.                 | `DONE`   |
-| PW-W6-002 | Add SCADA alarm focus behavior.        | W6-001, W5-006 | `src/pipelineWatch/integrations/scadaFocus.js`        | Alarm selects the relevant map context and evidence sources.                | `PLANNED` |
+| PW-W6-002 | Add SCADA alarm focus behavior.        | W6-001, W5-006 | `src/pipelineWatch/integrations/scadaFocus.js`        | Alarm selects the relevant map context and evidence sources.                | `IN_PROGRESS` |
 | PW-W6-003 | Add drone mission request flow.        | W3-005, W5-010 | `src/pipelineWatch/integrations/droneMission.js`      | Confirmed incident creates one reviewable mission request.                  | `PLANNED` |
 | PW-W6-004 | Add drone mission status callbacks.    | W3-005, W0-005 | `server/pipelineWatch/integrations/droneStatus.js`    | Mission states update the incident timeline idempotently.                   | `DONE`   |
 | PW-W6-005 | Add dispatch outbound request.         | W3-006, W5-011 | `server/pipelineWatch/integrations/dispatchSend.js`   | Reject dispatch without separate, recorded approval. Approved requests are auditable and idempotent. | `PLANNED` |

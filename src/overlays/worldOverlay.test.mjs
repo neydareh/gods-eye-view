@@ -1164,6 +1164,59 @@ test('real route layer stays empty for an absent caller context across all camer
   env.cleanup();
 });
 
+test('real route layer makes protected routes undiscoverable without authorization and visible when authorized', async () => {
+  const pipeline = {
+    id: 'pipe-discovery-secret', name: 'Secret Discovery Route', operator: 'Secret Operator', product: 'crude_oil',
+    countries: ['US'], regions: ['texas'], route: { type: 'LineString', coordinates: [[-96, 30], [-95, 31]] },
+    timezone: 'UTC', status: 'active', riskLevel: 'medium', visibilityPolicy: 'private',
+    source: { id: 'secret-source' }, updatedAt: '2026-11-23T18:00:00Z',
+  };
+  const segment = {
+    id: 'segment-discovery-secret', pipelineId: pipeline.id, name: 'Secret Segment', geometry: pipeline.route,
+    segmentType: 'remote_right_of_way', riskLevel: 'medium', status: 'active',
+  };
+  const source = { label: 'Discovery fixture', getSnapshot: async () => ({ pipelines: [pipeline], segments: [segment] }) };
+
+  async function runCase(callerContext) {
+    const env = installMockEnvironment();
+    env.viewer.dataSources = { add(dataSource) { return Promise.resolve(dataSource); }, remove() { return true; } };
+    initWorldOverlay(env.viewer);
+    env.viewer.camera.positionCartographic.height = 800_000;
+    let publishedEntries = [];
+    const routeLayer = createApplicationPipelineRoutes({
+      source,
+      callerContext,
+      overlayHost: {
+        ...applicationOverlayHost,
+        setEntries(sourceId, entries, options) {
+          publishedEntries = entries;
+          applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({ ...entry, position: position(), horizonCull: false, edgeFade: 'none' })), options);
+        },
+      },
+    });
+    routeLayer.init(env.viewer);
+    await routeLayer.enable(env.viewer);
+    const diagnostics = getWorldOverlayDiagnostics();
+    const serialized = JSON.stringify({ publishedEntries, diagnostics });
+    const result = { serialized, count: routeLayer.getStats().count, entries: publishedEntries };
+    routeLayer.destroy(env.viewer);
+    env.cleanup();
+    return result;
+  }
+
+  const unauthorized = await runCase(undefined);
+  assert.equal(unauthorized.entries.length, 0);
+  assert.equal(unauthorized.count, 0);
+  assert.equal(unauthorized.serialized.includes('Secret Discovery Route'), false);
+  assert.equal(unauthorized.serialized.includes('Secret Operator'), false);
+  assert.equal(unauthorized.serialized.includes('pipe-discovery-secret'), false);
+  assert.equal(unauthorized.serialized.includes('segment-discovery-secret'), false);
+
+  const authorized = await runCase({ authorization: true });
+  assert.equal(authorized.entries.length, 1);
+  assert.match(authorized.serialized, /Secret Discovery Route/);
+});
+
 test('segment overlay activation renders the selected evidence panel', async () => {
   const env = installMockEnvironment();
   env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };

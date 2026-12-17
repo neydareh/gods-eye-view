@@ -5,6 +5,7 @@ import { createPipelineMarkers } from '../../pipelineWatch/map/markers.js';
 import { createRouteDetailsPanel } from '../../pipelineWatch/map/routeDetails.js';
 import { createSegmentDetailsPanel } from '../../pipelineWatch/map/segmentDetails.js';
 import { PIPELINE_LOD_LEVELS, resolvePipelineLod } from '../../pipelineWatch/map/lod.js';
+import { filterVisiblePipelineData } from '../../pipelineWatch/access/visibility.js';
 import { validatePipeline, validateSegment } from '../../pipelineWatch/contracts/pipeline.js';
 import { overlayHost as defaultOverlayHost } from './overlayHost.js';
 
@@ -154,18 +155,23 @@ export function createApplicationPipelineRoutes({
       if (!dataSource || !enabled) return false;
       try {
         const snapshot = await source.getSnapshot();
-        routeLayer = createRouteLayer({
+        const visibleSnapshot = filterVisiblePipelineData({
           pipelines: snapshot.pipelines,
           segments: snapshot.segments,
           callerContext: resolvedCallerContext,
         });
+        routeLayer = createRouteLayer({
+          pipelines: visibleSnapshot.pipelines,
+          segments: visibleSnapshot.segments,
+          callerContext: resolvedCallerContext,
+        });
         dataSource.entities.removeAll();
         const entities = routeLayer.entities();
-        const markers = createPipelineMarkers({ pipelines: snapshot.pipelines, segments: snapshot.segments, callerContext: resolvedCallerContext });
+        const markers = createPipelineMarkers({ pipelines: visibleSnapshot.pipelines, segments: visibleSnapshot.segments, callerContext: resolvedCallerContext });
         lodLevel = resolvePipelineLod(nextViewer?.camera?.positionCartographic?.height, lodLevel);
         const visiblePipelineIds = new Set(markers.map((marker) => marker.pipelineId));
-        const routeEntityIds = new Set(snapshot.pipelines.filter((pipeline) => visiblePipelineIds.has(pipeline.id)).map((pipeline) => `pipeline-route-${pipeline.id}`));
-        for (const pipeline of snapshot.pipelines) {
+        const routeEntityIds = new Set(visibleSnapshot.pipelines.filter((pipeline) => visiblePipelineIds.has(pipeline.id)).map((pipeline) => `pipeline-route-${pipeline.id}`));
+        for (const pipeline of visibleSnapshot.pipelines) {
           if (!visiblePipelineIds.has(pipeline.id)) continue;
           if (lodLevel !== PIPELINE_LOD_LEVELS.ROUTE) continue;
           dataSource.entities.add({
@@ -202,11 +208,11 @@ export function createApplicationPipelineRoutes({
         const activeIds = lodLevel === PIPELINE_LOD_LEVELS.WORLD
           ? markers.map((marker) => marker.id)
           : lodLevel === PIPELINE_LOD_LEVELS.ROUTE
-            ? snapshot.pipelines.map((pipeline) => pipeline.id)
+            ? visibleSnapshot.pipelines.map((pipeline) => pipeline.id)
             : entities.map((entity) => entity.id);
         const overlaySignature = `${lodLevel}:${activeIds.join(',')}:${selectedId ?? ''}:${selectedPipelineId ?? ''}`;
         if (overlaySignature !== lastOverlaySignature) {
-          publishOverlay(lodLevel, entities, markers, snapshot.pipelines, snapshot.segments);
+          publishOverlay(lodLevel, entities, markers, visibleSnapshot.pipelines, visibleSnapshot.segments);
           lastOverlaySignature = overlaySignature;
         }
         nextViewer?.scene?.requestRender?.();

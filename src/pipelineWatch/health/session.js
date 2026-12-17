@@ -1,6 +1,15 @@
 import { SOURCE_HEALTH_STATES } from '../../../server/pipelineWatch/adapters/health.js';
 
 export const SESSION_HEALTH_STATES = Object.freeze(['active', 'paused', 'stale', 'offline', 'unavailable']);
+
+/**
+ * Session health measures feed liveness: a source counts as fresh only if it
+ * delivered a sample in the last 60 seconds. Route freshness in map/models.js
+ * measures record age, one day by default. The two thresholds are deliberately
+ * different, so a route can be a current record whose live feed has stopped and
+ * the card reads Stale while route details still read fresh. With only the dated
+ * practice fixture, Stale is the honest answer and both readings are true.
+ */
 export const SESSION_HEALTH_STALE_AFTER_MS = 60_000;
 
 const PRESENTATION = Object.freeze({

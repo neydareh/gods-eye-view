@@ -52,7 +52,7 @@ If a task grows beyond that size, split it into a new child task before continui
 | W3         | Source adapters                       | `DONE` | 7/7 | None | Integrations           |
 | W4         | Analytics and correlation             | `COMPLETE` | 16/16 | None | Detection / data       |
 | W5         | Operator console and map              | `COMPLETE` | 20/20 | None | Frontend / geospatial  |
-| W6         | SCADA, drone, dispatch, and response  | `IN_PROGRESS` | 9/12 | None; `PW-W6-009` is assigned | Integrations           |
+| W6         | SCADA, drone, dispatch, and response  | `IN_PROGRESS` | 9/12 | `PW-W6-003`, `PW-W6-011`; `PW-W6-009` is assigned | Integrations           |
 | W7         | Security, audit, and pilot operations | `IN_PROGRESS` | 2/7 | `PW-W7-002`, `PW-W7-004`, `PW-W7-005`, `PW-W7-006`; `PW-W7-001` is `BLOCKED` | Platform / QA          |
 
 ### 2a. Recommended pickup order
@@ -225,7 +225,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | --------- | -------------------------------------- | -------------- | ----------------------------------------------------- | --------------------------------------------------------------------------- | --------- |
 | PW-W6-001 | Map SCADA points to pipeline segments. | W0-002, W3-004 | `server/pipelineWatch/integrations/scadaMapping.js`   | Approved tags resolve to the correct route/station/segment.                 | `DONE`   |
 | PW-W6-002 | Add SCADA alarm focus behavior.        | W6-001, W5-006 | `src/pipelineWatch/integrations/scadaFocus.js`        | Alarm selects the relevant map context and evidence sources.                | `DONE` |
-| PW-W6-003 | Add drone mission request flow.        | W3-005, W5-010 | `src/pipelineWatch/integrations/droneMission.js`      | Confirmed incident creates one reviewable mission request.                  | `PLANNED` |
+| PW-W6-003 | Add drone mission request flow.        | W3-005, W5-010 | `src/pipelineWatch/integrations/droneMission.js`      | Confirmed incident creates one reviewable mission request.                  | `READY` |
 | PW-W6-004 | Add drone mission status callbacks.    | W3-005, W0-005 | `server/pipelineWatch/integrations/droneStatus.js`    | Mission states update the incident timeline idempotently.                   | `DONE`   |
 | PW-W6-005 | Add dispatch outbound request.         | W3-006, W5-011 | `server/pipelineWatch/integrations/dispatchSend.js`   | Reject dispatch without separate, recorded approval. Approved requests are auditable and idempotent. | `DONE` |
 | PW-W6-006 | Add dispatch response callbacks.       | W3-006, W0-006 | `server/pipelineWatch/integrations/dispatchStatus.js` | External statuses update the dispatch job; external `closed` status alone does not close the incident. | `DONE`   |
@@ -233,7 +233,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | PW-W6-008 | Add incident, audit, and coverage export. | W0-005, W0-006, W4-016 | `server/pipelineWatch/integrations/export.js` | Export includes source, evidence references, decisions, response state, and segment coverage state. | `DONE` |
 | PW-W6-009 | Add SMS/email dispatch fallback. | W6-005 | `server/pipelineWatch/integrations/dispatchFallback.js` | An approved dispatch that cannot reach the webhook is delivered through the SMS/email fallback with the same approval reference and idempotency key; add unit tests. | `IN_PROGRESS` |
 | PW-W6-010 | Add SCADA operator acknowledgement. | W6-002 | `server/pipelineWatch/integrations/scadaAcknowledgement.js` | Operators acknowledge SCADA alarms; acknowledgements are audited and no control writes are issued to SCADA; add a test asserting zero SCADA writes. | `DONE` |
-| PW-W6-011 | Add response-lead notification. | W0-005, W5-010 | `server/pipelineWatch/integrations/notifications.js` | Confirming or escalating an incident with an assigned response lead sends one notification containing the incident payload; add unit tests. | `PLANNED` |
+| PW-W6-011 | Add response-lead notification. | W0-005, W5-010 | `server/pipelineWatch/integrations/notifications.js` | Confirming or escalating an incident with an assigned response lead sends one notification containing the incident payload; add unit tests. | `READY` |
 | PW-W6-012 | Define the SCADA command boundary with control disabled by default. | W6-001 | `server/pipelineWatch/integrations/scadaCommandGate.js` | No control-write path exists unless an explicit safety gate is configured, and the separately authorized command boundary is documented; add a test asserting control writes stay disabled by default. | `DONE` |
 
 ### W7 Security, audit, and pilot operations
@@ -241,12 +241,12 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | ID        | Task                                         | Depends on             | Primary write scope                         | Done when and verify                                                                | Status    |
 | --------- | -------------------------------------------- | ---------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------- | --------- |
 | PW-W7-001 | Add append-only audit event writer.          | W0-005, W0-006         | `server/pipelineWatch/audit/events.js`      | Every review, dispatch, callback, and configuration change is recorded.             | `BLOCKED` |
-| PW-W7-002 | Add privacy-mask model and rendering policy. | W0-002, W5-009         | `src/pipelineWatch/privacy/masks.js`        | Masked areas are applied consistently to evidence views.                            | `PLANNED` |
+| PW-W7-002 | Add privacy-mask model and rendering policy. | W0-002, W5-009         | `src/pipelineWatch/privacy/masks.js`        | Masked areas are applied consistently to evidence views.                            | `READY` |
 | PW-W7-003 | Add retention metadata and cleanup policy.   | W0-004, W0-005         | `server/pipelineWatch/storage/retention.js` | Evidence and audit records expose retention state and safe cleanup behavior.        | `DONE`    |
 | PW-W7-004 | Add pilot operator identity boundary.        | W0-005, W5-010         | `server/pipelineWatch/access/operator.js`   | Reviews and dispatch actions use a named operator identity.                         | `READY` |
 | PW-W7-005 | Add secret/configuration boundary checks.    | W3-001, W6-005         | `server/pipelineWatch/security/secrets.js`  | Camera, SCADA, drone, and dispatch secrets never enter browser payloads.            | `READY` |
-| PW-W7-006 | Add supervised pilot runbook.                | W5-012, W6-008         | `docs/runbooks/pipeline-watch-pilot.md`     | Runbook covers startup, monitoring state, recovery, review, dispatch, and shutdown. | `PLANNED` |
-| PW-W7-007 | Add end-to-end pilot verification script.    | W1-007, W5-010, W6-008 | `scripts/pipeline-watch-pilot-check.mjs`    | One command runs the core replay and reports pass/fail by workstream.               | `PLANNED` |
+| PW-W7-006 | Add supervised pilot runbook.                | W5-012, W6-008         | `docs/runbooks/pipeline-watch-pilot.md`     | Runbook covers startup, monitoring state, recovery, review, dispatch, and shutdown. | `READY` |
+| PW-W7-007 | Add end-to-end pilot verification script.    | W1-007, W5-010, W6-008 | `scripts/pipeline-watch-pilot-check.mjs`    | One command runs the core replay and reports pass/fail by workstream.               | `READY` |
 
 ## 6. Progress update procedure
 

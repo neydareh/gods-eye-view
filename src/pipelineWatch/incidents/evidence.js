@@ -1,0 +1,82 @@
+import {
+  setOverlayRouteDetails,
+} from '../../overlays/worldOverlay.js';
+
+const KIND_RULES = Object.freeze([
+  ['visual', (record) => record?.cameraId || record?.camera || record?.frameId || record?.sourceKind === 'camera'],
+  ['thermal', (record) => record?.sensorId || record?.thermalSensorId || record?.sourceKind === 'thermal'],
+  ['SCADA', (record) => record?.alarmId || record?.tag || record?.scadaTag || record?.sourceKind === 'scada'],
+  ['drone', (record) => record?.missionId || record?.flightId || record?.sourceKind === 'drone'],
+  ['field', (record) => record?.reportId || record?.fieldReportId || record?.operatorId || record?.sourceKind === 'field'],
+]);
+
+function identify(record) {
+  return KIND_RULES.find(([, matches]) => matches(record))?.[0] ?? 'unknown';
+}
+
+function timeFor(record) {
+  return record?.capturedAt ?? record?.observedAt ?? record?.occurredAt ?? record?.recordedAt ?? record?.timestamp ?? null;
+}
+
+function relation(record, incident) {
+  return {
+    incidentId: record?.incidentId ?? incident?.id ?? null,
+    segmentId: record?.segmentId ?? incident?.segmentId ?? incident?.context?.segmentId ?? null,
+  };
+}
+
+function unavailableReason(record) {
+  if (record?.authorized === false) return 'media unavailable: source is unauthorized';
+  if (record?.expired === true || record?.status === 'expired') return 'media unavailable: evidence has expired';
+  if (record?.available === false || record?.mediaAvailable === false) return `media unavailable: ${record.reason ?? 'source did not provide media'}`;
+  return null;
+}
+
+function evidenceLines(record, incident) {
+  const kind = identify(record);
+  const relationInfo = relation(record, incident);
+  const lines = [
+    `Evidence: ${record?.id ?? record?.evidenceId ?? 'unresolved reference'}`,
+    `Kind: ${kind}`,
+    `Source: ${record?.source ?? record?.cameraId ?? record?.sensorId ?? record?.alarmId ?? record?.missionId ?? record?.reportId ?? 'Not available'}`,
+    `Captured: ${timeFor(record) ?? 'Not available'}`,
+    `Incident: ${relationInfo.incidentId ?? 'Not available'}`,
+    `Segment: ${relationInfo.segmentId ?? 'Not available'}`,
+  ];
+  const unavailable = unavailableReason(record);
+  if (unavailable) lines.push(`State: Unavailable (${unavailable})`);
+  else if (record?.resolved === false || record?.unresolved === true) lines.push(`State: Evidence unresolved: ${record?.reference ?? record?.id ?? record?.evidenceId ?? 'not supplied'}`);
+  else lines.push('State: Available');
+  return lines;
+}
+
+function matchesIncident(record, incident) {
+  const incidentId = incident?.id;
+  const segmentId = incident?.segmentId ?? incident?.context?.segmentId;
+  return (record?.incidentId == null || record.incidentId === incidentId)
+    && (record?.segmentId == null || segmentId == null || record.segmentId === segmentId);
+}
+
+export function createEvidencePanel({ overlayHost = { setRouteDetails: setOverlayRouteDetails } } = {}) {
+  let currentIncidentId = null;
+  let currentLines = [];
+  function open(incident, records = []) {
+    if (!incident?.id) throw new TypeError('evidence panel requires an incident id');
+    currentIncidentId = incident.id;
+    const supplied = Array.isArray(records) ? records : [];
+    const references = incident.evidenceReferences ?? incident.evidenceIds ?? [];
+    const byId = new Map(supplied.map((record) => [record?.id ?? record?.evidenceId, record]));
+    const resolved = references.map((reference) => {
+      const key = typeof reference === 'string' ? reference : reference?.id ?? reference?.evidenceId;
+      return byId.get(key) ?? { id: key ?? String(reference), resolved: false, reference: key ?? String(reference) };
+    });
+    const related = supplied.filter((record) => matchesIncident(record, incident));
+    const all = [...new Map([...resolved, ...related].map((record) => [record.id ?? record.evidenceId, record])).values()];
+    currentLines = ['PIPELINE EVIDENCE', `Incident: ${incident.id}`, ...(all.length ? all.flatMap((record) => evidenceLines(record, incident)) : ['No evidence records supplied.'])];
+    overlayHost.setRouteDetails?.({ kind: 'incident-evidence', lines: currentLines });
+    return Object.freeze({ incidentId: currentIncidentId, lines: Object.freeze([...currentLines]) });
+  }
+  return Object.freeze({ open, current: () => Object.freeze({ incidentId: currentIncidentId, lines: Object.freeze([...currentLines]) }) });
+}
+
+export { evidenceLines, identify };

@@ -15,6 +15,8 @@ import { createCctvThumbnailOverlayEntry, createFrameSlot } from '../data/cctvCa
 import { createApplicationPipelineRoutes } from '../app/layers/pipelineRoutes.js';
 import { createDroneAdapter } from '../../server/pipelineWatch/adapters/drone.js';
 import { createIncidentQueue } from '../pipelineWatch/incidents/queue.js';
+import { createEvidencePanel } from '../pipelineWatch/incidents/evidence.js';
+import { createReviewActions } from '../pipelineWatch/incidents/review.js';
 import { overlayHost as applicationOverlayHost } from '../app/layers/overlayHost.js';
 import { combinedOverlayAlpha } from './worldOverlayDraw.js';
 import {
@@ -2936,7 +2938,7 @@ test('promoting an ambient entry to selected paints it once with no fading dupli
   } finally { env.cleanup(); }
 });
 
-test('incident queue renders an action row and opens the selected incident panel', (t) => {
+test('incident evidence renders through the real overlay and switches cleanly', (t) => {
   const env = installMockEnvironment();
   try {
     t.mock.method(Cesium.EllipsoidalOccluder.prototype, 'isPointVisible', () => true);
@@ -2944,26 +2946,95 @@ test('incident queue renders an action row and opens the selected incident panel
       scratch.x = 100; scratch.y = 100; return scratch;
     });
     initWorldOverlay(env.viewer);
+    const evidence = createEvidencePanel({
+      overlayHost: { setRouteDetails: setOverlayRouteDetails },
+    });
+    const first = {
+      id: 'incident-rendered-1',
+      severity: 'critical',
+      createdAt: '2026-11-23T18:00:00.000Z',
+      segmentId: 'segment-1',
+      evidenceIds: ['visual-1', 'thermal-1', 'scada-1', 'drone-1', 'field-1', 'missing-1'],
+      context: { sources: ['thermal', 'scada'], conflicts: [{ kind: 'evidence-unresolved', sources: ['thermal', 'scada'] }], crossSourceBasis: 'partial-inferred' },
+    };
+    const second = { id: 'incident-rendered-2', severity: 'low', createdAt: '2026-11-23T19:00:00.000Z', segmentId: 'segment-2', evidenceIds: ['visual-2'], context: { sources: ['camera'], conflicts: [] } };
+    const records = [
+      { id: 'visual-1', cameraId: 'camera-1', source: 'camera-1', capturedAt: '2026-11-23T18:01:00Z', incidentId: first.id, segmentId: first.segmentId, available: false, reason: 'frame missing' },
+      { id: 'thermal-1', thermalSensorId: 'thermal-1', source: 'thermal-1', capturedAt: '2026-11-23T18:01:01Z', incidentId: first.id, segmentId: first.segmentId },
+      { id: 'scada-1', alarmId: 'alarm-1', source: 'scada-1', capturedAt: '2026-11-23T18:01:02Z', incidentId: first.id, segmentId: first.segmentId },
+      { id: 'drone-1', missionId: 'mission-1', source: 'drone-1', capturedAt: '2026-11-23T18:01:03Z', incidentId: first.id, segmentId: first.segmentId },
+      { id: 'field-1', fieldReportId: 'report-1', source: 'field-1', capturedAt: '2026-11-23T18:01:04Z', incidentId: first.id, segmentId: first.segmentId },
+      { id: 'visual-2', cameraId: 'camera-2', source: 'camera-2', capturedAt: '2026-11-23T19:01:00Z', incidentId: second.id, segmentId: second.segmentId },
+    ];
     const queue = createIncidentQueue({
       overlayHost: {
         setEntries: setOverlayEntries,
         setVisible: setOverlaySourceVisible,
         setRouteDetails: setOverlayRouteDetails,
       },
+      onOpen: (incident) => evidence.open(incident, records),
       position: positionAtScreen(100, 100),
     });
-    queue.publish([
-      { id: 'incident-rendered-1', severity: 'critical', createdAt: '2026-11-23T18:00:00.000Z', context: { sources: ['thermal', 'scada'], conflicts: [{ kind: 'evidence-unresolved', sources: ['thermal', 'scada'] }], crossSourceBasis: 'partial-inferred' } },
-      { id: 'incident-rendered-2', severity: 'low', createdAt: '2026-11-23T19:00:00.000Z', context: { sources: ['camera'], conflicts: [] } },
-    ]);
+    queue.publish([first, second]);
     env.postRender.raise();
     env.postRender.raise();
     const row = env.document.getElementById('world-overlay-action-list').children.find((candidate) => candidate.textContent.includes('incident-rendered-1'));
     assert.ok(row, `incident queue row is rendered in the shared overlay action list: ${[...env.document.getElementById('world-overlay-action-list').children].map((candidate) => candidate.textContent).join('|')} diagnostics=${JSON.stringify(getWorldOverlayDiagnostics())}`);
     row.click();
     const panel = env.document.getElementById('world-overlay-route-details');
-    assert.match(panel.textContent, /Severity: critical/);
-    assert.match(panel.textContent, /Sources: scada, thermal/);
-    assert.match(panel.textContent, /Evidence unresolved/);
+    assert.match(panel.textContent, /PIPELINE EVIDENCE/);
+    assert.match(panel.textContent, /Kind: visual/);
+    assert.match(panel.textContent, /Kind: thermal/);
+    assert.match(panel.textContent, /Kind: SCADA/);
+    assert.match(panel.textContent, /Kind: drone/);
+    assert.match(panel.textContent, /Kind: field/);
+    assert.match(panel.textContent, /media unavailable: frame missing/);
+    assert.match(panel.textContent, /Evidence unresolved: missing-1/);
+    const secondRow = env.document.getElementById('world-overlay-action-list').children.find((candidate) => candidate.textContent.includes('incident-rendered-2'));
+    assert.ok(secondRow);
+    secondRow.click();
+    assert.match(panel.textContent, /visual-2/);
+    assert.doesNotMatch(panel.textContent, /visual-1|thermal-1|missing-1/);
+  } finally { env.cleanup(); }
+});
+
+test('review actions render real controls, persist a reason, and never dispatch', (t) => {
+  const env = installMockEnvironment();
+  let dispatchCalls = 0;
+  try {
+    t.mock.method(Cesium.EllipsoidalOccluder.prototype, 'isPointVisible', () => true);
+    t.mock.method(Cesium.SceneTransforms, 'worldToWindowCoordinates', (_scene, _point, scratch) => {
+      scratch.x = 100; scratch.y = 100; return scratch;
+    });
+    initWorldOverlay(env.viewer);
+    const review = createReviewActions({
+      overlayHost: { setEntries: setOverlayEntries, setVisible: setOverlaySourceVisible, setRouteDetails: setOverlayRouteDetails },
+      position: positionAtScreen(100, 100),
+      dispatchWriter: () => { dispatchCalls++; },
+      now: () => '2026-12-26T12:00:00.000Z',
+    });
+    review.open({ id: 'incident-review-1' });
+    env.postRender.raise();
+    env.postRender.raise();
+    const actions = env.document.getElementById('world-overlay-action-list');
+    for (const action of ['confirm', 'dismiss', 'escalate', 'more-review']) {
+      assert.ok([...actions.children].some((candidate) => candidate.dataset.overlayFormKey?.endsWith(`-${action}`)), `${action} review control is rendered`);
+    }
+    const confirm = actions.children.find((candidate) => candidate.dataset.overlayFormKey?.endsWith('-confirm'));
+    assert.ok(confirm, `confirm review control is rendered: ${[...actions.children].map((candidate) => candidate.textContent).join('|')}`);
+    const inputs = confirm.children.flatMap((child) => child.children ?? []).filter((child) => child.tagName === 'INPUT');
+    const submit = confirm.children.find((child) => child.tagName === 'BUTTON');
+    assert.equal(inputs.length, 2);
+    inputs[0].value = 'operator-1'; inputs[0].dispatchEvent({ type: 'input' });
+    inputs[1].value = 'verified thermal evidence'; inputs[1].dispatchEvent({ type: 'input' });
+    submit.click();
+    const panel = env.document.getElementById('world-overlay-route-details');
+    assert.match(panel.textContent, /REVIEW DECISION/);
+    assert.match(panel.textContent, /Operator: operator-1/);
+    assert.match(panel.textContent, /Reason: verified thermal evidence/);
+    submit.click();
+    assert.equal(review.history().length, 1, 'repeated action is idempotent');
+    assert.equal(dispatchCalls, 0, 'review never dispatches');
+    assert.match(review.boundary.history, /process-lifetime/);
   } finally { env.cleanup(); }
 });

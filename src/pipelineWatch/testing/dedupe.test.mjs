@@ -41,3 +41,31 @@ test('merging never upgrades a partial cross-source basis', () => {
   assert.equal(result.incidents[0].context.crossSourceBasis, 'partial-inferred');
   assert.equal(result.decisions[1].crossSourceBasis, 'partial-inferred');
 });
+
+test('returned incidents can be reused without freezing or mutating caller data', () => {
+  const first = deduper.dedupe({ contexts: [{ ...base, id: 'round-one', providerEventId: 'evt-1', contentKey: 'round-trip', timeWindow: { start: '2026-11-23T18:00:00Z' } }] });
+  const existing = first.incidents;
+  assert.equal(Object.isFrozen(existing[0]), true);
+  const second = deduper.dedupe({ existingIncidents: existing, contexts: [{ ...base, id: 'round-two', providerEventId: 'evt-1', contentKey: 'round-trip', timeWindow: { start: '2026-11-23T18:00:30Z' } }] });
+  assert.equal(second.decisions[0].action, 'merge');
+  assert.equal(Object.isFrozen(existing[0]), true);
+  assert.notStrictEqual(second.incidents[0], existing[0]);
+});
+
+test('provider identities accumulate through a content merge for later callback dedupe', () => {
+  const first = deduper.dedupe({ contexts: [{ ...base, id: 'one', providerEventId: 'evt-1', contentKey: 'identity-chain', timeWindow: { start: '2026-11-23T18:00:00Z' } }] });
+  const second = deduper.dedupe({ existingIncidents: first.incidents, contexts: [{ ...base, id: 'two', providerEventId: 'evt-2', contentKey: 'identity-chain', timeWindow: { start: '2026-11-23T18:00:30Z' } }] });
+  assert.equal(second.decisions[0].action, 'merge');
+  const third = deduper.dedupe({ existingIncidents: second.incidents, contexts: [{ ...base, id: 'retry-two', providerEventId: 'evt-2', timeWindow: { start: '2026-11-23T18:00:31Z' } }] });
+  assert.equal(third.decisions[0].duplicateType, 'duplicate-callback');
+  assert.equal(third.incidents.length, 1);
+});
+
+test('contexts without a content key or provider identity never merge', () => {
+  const result = deduper.dedupe({ contexts: [
+    { ...base, id: 'unkeyed-a', timeWindow: { start: '2026-11-23T18:00:00Z' } },
+    { ...base, id: 'unkeyed-b', timeWindow: { start: '2026-11-23T18:00:30Z' } },
+  ] });
+  assert.equal(result.incidents.length, 2);
+  assert.match(result.reason, /unmatched inputs remain separate/);
+});

@@ -6,6 +6,12 @@ function freeze(value) {
   return Object.freeze(value);
 }
 
+function clone(value) {
+  if (Array.isArray(value)) return value.map(clone);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, clone(child)]));
+}
+
 function firstTime(context) {
   const value = context?.timeWindow?.start ?? context?.observedAt ?? context?.capturedAt ?? context?.timestamp;
   const time = new Date(value);
@@ -45,7 +51,12 @@ export function createIncidentDeduper({ repeatedWindowMs = DEFAULT_REPEATED_WIND
     dedupe({ contexts = [], existingIncidents = [] } = {}) {
       if (!Array.isArray(contexts) || !Array.isArray(existingIncidents)) throw new TypeError('dedupe contexts and existingIncidents must be arrays');
       const ordered = contexts.map((context, index) => ({ context, index, time: firstTime(context) })).sort((left, right) => (left.time?.getTime() ?? Infinity) - (right.time?.getTime() ?? Infinity) || left.index - right.index);
-      const records = existingIncidents.map((incident) => ({ incident, keys: new Set(incident.providerEventIds ?? incident.providerIds ?? []), signature: incident.signature ?? null, time: firstTime(incident.context ?? incident) }));
+      const records = existingIncidents.map((sourceIncident) => {
+        const incident = clone(sourceIncident);
+        const context = incident.context ?? incident;
+        const keys = new Set([...(incident.providerEventIds ?? incident.providerIds ?? []), ...callbackKeys(context)]);
+        return { incident, keys, signature: incident.signature ?? signature(context), time: firstTime(context) ?? (incident.time ? new Date(incident.time) : null) };
+      });
       const decisions = [];
       for (const { context } of ordered) {
         const keys = callbackKeys(context);
@@ -57,7 +68,12 @@ export function createIncidentDeduper({ repeatedWindowMs = DEFAULT_REPEATED_WIND
           const previousBasis = basisFor(repeatedMatch.incident.context ?? repeatedMatch.incident);
           const currentBasis = basisFor(context);
           const mergedBasis = previousBasis === 'partial-inferred' || currentBasis === 'partial-inferred' ? 'partial-inferred' : 'declared';
-          repeatedMatch.incident.context = { ...(repeatedMatch.incident.context ?? {}), crossSourceBasis: mergedBasis };
+          repeatedMatch.keys = new Set([...repeatedMatch.keys, ...keys]);
+          repeatedMatch.incident = {
+            ...repeatedMatch.incident,
+            context: { ...(repeatedMatch.incident.context ?? {}), crossSourceBasis: mergedBasis },
+            providerEventIds: [...repeatedMatch.keys],
+          };
           decisions.push({ inputId: context.id ?? null, action: 'merge', incidentId: repeatedMatch.incident.id, duplicateType: callbackMatch ? 'duplicate-callback' : 'repeated-observation', rule: callbackMatch ? 'same provider event identity' : `same pipeline, segment, content key, and observation time within ${repeatedWindowMs} ms`, crossSourceBasis: mergedBasis });
           continue;
         }

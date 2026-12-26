@@ -20,7 +20,7 @@ test('mobile response uses an explicit phone viewport and delegates actions', ()
   assert.match(view.boundary.viewport, /chosen breakpoint policy/);
   assert.deepEqual(opened.entry.controls, { hover: false, drag: false, multiSelect: false, keyboardShortcut: false, secondPanel: false });
   assert.equal(opened.entry.mobile, true);
-  assert.equal(rendered.at(-1)[0].id, 'pipeline-watch-mobile-response-incident-mobile-1');
+  assert.equal(rendered.at(-1)[0].id, 'pipeline-watch-incident-response-incident-mobile-1');
   assert.match(details.at(-1).lines.join('\n'), /Viewport: 390px/);
   assert.match(details.at(-1).lines.join('\n'), /Approval: none recorded/);
 });

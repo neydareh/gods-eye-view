@@ -170,7 +170,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | PW-W3-003 | Implement radiometric thermal replay adapter. | W3-001, W1-003 | `server/pipelineWatch/adapters/thermalReplay.js` | Adapter preserves matrix, calibration, pairing, and timestamp metadata.                   | `DONE`    |
 | PW-W3-004 | Define read-only SCADA adapter interface.     | W3-001, W1-004 | `server/pipelineWatch/adapters/scada.js`         | Adapter exposes points, alarms, quality, and source timestamps without write methods.     | `DONE`    |
 | PW-W3-005 | Define drone mission adapter interface.       | W3-001, W1-005 | `server/pipelineWatch/adapters/drone.js`         | Adapter supports mission request, callback, telemetry, media, and state transitions.      | `DONE`    |
-| PW-W3-006 | Define dispatch adapter interface.            | W0-006, W1-006 | `server/pipelineWatch/adapters/dispatch.js`      | Adapter supports idempotent send, retry, acknowledgement, and response updates.           | `READY` |
+| PW-W3-006 | Define dispatch adapter interface.            | W0-006, W1-006 | `server/pipelineWatch/adapters/dispatch.js`      | Adapter supports idempotent send, retry, acknowledgement, and response updates.           | `IN_PROGRESS` |
 | PW-W3-007 | Normalize source-health states.               | W3-001         | `server/pipelineWatch/adapters/health.js`        | Sources expose healthy, stale, offline, unavailable, and unsupported states consistently. | `DONE`    |
 
 ### W4 Analytics and correlation
@@ -192,7 +192,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | PW-W4-013 | Implement severity and recommended-action policy. | W4-011, W4-012                         | `server/pipelineWatch/analytics/severity.js`        | Severity is deterministic, explainable, and covered by scenario tests.                  | `READY` |
 | PW-W4-014 | Implement camera-health degradation policy. | W0-003, W3-007 | `server/pipelineWatch/analytics/cameraHealth.js` | Sustained staleness, low confidence, and repeated nuisance patterns produce typed camera-health events with recommended remediation; add policy tests. | `DONE`   |
 | PW-W4-015 | Implement camera readiness scoring. | W0-002, W3-007 | `server/pipelineWatch/analytics/readiness.js` | Cameras score as Ready, Limited, or Not usable with plain-language gap reasons; metadata or health changes create timestamped re-scores; add unit tests. | `DONE`   |
-| PW-W4-016 | Implement segment coverage state and camera-gap report. | W0-002, W4-015 | `server/pipelineWatch/analytics/coverage.js` | Segments compute coverage state from camera readiness and geometry, and the gap report distinguishes configuration fixes from new-camera needs; add unit tests. | `READY` |
+| PW-W4-016 | Implement segment coverage state and camera-gap report. | W0-002, W4-015 | `server/pipelineWatch/analytics/coverage.js` | Segments compute coverage state from camera readiness and geometry, and the gap report distinguishes configuration fixes from new-camera needs; add unit tests. | `IN_PROGRESS` |
 
 ### W5 Operator console and global map
 
@@ -211,7 +211,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | PW-W5-011 | Add dispatch approval, timeline, and field closure. | W0-006, W5-010 | `src/pipelineWatch/incidents/response.js` | Approval is separate from review. The timeline shows dispatch state and closure evidence. | `READY` |
 | PW-W5-012 | Add supervised session-health display.          | W3-007         | `src/pipelineWatch/health/session.js`     | Active, paused, stale, offline, and unavailable states are visible and actionable.                | `DONE`       |
 | PW-W5-013 | Add route and evidence visibility controls.     | W0-002, W5-005 | `src/pipelineWatch/access/visibility.js`  | Protected customer routes are not discoverable to unauthorized users.                             | `DONE`       |
-| PW-W5-014 | Add coverage/readiness layer and gap-report view. | W4-016, W5-006 | `src/pipelineWatch/map/coverage.js` | The map shows per-segment coverage and readiness states, and the camera-gap report is viewable from the console. | `READY` |
+| PW-W5-014 | Add coverage/readiness layer and gap-report view. | W4-016, W5-006 | `src/pipelineWatch/map/coverage.js` | The map shows per-segment coverage and readiness states, and the camera-gap report is viewable from the console. | `IN_PROGRESS` |
 | PW-W5-015 | Add drone mission map layer. | W5-004, W6-004 | `src/pipelineWatch/map/droneMissions.js` | Requested, active, completed, and failed missions render on the map with state and source visible to authorized operators. | `READY` |
 | PW-W5-016 | Add mobile-friendly response and closure view. | W5-011 | `src/pipelineWatch/incidents/mobile.js` | An operator can review, approve dispatch, and record field closure from a phone-sized viewport without desktop-only controls. | `READY` |
 | PW-W5-017 | Add route geometry import for GeoJSON and KML. | W0-002 | `src/pipelineWatch/map/import.js` | An approved GeoJSON or KML source imports into Pipeline and Segment records preserving route IDs, segment IDs, and coordinate reference information; add unit tests. | `DONE`    |

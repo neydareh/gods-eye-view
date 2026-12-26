@@ -9,7 +9,7 @@ function geometryFor(observation) {
   const geometry = observation?.geometry ?? observation?.footprint;
   if (geometry?.type && Array.isArray(geometry.coordinates)) return { geometry, kind: 'observation-footprint', assumed: false };
   const point = pointGeometry(observation?.location);
-  if (point) return { geometry: point, kind: 'observation-footprint', assumed: false };
+  if (point) return { geometry: point, kind: 'point-observation', assumed: false };
   return { geometry: null, kind: 'unavailable', assumed: false };
 }
 
@@ -36,6 +36,9 @@ export function createLiquidSpreadAnalyzer({ baseline = createThermalBaseline() 
       }
       if (!Array.isArray(baselineSamples) || baselineSamples.length === 0) throw new TypeError('liquid baseline requires thermal samples');
       const baselineResult = baseline.estimate(baselineSamples);
+      const baselineSource = baselineSamples.length === 1 && baselineSamples[0] === thermalSamples[0]
+        ? 'earliest sample in this batch; not an independently established historical baseline'
+        : 'explicit baseline sample set supplied by the caller';
       const assessments = thermalSamples.map((sample) => ({ sampleId: sample.id, capturedAt: sample.capturedAt, ...baseline.assess(sample, baselineResult) }));
       const current = assessments.at(-1);
       const observation = liquidObservations.find((candidate) => candidate.capturedAt === current.capturedAt) ?? liquidObservations.at(-1);
@@ -46,9 +49,11 @@ export function createLiquidSpreadAnalyzer({ baseline = createThermalBaseline() 
         ? Object.freeze({ previousAreaSqMeters: previousArea, currentAreaSqMeters: areaSqMeters, growthSqMeters: areaSqMeters - previousArea, growthPercent: previousArea === 0 ? null : ((areaSqMeters - previousArea) / previousArea) * 100, units: 'square meters and percent' })
         : Object.freeze({ status: 'Unavailable', reason: 'spread needs measured polygon footprints at two timestamps', units: 'square meters and percent' });
       const geometryReason = areaSqMeters == null
-        ? 'the source supplies an observation footprint without polygon area, so liquid area is unavailable'
+        ? (geometry.kind === 'point-observation'
+          ? 'the source supplies a point observation, not a footprint polygon, so liquid area is unavailable'
+          : 'the source supplies an observation footprint without polygon area, so liquid area is unavailable')
         : 'liquid area uses the supplied observation-footprint polygon';
-      return Object.freeze({ status: current.flagged ? 'Possible liquid area' : 'Baseline', reason: `${current.flagged ? 'thermal deviation exceeds the baseline threshold' : 'thermal sample is within the established baseline'}; ${geometryReason}`, geometry: geometry.geometry, geometryKind: geometry.kind, geometryAssumed: geometry.assumed, areaSqMeters, baseline: Object.freeze({ temperatureCelsius: baselineResult.baseline, sampleCount: baselineResult.sampleCount, context: baselineResult.context }), current: Object.freeze(current), spread, assumptions: Object.freeze([{ name: 'sampling interval', value: null, assumed: true, reason: 'the source does not provide a detection cadence; spread is only calculated when two measured footprints are supplied' }]) });
+      return Object.freeze({ status: current.flagged ? 'Possible liquid area' : 'Baseline', reason: `${current.flagged ? 'thermal deviation exceeds the baseline threshold' : 'thermal sample is within the established baseline'}; ${geometryReason}`, geometry: geometry.geometry, geometryKind: geometry.kind, geometryAssumed: geometry.assumed, areaSqMeters, baseline: Object.freeze({ temperatureCelsius: baselineResult.baseline, sampleCount: baselineResult.sampleCount, source: baselineSource, context: baselineResult.context }), current: Object.freeze(current), spread, assumptions: Object.freeze([{ name: 'sampling interval', value: null, appliesTo: 'this result', assumed: true, reason: 'the source does not provide a detection cadence; spread is only calculated when two measured footprints are supplied' }]) });
     },
   });
 }

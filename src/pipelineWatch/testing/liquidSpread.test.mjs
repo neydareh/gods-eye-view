@@ -11,9 +11,11 @@ test('thermal replay establishes a baseline and explicit observation-footprint l
   const result = createLiquidSpreadAnalyzer({ baseline: createThermalBaseline({ threshold: 2 }) }).analyze({ thermalSamples: fixture.scenarios, baselineSamples: [fixture.scenarios[0]], liquidObservations: [spill.observation] });
   assert.equal(result.status, 'Possible liquid area');
   assert.equal(result.geometry.type, 'Point');
-  assert.equal(result.geometryKind, 'observation-footprint');
+  assert.equal(result.geometryKind, 'point-observation');
   assert.equal(result.areaSqMeters, null);
-  assert.match(result.reason, /observation footprint without polygon area/);
+  assert.match(result.reason, /point observation, not a footprint polygon/);
+  assert.match(result.baseline.source, /earliest sample in this batch/);
+  assert.equal(result.assumptions[0].appliesTo, 'this result');
   assert.equal(result.baseline.sampleCount, 1);
   assert.equal(result.baseline.temperatureCelsius, 20.7);
   assert.equal(result.assumptions[0].assumed, true);

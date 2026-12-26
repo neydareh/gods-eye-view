@@ -13,6 +13,7 @@ import {
 } from '../celestialRing.js';
 import { createCctvThumbnailOverlayEntry, createFrameSlot } from '../data/cctvCards.js';
 import { createApplicationPipelineRoutes } from '../app/layers/pipelineRoutes.js';
+import { createDroneAdapter } from '../../server/pipelineWatch/adapters/drone.js';
 import { overlayHost as applicationOverlayHost } from '../app/layers/overlayHost.js';
 import { combinedOverlayAlpha } from './worldOverlayDraw.js';
 import {
@@ -1552,6 +1553,54 @@ test('SCADA alarm control focuses mapped segment and opens real evidence source'
   assert.match(panel.textContent, /Evidence source: scada-fixture-001/);
   routeLayer.destroy(env.viewer);
   env.cleanup();
+});
+
+test('drone mission layer renders every status and updates from the real adapter callback', async () => {
+  const env = installMockEnvironment();
+  env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
+  env.viewer.camera.positionCartographic.height = 40_000;
+  initWorldOverlay(env.viewer);
+  const droneSource = createDroneAdapter({ missionId: 'mission-rendered-001', incidentId: 'incident-practice-spill-001', segmentId: 'seg-practice-001-a', media: { locator: 'fixture://drone/practice-spill.mp4' } });
+  let droneEntries = [];
+  const routeLayer = createApplicationPipelineRoutes({ droneSource, callerContext: { authorization: true }, overlayHost: {
+    ...applicationOverlayHost,
+    setEntries(sourceId, entries, options) { if (sourceId === 'pipeline-watch-drone-missions') droneEntries = entries; applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({ ...entry, position: position(), horizonCull: false, edgeFade: 'none' })), options); },
+  } });
+  routeLayer.init(env.viewer);
+  await routeLayer.enable(env.viewer);
+  env.postRender.raise();
+  assert.equal(droneEntries[0]?.title, 'Drone mission · Requested');
+  setOverlayEntries('pipeline-watch-drone-missions', droneEntries, { visible: true, collisionCapacity: 1 });
+  setOverlaySourceVisible('pipeline-watch-drone-missions', true);
+  env.postRender.raise();
+  for (const [state, label] of [['requested', 'Requested'], ['launched', 'Active'], ['completed', 'Completed'], ['failed', 'Failed']]) {
+    droneSource.update({ state });
+    env.postRender.raise();
+    const button = env.document.getElementById('world-overlay-action-list').children.find((entry) => entry.textContent.includes(`Drone mission ${label}`));
+    assert.ok(button, `rendered drone status ${label}; actions=${[...env.document.getElementById('world-overlay-action-list').children].map((entry) => entry.textContent).join('|')}`);
+  }
+  routeLayer.destroy(env.viewer);
+  env.cleanup();
+});
+
+test('drone mission layer publishes no mission for an unauthorized visible snapshot', async () => {
+  for (const height of [800_000, 300_000, 40_000]) {
+    const env = installMockEnvironment();
+    env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
+    env.viewer.camera.positionCartographic.height = height;
+    initWorldOverlay(env.viewer);
+    const routeLayer = createApplicationPipelineRoutes({
+      callerContext: { authorization: false },
+      droneSource: createDroneAdapter({ missionId: `mission-hidden-${height}`, incidentId: 'incident-hidden', segmentId: 'seg-practice-001-a', media: { locator: 'fixture://drone/hidden.mp4' } }),
+      overlayHost: applicationOverlayHost,
+    });
+    routeLayer.init(env.viewer);
+    await routeLayer.enable(env.viewer);
+    env.postRender.raise();
+    assert.equal([...env.document.getElementById('world-overlay-action-list').children].some((entry) => entry.textContent.includes('Drone mission')), false);
+    routeLayer.destroy(env.viewer);
+    env.cleanup();
+  }
 });
 
 test('protected SCADA alarm stays undiscoverable at world, route, and local heights', async () => {

@@ -7,7 +7,10 @@ import { createSegmentDetailsPanel } from '../../pipelineWatch/map/segmentDetail
 import { createCoverageLayer, PIPELINE_COVERAGE_LAYER_ID } from '../../pipelineWatch/map/coverage.js';
 import { createZoneEditor, ZONE_EDITOR_STORAGE } from '../../pipelineWatch/zones/editor.js';
 import { createScadaFocus } from '../../pipelineWatch/integrations/scadaFocus.js';
+import { createDroneMissionLayer, DRONE_MISSIONS_LAYER_ID } from '../../pipelineWatch/map/droneMissions.js';
 import { createScadaAdapter } from '../../../server/pipelineWatch/adapters/scada.js';
+import { createDroneAdapter } from '../../../server/pipelineWatch/adapters/drone.js';
+import droneMissionFixture from '../../../data/pipeline-fixtures/drones/mission-replay.json' with { type: 'json' };
 import { PIPELINE_LOD_LEVELS, resolvePipelineLod } from '../../pipelineWatch/map/lod.js';
 import { filterVisiblePipelineData } from '../../pipelineWatch/access/visibility.js';
 import { composeSessionHealth, createSessionHealthEntry, deriveSessionHealth } from '../../pipelineWatch/health/session.js';
@@ -48,6 +51,7 @@ export function createApplicationPipelineRoutes({
   overlayHost = defaultOverlayHost,
   routeDetails,
   scadaSource = createScadaAdapter(),
+  droneSource = createDroneAdapter(droneMissionFixture),
 } = {}) {
   if (typeof source?.getSnapshot !== 'function')
     throw new TypeError('Pipeline routes require a snapshot source');
@@ -61,6 +65,7 @@ export function createApplicationPipelineRoutes({
   let lastUpdate = null;
   let error = null;
   let lastVisiblePipelines = [];
+  let lastVisibleSegments = [];
   // A layer can be enabled before Cesium has published a camera height. Keep
   // the established route representation until the first measured frame.
   let lodLevel = PIPELINE_LOD_LEVELS.ROUTE;
@@ -83,6 +88,23 @@ export function createApplicationPipelineRoutes({
       viewer?.camera?.flyTo?.({ destination: Cesium.Cartesian3.fromDegrees(...coordinate) });
     },
     onEvidence: ({ alarm, mapping, sources }) => overlayHost.setRouteDetails?.({ kind: 'scada-alarm', lines: ['SCADA ALARM EVIDENCE', `Alarm: ${alarm.id}`, `Tag: ${alarm.tagId}`, `Mapped segment: ${mapping.segmentId}`, `Evidence source: ${sources.map((source) => source.id).join(', ')}`] }),
+  });
+  function publishDroneMissions(segments) {
+    const entries = droneMissionLayer.entries({
+      visibleSegments: segments,
+      positionFor: (segment) => Cesium.Cartesian3.fromDegrees(...firstCoordinate(segment.geometry)),
+    });
+    if (!entries.length) {
+      overlayHost.clearSource(DRONE_MISSIONS_LAYER_ID);
+      overlayHost.setVisible(DRONE_MISSIONS_LAYER_ID, false);
+      return;
+    }
+    overlayHost.setEntries(DRONE_MISSIONS_LAYER_ID, entries, { visible: enabled, collisionCapacity: 1 });
+    overlayHost.setVisible(DRONE_MISSIONS_LAYER_ID, enabled);
+  }
+  const droneMissionLayer = createDroneMissionLayer({
+    source: droneSource,
+    onChange: () => publishDroneMissions(lastVisibleSegments),
   });
 
   const healthPosition = (pipelines) => {
@@ -244,6 +266,7 @@ export function createApplicationPipelineRoutes({
     }
     publishZoneEditor(segments, pipelines);
     publishScadaFocus(segments, pipelines);
+    publishDroneMissions(segments);
     overlayHost.setEntries(PIPELINE_ROUTES_LAYER_ID, entries, {
       visible: enabled,
       collisionCapacity: 32,
@@ -277,8 +300,10 @@ export function createApplicationPipelineRoutes({
       overlayHost.clearSource(PIPELINE_ROUTES_LAYER_ID);
       overlayHost.clearSource(PIPELINE_COVERAGE_LAYER_ID);
       overlayHost.clearSource(PIPELINE_SCADA_LAYER_ID);
+      overlayHost.clearSource(DRONE_MISSIONS_LAYER_ID);
       overlayHost.setVisible(PIPELINE_COVERAGE_LAYER_ID, false);
       overlayHost.setVisible(PIPELINE_ROUTES_LAYER_ID, false);
+      overlayHost.setVisible(DRONE_MISSIONS_LAYER_ID, false);
       publishHealth(composeSessionHealth({ sources: [{ state: 'healthy' }], paused: true }));
     },
 
@@ -297,6 +322,7 @@ export function createApplicationPipelineRoutes({
         const removedZones = zonesBeforeSync.filter((zone) => !zoneEditor.list().some((current) => current.id === zone.id));
         if (removedZones.length) overlayHost.setRouteDetails?.({ kind: 'zone-editor', lines: ['ZONE EDITOR', `${removedZones.length} zone(s) removed because its segment is no longer visible to this caller.`, 'Zone edits are memory-only and are not persisted.'] });
         lastVisiblePipelines = visibleSnapshot.pipelines;
+        lastVisibleSegments = visibleSnapshot.segments;
         if (visibleSnapshot.pipelines.length > 0 || snapshot.pipelines.length === 0) {
           publishHealth(deriveSessionHealth({ pipelines: snapshot.pipelines, enabled, now: snapshot.now }), lastVisiblePipelines);
         } else {
@@ -380,10 +406,13 @@ export function createApplicationPipelineRoutes({
       selectedPipelineId = null;
       lastOverlaySignature = null;
       lastVisiblePipelines = [];
+      lastVisibleSegments = [];
       overlayHost.clearSource(PIPELINE_SESSION_HEALTH_LAYER_ID);
       overlayHost.clearSource(PIPELINE_COVERAGE_LAYER_ID);
       overlayHost.clearSource(PIPELINE_ZONES_LAYER_ID);
       overlayHost.clearSource(PIPELINE_SCADA_LAYER_ID);
+      overlayHost.clearSource(DRONE_MISSIONS_LAYER_ID);
+      droneMissionLayer.destroy();
     },
 
     getStats() {

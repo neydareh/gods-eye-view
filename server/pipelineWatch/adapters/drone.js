@@ -5,5 +5,5 @@ export function createDroneAdapter({ missionId, incidentId, segmentId, media } =
   const request = () => record('requested');
   const update = (event) => record(event.state, event);
   const subscribe = (handler) => { callbacks.add(handler); return () => callbacks.delete(handler); };
-  return Object.freeze({ missionId, incidentId, request, update, subscribe, history: () => history.slice(), get state() { return state; } });
+  return Object.freeze({ missionId, incidentId, segmentId, media, request, update, subscribe, history: () => history.slice(), get state() { return state; } });
 }

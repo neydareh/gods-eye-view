@@ -10,12 +10,17 @@ const segment = { id: 'seg-practice-001-a' };
 test('acknowledgement resolves mapping, audits actor/time, and performs zero control writes', () => {
   let writes = 0;
   const store = createAuditEventStore();
-  const result = createScadaAcknowledgement({ mapper: createScadaMapper(), audit: createAuditEventWriter({ store }), controlWriter: { write() { writes++; } } }).acknowledge(alarm, { actor: 'operator-7', occurredAt: '2026-12-26T18:00:00.000Z', authorized: true, visibleSegments: [segment] });
+  const acknowledgement = createScadaAcknowledgement({ mapper: createScadaMapper(), audit: createAuditEventWriter({ store }), controlWriter: { write() { writes++; } } });
+  const result = acknowledgement.acknowledge(alarm, { actor: 'operator-7', occurredAt: '2026-12-26T18:00:00.000Z', authorized: true, visibleSegments: [segment] });
   assert.equal(result.acknowledged, true);
   assert.equal(result.mapping.segmentId, segment.id);
   assert.equal(result.auditEvent.actor, 'operator-7');
   assert.equal(result.auditEvent.occurredAt, '2026-12-26T18:00:00.000Z');
   assert.equal(writes, 0);
+  assert.equal(result.controlWrites, 0);
+  assert.equal(result.reason, 'alarm_acknowledged_without_scada_control_write');
+  assert.equal(result.auditEvent.sequence, 1);
+  assert.equal(acknowledgement.controlBoundary.used, false);
   assert.equal(store.list().length, 1);
 });
 

@@ -12,6 +12,7 @@ export function createScadaAcknowledgement({ mapper = createScadaMapper(), audit
       return Object.freeze({ acknowledged: true, mapping, auditEvent, controlWrites: 0, reason: 'alarm_acknowledged_without_scada_control_write' });
     },
     controlWriter,
+    controlBoundary: Object.freeze({ used: false, reason: 'future SCADA command boundary is deliberately unused by acknowledgements' }),
   });
 }
 

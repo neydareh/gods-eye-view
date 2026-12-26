@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createDispatchSender } from './dispatchSend.js';
+import { createDispatchFallback } from './dispatchFallback.js';
+
+function makeFallback({ fallbackSend = () => ({ acceptedBy: 'mock-fallback' }) } = {}) {
+  const approval = { id: 'approval-1', incidentId: 'incident-1' };
+  let webhookCalls = 0;
+  let fallbackCalls = 0;
+  let webhookPayload = null;
+  const sender = createDispatchSender({
+    approvalRegistry: { get(id) { return id === approval.id ? approval : undefined; } },
+    adapter: { send(payload) { webhookCalls += 1; webhookPayload = payload; throw new Error('webhook unavailable'); } },
+  });
+  const fallback = createDispatchFallback({
+    dispatchSender: sender,
+    fallbackTransport: { send(payload) { fallbackCalls += 1; return fallbackSend(payload); } },
+    now: () => '2026-12-26T20:00:00.000Z',
+  });
+  return { approval, sender, fallback, counts: () => ({ webhookCalls, fallbackCalls }), webhookPayload: () => webhookPayload };
+}
+
+test('approved webhook failure reaches the fallback once with the same approval and key', () => {
+  const seen = [];
+  const setup = makeFallback({ fallbackSend(payload) { seen.push(payload); return { channel: 'sms-email-mock' }; } });
+  const input = { incidentId: 'incident-1', approvalId: 'approval-1', idempotencyKey: 'dispatch-1', requestedAt: '2026-12-26T20:00:00.000Z' };
+  const first = setup.fallback.send(input);
+  const repeated = setup.fallback.send(input);
+  assert.equal(first.accepted, true);
+  assert.equal(first.route, 'fallback');
+  assert.equal(first.fallbackAttempted, true);
+  assert.equal(first.delivered, false);
+  assert.match(first.webhook.message, /webhook unavailable/);
+  assert.equal(first.approvalId, 'approval-1');
+  assert.equal(first.idempotencyKey, 'dispatch-1');
+  assert.equal(setup.webhookPayload().approvalId, 'approval-1');
+  assert.equal(setup.webhookPayload().idempotencyKey, 'dispatch-1');
+  assert.equal(seen[0].approvalId, 'approval-1');
+  assert.equal(seen[0].idempotencyKey, 'dispatch-1');
+  assert.equal(repeated.reused, true);
+  assert.deepEqual(setup.counts(), { webhookCalls: 1, fallbackCalls: 1 });
+  assert.match(setup.fallback.boundary.idempotency, /process-lifetime/);
+});
+
+test('unapproved dispatch never reaches webhook or fallback', () => {
+  const setup = makeFallback();
+  const result = setup.fallback.send({ incidentId: 'incident-1', approvalId: 'missing', idempotencyKey: 'dispatch-2' });
+  assert.equal(result.accepted, false);
+  assert.equal(result.error.code, 'approval_required');
+  assert.match(result.error.message, /recorded approval is required/);
+  assert.deepEqual(setup.counts(), { webhookCalls: 0, fallbackCalls: 0 });
+});
+
+test('fallback key cannot be reused for another incident', () => {
+  const setup = makeFallback();
+  const input = { incidentId: 'incident-1', approvalId: 'approval-1', idempotencyKey: 'dispatch-3' };
+  setup.fallback.send(input);
+  const conflict = setup.fallback.send({ ...input, incidentId: 'incident-2' });
+  assert.equal(conflict.accepted, false);
+  assert.equal(conflict.error.code, 'idempotency_key_conflict');
+  assert.match(conflict.error.message, /incident-1/);
+});

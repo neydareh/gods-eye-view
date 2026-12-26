@@ -43,14 +43,13 @@ test('returns an honest empty result without fabricating an incident', () => {
 
 test('sorts out-of-order observations so a context never exceeds its configured window', () => {
   const result = createCorrelationAnalyzer({ windowMs: 60_000 }).analyze({ observations: [
-    { ...base, id: 'newest', source: { kind: 'camera', sourceId: 'newest' }, capturedAt: '2026-11-23T18:02:30.000Z' },
+    { ...base, id: 'newest', source: { kind: 'camera', sourceId: 'newest' }, capturedAt: '2026-11-23T18:00:30.000Z' },
     { ...base, id: 'oldest', source: { kind: 'thermal', sourceId: 'oldest' }, capturedAt: '2026-11-23T18:00:00.000Z' },
   ] });
-  assert.equal(result.contexts.length, 2);
-  for (const context of result.contexts) {
-    const span = Date.parse(context.timeWindow.end) - Date.parse(context.timeWindow.start);
-    assert.ok(span <= context.timeWindow.windowMs);
-  }
+  assert.equal(result.contexts.length, 1);
+  const context = result.contexts[0];
+  const span = Date.parse(context.timeWindow.end) - Date.parse(context.timeWindow.start);
+  assert.ok(span <= context.timeWindow.windowMs);
 });
 
 test('keeps far-apart observations separate regardless of arrival order', () => {

@@ -5,15 +5,17 @@ import { createDispatchFallback } from './dispatchFallback.js';
 
 function makeFallback({ fallbackSend = () => ({ acceptedBy: 'mock-fallback' }) } = {}) {
   const approval = { id: 'approval-1', incidentId: 'incident-1' };
+  const approvalRegistry = { get(id) { return id === approval.id ? approval : undefined; } };
   let webhookCalls = 0;
   let fallbackCalls = 0;
   let webhookPayload = null;
   const sender = createDispatchSender({
-    approvalRegistry: { get(id) { return id === approval.id ? approval : undefined; } },
+    approvalRegistry,
     adapter: { send(payload) { webhookCalls += 1; webhookPayload = payload; throw new Error('webhook unavailable'); } },
   });
   const fallback = createDispatchFallback({
     dispatchSender: sender,
+    approvalRegistry,
     fallbackTransport: { send(payload) { fallbackCalls += 1; return fallbackSend(payload); } },
     now: () => '2026-12-26T20:00:00.000Z',
   });
@@ -49,6 +51,21 @@ test('unapproved dispatch never reaches webhook or fallback', () => {
   assert.equal(result.error.code, 'approval_required');
   assert.match(result.error.message, /recorded approval is required/);
   assert.deepEqual(setup.counts(), { webhookCalls: 0, fallbackCalls: 0 });
+});
+
+test('approval lookup failure never reaches the fallback transport', () => {
+  let fallbackCalls = 0;
+  const sender = createDispatchSender({ approvalRegistry: { get() { throw new Error('registry down'); } }, adapter: { send() { throw new Error('webhook unavailable'); } } });
+  const fallback = createDispatchFallback({
+    dispatchSender: sender,
+    approvalRegistry: { get() { throw new Error('registry down'); } },
+    fallbackTransport: { send() { fallbackCalls += 1; } },
+  });
+  const result = fallback.send({ incidentId: 'incident-1', approvalId: 'unvalidated', idempotencyKey: 'dispatch-preflight' });
+  assert.equal(result.accepted, false);
+  assert.equal(result.error.code, 'approval_unavailable');
+  assert.equal(fallbackCalls, 0);
+  assert.equal(sender.audit().length, 0);
 });
 
 test('fallback key cannot be reused for another incident', () => {

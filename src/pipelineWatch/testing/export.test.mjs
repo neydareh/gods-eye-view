@@ -30,3 +30,17 @@ test('marks response state absent instead of inventing a response flow', () => {
   assert.equal(result.response.state, null);
   assert.match(result.response.reason, /absent/);
 });
+
+test('marks unfiltered evidence and coverage when incident references are absent', () => {
+  const result = createIncidentExporter().exportIncident({
+    incident: { id: 'incident-3' },
+    evidence: [{ id: 'other-evidence', kind: 'frame', locator: 'fixture://other', sourceId: 'camera-2', capturedAt: '2026-11-23T18:00:00.000Z', provenance: { fixtureId: 'other' } }],
+    coverage: [{ segmentId: 'other-segment', state: 'Unavailable' }],
+    decisions: [{ decision: 'reviewed', reason: 'checked' }],
+  });
+  assert.equal(result.evidenceAttribution.filtered, false);
+  assert.match(result.evidenceAttribution.reason, /no evidenceIds/);
+  assert.equal(result.coverageAttribution.filtered, false);
+  assert.match(result.coverageAttribution.reason, /no segmentId/);
+  assert.equal(result.decisions[0].rule, null);
+});

@@ -51,10 +51,11 @@ export function createConfidenceWeighter({ policy = CONFIDENCE_POLICY } = {}) {
         confidenceMeaning: 'confidence of the detection or classification, not an incident verdict',
         applied: true,
         conditions: Object.freeze(conditions),
+        unrecognisedWeather: unknownWeather,
         multiplier,
         assumptions: Object.freeze([{ name: 'environmental confidence policy', value: 'multipliers compose multiplicatively', measured: false, reason: 'rain, fog, dawn, and dusk are policy weights supplied by this analyzer' }, ...conditions.map((condition) => ({ name: `${condition} policy`, value: policy[condition].multiplier ?? policy[condition].hoursUtc, measured: policy[condition].measured === true, reason: policy[condition].reason }))]),
         reasons: Object.freeze(conditions.map((condition) => policy[condition].reason)),
-        reason: `confidence reduced by ${conditions.join(' and ')} according to the named policy table; result is bounded to 0..1`,
+        reason: `confidence reduced by ${conditions.join(' and ')} according to the named policy table${unknownWeather ? `; weather value '${unknownWeather}' was unrecognised` : ''}; result is bounded to 0..1`,
       });
     },
   });

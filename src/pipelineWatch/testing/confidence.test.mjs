@@ -35,6 +35,13 @@ test('unrecognised weather is named rather than treated as clear weather', () =>
   assert.match(result.reason, /unrecognised/);
 });
 
+test('unrecognised weather remains visible when another recognised condition applies', () => {
+  const result = weight.weigh({ confidence: 0.8, context: { weather: 'drizzle', rain: true } });
+  assert.equal(result.applied, true);
+  assert.equal(result.unrecognisedWeather, 'drizzle');
+  assert.match(result.reason, /drizzle/);
+});
+
 test('weighting never raises confidence', () => {
   const result = weight.weigh({ confidence: 0.8, context: { weather: 'rain' } });
   assert.ok(result.confidence <= result.baselineConfidence);

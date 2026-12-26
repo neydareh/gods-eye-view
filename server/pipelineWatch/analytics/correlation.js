@@ -1,6 +1,21 @@
 const SOURCE_KINDS = new Set(['camera', 'thermal', 'scada', 'drone']);
 const DEFAULT_WINDOW_MS = 60_000;
 
+function canonicalState(observation, kind) {
+  const raw = observation?.state ?? observation?.status ?? observation?.attributes?.state ?? observation?.attributes?.status ?? null;
+  const normalized = typeof raw === 'string' ? raw.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ') : '';
+  if (kind === 'thermal') {
+    if (['possible liquid area', 'liquid like area', 'liquid detected', 'liquid area detected'].includes(normalized)) return { raw, value: 'liquid-like-area', recognized: true };
+    return { raw, value: null, recognized: false };
+  }
+  if (kind === 'scada') {
+    if (['normal', 'nominal', 'ok', 'pressure normal'].includes(normalized)) return { raw, value: 'normal-pressure', recognized: true };
+    if (['alarm', 'pressure alarm', 'high pressure', 'low pressure'].includes(normalized)) return { raw, value: 'pressure-alarm', recognized: true };
+    return { raw, value: null, recognized: false };
+  }
+  return { raw, value: null, recognized: raw === null };
+}
+
 function freeze(value) {
   if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
   for (const child of Object.values(value)) freeze(child);
@@ -60,6 +75,7 @@ function participantFor(observation, time) {
     scoreMeaning: analysis.scoreMeaning ?? observation.scoreMeaning ?? null,
     geometryKind: spread.geometryKind ?? observation.geometryKind ?? observation.geometry?.type ?? null,
     state: observation.state ?? observation.attributes?.state ?? null,
+    stateInterpretation: canonicalState(observation, kind),
     provenance: {
       ...(observation.provenance && typeof observation.provenance === 'object' ? observation.provenance : {}),
       sourceKind: {
@@ -71,13 +87,18 @@ function participantFor(observation, time) {
 }
 
 function conflictFor(participants, observations) {
-  const thermal = observations.find((item) => sourceKind(item) === 'thermal' && (
-    item.state === 'Possible liquid area' || item.status === 'Possible liquid area' || item.attributes?.status === 'Possible liquid area'
-  ));
-  const scada = observations.find((item) => sourceKind(item) === 'scada' && (
-    item.state === 'normal' || item.attributes?.state === 'normal'
-  ));
+  const thermal = observations.find((item) => sourceKind(item) === 'thermal');
+  const scada = observations.find((item) => sourceKind(item) === 'scada');
   if (!thermal || !scada) return [];
+  const thermalState = canonicalState(thermal, 'thermal');
+  const scadaState = canonicalState(scada, 'scada');
+  if (!thermalState.recognized || !scadaState.recognized) return [{
+    kind: 'evidence-unresolved',
+    sources: ['scada', 'thermal'],
+    reason: 'thermal or SCADA state is unrecognised; disagreement cannot be resolved from the supplied vocabulary',
+    participants: participants.filter((item) => item.sourceKind === 'scada' || item.sourceKind === 'thermal').map((item) => item.observationId),
+  }];
+  if (thermalState.value !== 'liquid-like-area' || scadaState.value !== 'normal-pressure') return [];
   return [{
     kind: 'evidence-disagreement',
     sources: ['scada', 'thermal'],
@@ -93,6 +114,8 @@ function contextFor(items, windowMs) {
   const participants = ordered.map((item) => participantFor(item.observation, item.time));
   const incidentRef = ordered.find((item) => item.observation.incidentId)?.observation.incidentId ?? null;
   const sources = [...new Set(participants.map((item) => item.sourceKind))];
+  const inferred = participants.filter((item) => item.provenance.sourceKind.origin !== 'declared').map((item) => item.sourceKind);
+  const crossSource = sources.length > 1;
   const contextId = `incident-context-${first.observation.pipelineId}-${first.observation.segmentId}-${first.time.toISOString()}`;
   return freeze({
     id: contextId,
@@ -102,7 +125,12 @@ function contextFor(items, windowMs) {
     timeWindow: Object.freeze({ start: first.time.toISOString(), end: last.time.toISOString(), windowMs }),
     relation: 'same pipeline and segment with observation times within the configured window; an explicit incident reference is retained but never replaces segment identity',
     sources: Object.freeze(sources),
-    confidence: sources.length === 1 ? 'single-source' : 'cross-source',
+    confidence: sources.length === 1 ? 'single-source' : inferred.length ? 'cross-source-partial' : 'cross-source',
+    crossSourceBasis: sources.length === 1 ? 'single-source' : inferred.length ? 'partial-inferred' : 'declared',
+    inferredSourceKinds: Object.freeze(inferred),
+    confidenceReason: crossSource && inferred.length
+      ? 'cross-source context includes a source kind inferred from payload shape; confidence is partial rather than fully declared'
+      : null,
     participants: Object.freeze(participants),
     conflicts: Object.freeze(conflictFor(participants, ordered.map((item) => item.observation))),
     reason: sources.length === 1

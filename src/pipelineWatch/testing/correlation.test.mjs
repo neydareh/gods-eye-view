@@ -68,3 +68,33 @@ test('labels payload-shape source classification as inferred provenance', () => 
   ] });
   assert.equal(result.contexts[0].participants[0].provenance.sourceKind.origin, 'inferred from payload shape');
 });
+
+test('qualifies contexts that include inferred source kinds', () => {
+  const result = createCorrelationAnalyzer().analyze({ observations: [
+    { ...base, id: 'declared-camera', source: { kind: 'camera', sourceId: 'camera-1' }, capturedAt: '2026-11-23T18:00:00.000Z' },
+    { ...base, id: 'inferred-thermal', status: 'Possible liquid area', capturedAt: '2026-11-23T18:00:10.000Z' },
+  ] });
+  const context = result.contexts[0];
+  assert.equal(context.confidence, 'cross-source-partial');
+  assert.equal(context.crossSourceBasis, 'partial-inferred');
+  assert.match(context.confidenceReason, /inferred/);
+});
+
+test('marks unrecognised source states unresolved instead of silently agreeing', () => {
+  const result = createCorrelationAnalyzer().analyze({ observations: [
+    { ...base, id: 'thermal', source: { kind: 'thermal', sourceId: 'thermal-1' }, capturedAt: '2026-11-23T18:00:00.000Z', status: 'wet-looking' },
+    { ...base, id: 'scada', source: { kind: 'scada', sourceId: 'scada-1' }, capturedAt: '2026-11-23T18:00:10.000Z', state: 'stable pressure' },
+  ] });
+  assert.equal(result.contexts[0].conflicts[0].kind, 'evidence-unresolved');
+  assert.match(result.contexts[0].conflicts[0].reason, /unrecognised/);
+});
+
+test('splits a sorted chain whose total span would exceed the configured window', () => {
+  const result = createCorrelationAnalyzer({ windowMs: 60_000 }).analyze({ observations: [
+    { ...base, id: 't0', source: { kind: 'camera', sourceId: 'c0' }, capturedAt: '2026-11-23T18:00:00.000Z' },
+    { ...base, id: 't50', source: { kind: 'thermal', sourceId: 't50' }, capturedAt: '2026-11-23T18:00:50.000Z' },
+    { ...base, id: 't100', source: { kind: 'scada', sourceId: 's100' }, capturedAt: '2026-11-23T18:01:40.000Z' },
+  ] });
+  assert.equal(result.contexts.length, 2);
+  for (const context of result.contexts) assert.ok(Date.parse(context.timeWindow.end) - Date.parse(context.timeWindow.start) <= 60_000);
+});

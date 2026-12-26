@@ -26,8 +26,11 @@ export function createDispatchAdapter({
   runtime = createPipelineWatchRuntime(),
   now = () => new Date().toISOString(),
 } = {}) {
-  if (typeof transport.send !== 'function')
-    throw new TypeError('dispatch transport requires a send function');
+  if (
+    typeof transport.send !== 'function' &&
+    typeof transport.dispatch !== 'function'
+  )
+    throw new TypeError('dispatch transport requires send or dispatch');
   if (typeof now !== 'function')
     throw new TypeError('dispatch clock must be a function');
   const jobsByKey = new Map();
@@ -42,8 +45,13 @@ export function createDispatchAdapter({
 
   const send = (record) => {
     try {
-      const result = transport.send(record.job);
-      const sent = { ...record.job, state: 'sent' };
+      const result =
+        typeof transport.send === 'function'
+          ? transport.send(record.job)
+          : transport.dispatch(record.input);
+      const carrierJob =
+        result?.job && typeof result.job === 'object' ? result.job : record.job;
+      const sent = { ...carrierJob, ...record.job, state: 'sent' };
       saveJob(sent, record);
       return transportResult(result, sent);
     } catch (error) {
@@ -88,7 +96,13 @@ export function createDispatchAdapter({
       },
       approval,
     );
-    return send(saveJob(job, { fingerprint: nextFingerprint, approval }));
+    return send(
+      saveJob(job, {
+        fingerprint: nextFingerprint,
+        approval,
+        input: { ...input },
+      }),
+    );
   };
 
   const retry = (idempotencyKey) => {

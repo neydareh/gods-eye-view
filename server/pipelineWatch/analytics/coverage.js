@@ -91,25 +91,71 @@ function readinessFor(camera, readinessById) {
 
 function coverageCapability(camera, options) {
   const point = cameraPoint(camera);
-  const reachMeters = Number(
-    camera.reachMeters ?? camera.geometry?.reachMeters ?? options.reachMeters,
+  const metadataReach = Number(
+    camera.reachMeters ?? camera.geometry?.reachMeters,
   );
-  const fieldOfViewDegrees = Number(
-    camera.fieldOfViewDegrees ??
-      camera.geometry?.fieldOfViewDegrees ??
-      options.fieldOfViewDegrees,
-  );
+  const reachMeasured = Number.isFinite(metadataReach) && metadataReach > 0;
+  const reachMeters = reachMeasured ? metadataReach : options.reachMeters;
   const heading = Number(
     camera.heading ?? camera.bearing ?? camera.orientation?.heading,
   );
+  const hasHeading = Number.isFinite(heading);
+  const metadataFieldOfView = Number(
+    camera.fieldOfViewDegrees ?? camera.geometry?.fieldOfViewDegrees,
+  );
+  const fieldOfViewMeasured =
+    hasHeading &&
+    Number.isFinite(metadataFieldOfView) &&
+    metadataFieldOfView > 0;
+  const fieldOfViewDegrees = hasHeading
+    ? fieldOfViewMeasured
+      ? metadataFieldOfView
+      : options.fieldOfViewDegrees
+    : 360;
+  const assumed = !reachMeasured || !fieldOfViewMeasured;
   return {
     point,
     reachMeters,
     fieldOfViewDegrees,
     heading: Number.isFinite(heading) ? heading : null,
+    provenance: {
+      reachMeters,
+      fieldOfViewDegrees,
+      source: assumed ? 'assumed' : 'measured',
+      assumed,
+      reason: !hasHeading
+        ? 'camera has no heading, so it is treated as omnidirectional (360°)'
+        : assumed
+          ? 'coverage is a planning estimate because reach or field of view metadata is missing'
+          : 'coverage uses camera reach and field of view metadata',
+    },
     usableGeometry:
       point !== null && Number.isFinite(reachMeters) && reachMeters > 0,
   };
+}
+
+export function aggregateSegmentReadiness(linkedCameras, readinessById) {
+  const scores = linkedCameras
+    .map((camera) => readinessFor(camera, readinessById))
+    .filter(Boolean);
+  const counts = {
+    ready: scores.filter((score) => score.status === 'Ready').length,
+    limited: scores.filter((score) => score.status === 'Limited').length,
+    notUsable: scores.filter((score) => score.status === 'Not usable').length,
+  };
+  const status =
+    scores.length === 0
+      ? 'Unavailable'
+      : counts.ready > 0
+        ? 'Ready'
+        : counts.limited > 0
+          ? 'Limited'
+          : 'Not usable';
+  const reason =
+    scores.length === 0
+      ? 'no linked camera readiness score is available'
+      : `linked camera readiness counts: ${counts.ready} Ready, ${counts.limited} Limited, ${counts.notUsable} Not usable`;
+  return { status, counts, reason };
 }
 
 function sees(camera, capability, point) {
@@ -127,11 +173,33 @@ function sees(camera, capability, point) {
 }
 
 function freezeResult(result) {
+  const readiness = result.readiness
+    ? Object.freeze({
+        ...result.readiness,
+        counts: Object.freeze({ ...result.readiness.counts }),
+      })
+    : result.readiness;
+  const geometryProvenance = result.geometryProvenance
+    ? Object.freeze({
+        ...result.geometryProvenance,
+        reachMeters: Object.freeze(result.geometryProvenance.reachMeters),
+        fieldOfViewDegrees: Object.freeze(
+          result.geometryProvenance.fieldOfViewDegrees,
+        ),
+      })
+    : result.geometryProvenance;
   return Object.freeze({
     ...result,
     coveredBy: Object.freeze(result.coveredBy),
     reasons: Object.freeze(result.reasons),
     gaps: Object.freeze(result.gaps),
+    readiness,
+    geometryProvenance,
+    cameraContributions: Object.freeze(
+      result.cameraContributions.map((contribution) =>
+        Object.freeze(contribution),
+      ),
+    ),
   });
 }
 
@@ -150,6 +218,22 @@ function analyzeSegment(segment, cameras, readinessById, options) {
     score: readinessFor(camera, readinessById),
     capability: coverageCapability(camera, options),
   }));
+  const aggregatedReadiness = aggregateSegmentReadiness(
+    linkedCameras,
+    readinessById,
+  );
+  const readinessSummary =
+    aggregatedReadiness.status === 'Unavailable' && segment.readiness
+      ? {
+          status: segment.readiness.status,
+          counts: {
+            ready: segment.readiness.status === 'Ready' ? 1 : 0,
+            limited: segment.readiness.status === 'Limited' ? 1 : 0,
+            notUsable: segment.readiness.status === 'Not usable' ? 1 : 0,
+          },
+          reason: `${segment.readiness.reason}; linked camera readiness counts: 0 Ready, ${segment.readiness.status === 'Limited' ? 1 : 0} Limited, ${segment.readiness.status === 'Not usable' ? 1 : 0} Not usable`,
+        }
+      : aggregatedReadiness;
   const visible = samples.map((point) =>
     readiness.filter(({ camera, capability }) =>
       sees(camera, capability, point),
@@ -167,6 +251,58 @@ function analyzeSegment(segment, cameras, readinessById, options) {
   const reasons = [];
   const gaps = [];
   let state;
+  const cameraContributions = readiness.map(({ camera, capability }) => ({
+    cameraId: camera.id,
+    usableGeometry: capability.usableGeometry,
+    reachMeters: capability.reachMeters,
+    fieldOfViewDegrees: capability.fieldOfViewDegrees,
+    source: capability.provenance.source,
+    assumed: capability.provenance.assumed,
+    reason: capability.provenance.reason,
+  }));
+  if (cameraContributions.some((contribution) => contribution.assumed))
+    reasons.push(
+      'coverage is a planning estimate because camera geometry defaults were used',
+    );
+  const geometryProvenance =
+    cameraContributions.length === 0
+      ? {
+          source: 'unavailable',
+          assumed: true,
+          reachMeters: [],
+          fieldOfViewDegrees: [],
+          reason:
+            'no linked camera geometry was available, so coverage is unavailable',
+        }
+      : {
+          source: cameraContributions.every(
+            (contribution) => !contribution.assumed,
+          )
+            ? 'measured'
+            : 'assumed',
+          assumed: cameraContributions.some(
+            (contribution) => contribution.assumed,
+          ),
+          reachMeters: [
+            ...new Set(
+              cameraContributions.map(
+                (contribution) => contribution.reachMeters,
+              ),
+            ),
+          ],
+          fieldOfViewDegrees: [
+            ...new Set(
+              cameraContributions.map(
+                (contribution) => contribution.fieldOfViewDegrees,
+              ),
+            ),
+          ],
+          reason: cameraContributions.some(
+            (contribution) => contribution.assumed,
+          )
+            ? 'coverage is a planning estimate because one or more camera geometry values were assumed'
+            : 'coverage uses measured camera geometry metadata',
+        };
   if (linkedCameras.length === 0) {
     state = 'Unavailable';
     reasons.push('no linked camera can see this segment');
@@ -262,6 +398,9 @@ function analyzeSegment(segment, cameras, readinessById, options) {
         ),
       ),
     ],
+    readiness: readinessSummary,
+    cameraContributions,
+    geometryProvenance,
     reasons,
     gaps,
   });

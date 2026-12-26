@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDispatchAdapter } from '../../../server/pipelineWatch/adapters/dispatch.js';
+import { createMockDispatchAdapter } from '../../../data/pipeline-fixtures/dispatch/mockDispatch.js';
 
 const input = {
   incidentId: 'incident-dispatch',
@@ -88,4 +89,35 @@ test('reusing a key with different content is rejected', () => {
     () => adapter.dispatch({ ...input, payload: { team: 'south' } }),
     /different content/,
   );
+});
+
+test('accepts the real W1-006 mock directly and preserves its field update', () => {
+  const mock = createMockDispatchAdapter();
+  const adapter = createDispatchAdapter({ transport: mock });
+  const result = adapter.dispatch({
+    incidentId: 'incident-practice',
+    idempotencyKey: 'dispatch-mock',
+  });
+  assert.equal(result.job.id, 'job-dispatch-mock');
+  assert.deepEqual(result.fieldUpdate, {
+    jobId: 'job-dispatch-mock',
+    state: 'accepted',
+    simulated: true,
+  });
+});
+
+test('retry after a successful send does not call the transport again', () => {
+  let sends = 0;
+  const adapter = createDispatchAdapter({
+    transport: {
+      send() {
+        sends++;
+      },
+    },
+  });
+  const first = adapter.dispatch(input);
+  const repeated = adapter.retry(input.idempotencyKey);
+  assert.equal(repeated.job.id, first.job.id);
+  assert.equal(repeated.reused, true);
+  assert.equal(sends, 1);
 });

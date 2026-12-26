@@ -124,6 +124,11 @@ test('the practice fixture stays unavailable because it has no linked cameras', 
   });
   assert.equal(report.segments[0].state, 'Unavailable');
   assert.match(report.segments[0].reasons[0], /no linked camera/i);
+  assert.equal(report.segments[0].geometryProvenance.source, 'unavailable');
+  assert.match(
+    report.segments[0].geometryProvenance.reason,
+    /coverage is unavailable/i,
+  );
 });
 
 test('a linked camera without location is a configuration fix, not a purchase need', () => {
@@ -161,6 +166,59 @@ test('field of view follows the camera heading', () => {
   });
   assert.equal(result.state, 'Uncovered');
   assert.equal(result.gaps[0].type, 'new-camera-needed');
+});
+
+test('metadata geometry is measured and missing heading is explicit omnidirectional planning geometry', () => {
+  const report = createCoverageAnalyzer().analyze({
+    segments: [segment],
+    cameras: [
+      camera({ reachMeters: 1200, fieldOfViewDegrees: 40, heading: 90 }),
+      camera({ id: 'camera-2', position: [-96.7, 30.45] }),
+    ],
+    readiness: [
+      { cameraId: 'camera-1', status: 'Ready', gaps: [] },
+      {
+        cameraId: 'camera-2',
+        status: 'Not usable',
+        gaps: ['camera is offline'],
+      },
+    ],
+  });
+  const result = report.segments[0];
+  assert.deepEqual(result.cameraContributions[0], {
+    cameraId: 'camera-1',
+    usableGeometry: true,
+    reachMeters: 1200,
+    fieldOfViewDegrees: 40,
+    source: 'measured',
+    assumed: false,
+    reason: 'coverage uses camera reach and field of view metadata',
+  });
+  assert.equal(result.cameraContributions[1].fieldOfViewDegrees, 360);
+  assert.equal(result.cameraContributions[1].assumed, true);
+  assert.match(result.cameraContributions[1].reason, /omnidirectional/);
+  assert.match(result.reasons[0], /planning estimate/);
+});
+
+test('segment readiness exposes counts when linked cameras disagree', () => {
+  const report = createCoverageAnalyzer().analyze({
+    segments: [segment],
+    cameras: [camera(), camera({ id: 'camera-2' })],
+    readiness: [
+      { cameraId: 'camera-1', status: 'Ready', gaps: [] },
+      { cameraId: 'camera-2', status: 'Not usable', gaps: ['offline'] },
+    ],
+  });
+  assert.equal(report.segments[0].readiness.status, 'Ready');
+  assert.deepEqual(report.segments[0].readiness.counts, {
+    ready: 1,
+    limited: 0,
+    notUsable: 1,
+  });
+  assert.match(
+    report.segments[0].readiness.reason,
+    /1 Ready, 0 Limited, 1 Not usable/,
+  );
 });
 
 test('gap helper returns only explicit classified gaps', () => {

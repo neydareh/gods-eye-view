@@ -50,9 +50,9 @@ If a task grows beyond that size, split it into a new child task before continui
 | W1         | Fixtures, simulators, and replay      | `IN_PROGRESS` | 9/12 | `PW-W1-011` | Test infrastructure    |
 | W2         | Future persistent edge boundary       | `DEFERRED`     | 0/5    | None                                                        | Future platform owner  |
 | W3         | Source adapters                       | `DONE` | 7/7 | None | Integrations           |
-| W4         | Analytics and correlation             | `IN_PROGRESS` | 11/16 | `PW-W4-010` onward wait on `PW-W4-009` | Detection / data       |
+| W4         | Analytics and correlation             | `IN_PROGRESS` | 12/16 | `PW-W4-010`; `PW-W4-012` waits on `PW-W4-011` | Detection / data       |
 | W5         | Operator console and map              | `IN_PROGRESS` | 15/20 | None until `PW-W5-011` lands; `PW-W5-016` waits on it | Frontend / geospatial  |
-| W6         | SCADA, drone, dispatch, and response  | `IN_PROGRESS` | 4/12 | `PW-W6-006`, `PW-W6-008`, `PW-W6-012` | Integrations           |
+| W6         | SCADA, drone, dispatch, and response  | `IN_PROGRESS` | 5/12 | `PW-W6-006`, `PW-W6-008` | Integrations           |
 | W7         | Security, audit, and pilot operations | `IN_PROGRESS` | 1/7 | None; `PW-W7-001` is `BLOCKED` and the rest wait on incident work | Platform / QA          |
 
 ### 2a. Recommended pickup order
@@ -185,9 +185,9 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | PW-W4-006 | Implement nuisance filtering.                     | W4-003 through W4-005                  | `server/pipelineWatch/analytics/nuisance.js`        | Animal, vegetation, rain, and headlights can downgrade or suppress events with reasons. | `DONE`   |
 | PW-W4-007 | Implement thermal scene baseline.                 | W3-003, W0-008                         | `server/pipelineWatch/analytics/thermalBaseline.js` | Baseline varies by time/weather fixture and detects meaningful deviation.               | `DONE`   |
 | PW-W4-008 | Implement liquid area and spread tracking.        | W4-007                                 | `server/pipelineWatch/analytics/liquidSpread.js`    | Area, growth, and spread rate are calculated from replay frames.                        | `DONE` |
-| PW-W4-009 | Implement oil/water/unknown evidence scoring.     | W4-008                                 | `server/pipelineWatch/analytics/liquidType.js`      | Visual and thermal cues produce explainable evidence without overstating certainty.     | `IN_PROGRESS` |
-| PW-W4-010 | Implement weather/time confidence weighting.      | W4-009, W1-004                         | `server/pipelineWatch/analytics/confidence.js`      | Rain, fog, dawn, and dusk lower confidence according to policy tests.                   | `PLANNED` |
-| PW-W4-011 | Implement cross-source correlation.               | W0-003, W4-003, W4-009, W3-004, W3-005 | `server/pipelineWatch/analytics/correlation.js`     | Related camera, thermal, SCADA, and drone observations share one incident context.      | `PLANNED` |
+| PW-W4-009 | Implement oil/water/unknown evidence scoring.     | W4-008                                 | `server/pipelineWatch/analytics/liquidType.js`      | Visual and thermal cues produce explainable evidence without overstating certainty.     | `DONE` |
+| PW-W4-010 | Implement weather/time confidence weighting.      | W4-009, W1-004                         | `server/pipelineWatch/analytics/confidence.js`      | Rain, fog, dawn, and dusk lower confidence according to policy tests.                   | `READY` |
+| PW-W4-011 | Implement cross-source correlation.               | W0-003, W4-003, W4-009, W3-004, W3-005 | `server/pipelineWatch/analytics/correlation.js`     | Related camera, thermal, SCADA, and drone observations share one incident context.      | `IN_PROGRESS` |
 | PW-W4-012 | Implement incident deduplication.                 | W0-005, W4-011                         | `server/pipelineWatch/analytics/dedupe.js`          | Repeated observations and duplicate callbacks do not create duplicate incidents.        | `PLANNED` |
 | PW-W4-013 | Implement severity and recommended-action policy. | W4-011, W4-012                         | `server/pipelineWatch/analytics/severity.js`        | Severity is deterministic, explainable, and covered by scenario tests.                  | `PLANNED` |
 | PW-W4-014 | Implement camera-health degradation policy. | W0-003, W3-007 | `server/pipelineWatch/analytics/cameraHealth.js` | Sustained staleness, low confidence, and repeated nuisance patterns produce typed camera-health events with recommended remediation; add policy tests. | `DONE`   |
@@ -232,9 +232,9 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | PW-W6-007 | Add field closure endpoint.            | W0-004, W0-005 | `server/pipelineWatch/integrations/fieldClosure.js`   | A dispatched incident remains open until a field update includes closure evidence. | `DONE`    |
 | PW-W6-008 | Add incident, audit, and coverage export. | W0-005, W0-006, W4-016 | `server/pipelineWatch/integrations/export.js` | Export includes source, evidence references, decisions, response state, and segment coverage state. | `READY` |
 | PW-W6-009 | Add SMS/email dispatch fallback. | W6-005 | `server/pipelineWatch/integrations/dispatchFallback.js` | An approved dispatch that cannot reach the webhook is delivered through the SMS/email fallback with the same approval reference and idempotency key; add unit tests. | `PLANNED` |
-| PW-W6-010 | Add SCADA operator acknowledgement. | W6-002 | `server/pipelineWatch/integrations/scadaAcknowledgement.js` | Operators acknowledge SCADA alarms; acknowledgements are audited and no control writes are issued to SCADA; add a test asserting zero SCADA writes. | `IN_PROGRESS` |
+| PW-W6-010 | Add SCADA operator acknowledgement. | W6-002 | `server/pipelineWatch/integrations/scadaAcknowledgement.js` | Operators acknowledge SCADA alarms; acknowledgements are audited and no control writes are issued to SCADA; add a test asserting zero SCADA writes. | `DONE` |
 | PW-W6-011 | Add response-lead notification. | W0-005, W5-010 | `server/pipelineWatch/integrations/notifications.js` | Confirming or escalating an incident with an assigned response lead sends one notification containing the incident payload; add unit tests. | `PLANNED` |
-| PW-W6-012 | Define the SCADA command boundary with control disabled by default. | W6-001 | `server/pipelineWatch/integrations/scadaCommandGate.js` | No control-write path exists unless an explicit safety gate is configured, and the separately authorized command boundary is documented; add a test asserting control writes stay disabled by default. | `READY` |
+| PW-W6-012 | Define the SCADA command boundary with control disabled by default. | W6-001 | `server/pipelineWatch/integrations/scadaCommandGate.js` | No control-write path exists unless an explicit safety gate is configured, and the separately authorized command boundary is documented; add a test asserting control writes stay disabled by default. | `IN_PROGRESS` |
 
 ### W7 Security, audit, and pilot operations
 

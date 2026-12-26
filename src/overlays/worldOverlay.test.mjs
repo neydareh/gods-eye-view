@@ -2998,9 +2998,30 @@ test('incident evidence renders through the real overlay and switches cleanly', 
   } finally { env.cleanup(); }
 });
 
+test('incident queue keeps its selected severity, sources, and conflict detail', (t) => {
+  const env = installMockEnvironment();
+  try {
+    t.mock.method(Cesium.EllipsoidalOccluder.prototype, 'isPointVisible', () => true);
+    t.mock.method(Cesium.SceneTransforms, 'worldToWindowCoordinates', (_scene, _point, scratch) => { scratch.x = 100; scratch.y = 100; return scratch; });
+    initWorldOverlay(env.viewer);
+    const queue = createIncidentQueue({
+      overlayHost: { setEntries: setOverlayEntries, setVisible: setOverlaySourceVisible, setRouteDetails: setOverlayRouteDetails },
+      position: positionAtScreen(100, 100),
+    });
+    queue.publish([{ id: 'queue-rendered-1', severity: 'critical', createdAt: '2026-11-23T18:00:00.000Z', context: { sources: ['thermal', 'scada'], conflicts: [{ kind: 'evidence-unresolved', sources: ['thermal', 'scada'] }] } }]);
+    env.postRender.raise(); env.postRender.raise();
+    const row = env.document.getElementById('world-overlay-action-list').children.find((candidate) => candidate.textContent.includes('queue-rendered-1'));
+    assert.ok(row);
+    row.click();
+    const panel = env.document.getElementById('world-overlay-route-details');
+    assert.match(panel.textContent, /Severity: critical/);
+    assert.match(panel.textContent, /Sources: scada, thermal/);
+    assert.match(panel.textContent, /Evidence unresolved/);
+  } finally { env.cleanup(); }
+});
+
 test('review actions render real controls, persist a reason, and never dispatch', (t) => {
   const env = installMockEnvironment();
-  let dispatchCalls = 0;
   try {
     t.mock.method(Cesium.EllipsoidalOccluder.prototype, 'isPointVisible', () => true);
     t.mock.method(Cesium.SceneTransforms, 'worldToWindowCoordinates', (_scene, _point, scratch) => {
@@ -3010,7 +3031,6 @@ test('review actions render real controls, persist a reason, and never dispatch'
     const review = createReviewActions({
       overlayHost: { setEntries: setOverlayEntries, setVisible: setOverlaySourceVisible, setRouteDetails: setOverlayRouteDetails },
       position: positionAtScreen(100, 100),
-      dispatchWriter: () => { dispatchCalls++; },
       now: () => '2026-12-26T12:00:00.000Z',
     });
     review.open({ id: 'incident-review-1' });
@@ -3034,7 +3054,7 @@ test('review actions render real controls, persist a reason, and never dispatch'
     assert.match(panel.textContent, /Reason: verified thermal evidence/);
     submit.click();
     assert.equal(review.history().length, 1, 'repeated action is idempotent');
-    assert.equal(dispatchCalls, 0, 'review never dispatches');
+    assert.equal('dispatchWriter' in review, false, 'review has no dispatch capability');
     assert.match(review.boundary.history, /process-lifetime/);
   } finally { env.cleanup(); }
 });

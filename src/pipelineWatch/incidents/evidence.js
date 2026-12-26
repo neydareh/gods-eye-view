@@ -2,12 +2,14 @@ import {
   setOverlayRouteDetails,
 } from '../../overlays/worldOverlay.js';
 
+// This panel renders provenance text and state only. It does not render camera
+// frames, thermal matrices, drone imagery, or other media pixels.
 const KIND_RULES = Object.freeze([
-  ['visual', (record) => record?.cameraId || record?.camera || record?.frameId || record?.sourceKind === 'camera'],
-  ['thermal', (record) => record?.sensorId || record?.thermalSensorId || record?.sourceKind === 'thermal'],
+  ['thermal', (record) => record?.thermalSensorId || record?.thermalId || record?.sourceKind === 'thermal'],
   ['SCADA', (record) => record?.alarmId || record?.tag || record?.scadaTag || record?.sourceKind === 'scada'],
+  ['visual', (record) => record?.cameraId || record?.camera || record?.frameId || record?.sourceKind === 'camera'],
   ['drone', (record) => record?.missionId || record?.flightId || record?.sourceKind === 'drone'],
-  ['field', (record) => record?.reportId || record?.fieldReportId || record?.operatorId || record?.sourceKind === 'field'],
+  ['field', (record) => record?.reportId || record?.fieldReportId || record?.sourceKind === 'field'],
 ]);
 
 function identify(record) {
@@ -32,6 +34,13 @@ function unavailableReason(record) {
   return null;
 }
 
+function availabilityState(record) {
+  const unavailable = unavailableReason(record);
+  if (unavailable) return ['unavailable', unavailable];
+  if (record?.available === true || record?.mediaAvailable === true || record?.mediaRef || record?.frame || record?.imageUrl || record?.data) return ['available', null];
+  return ['not-reported', 'availability was not reported by the supplied record'];
+}
+
 function evidenceLines(record, incident) {
   const kind = identify(record);
   const relationInfo = relation(record, incident);
@@ -43,10 +52,11 @@ function evidenceLines(record, incident) {
     `Incident: ${relationInfo.incidentId ?? 'Not available'}`,
     `Segment: ${relationInfo.segmentId ?? 'Not available'}`,
   ];
-  const unavailable = unavailableReason(record);
-  if (unavailable) lines.push(`State: Unavailable (${unavailable})`);
+  const [availability, availabilityDetail] = availabilityState(record);
+  if (availability === 'unavailable') lines.push(`State: Unavailable (${availabilityDetail})`);
   else if (record?.resolved === false || record?.unresolved === true) lines.push(`State: Evidence unresolved: ${record?.reference ?? record?.id ?? record?.evidenceId ?? 'not supplied'}`);
-  else lines.push('State: Available');
+  else if (availability === 'available') lines.push('State: Available');
+  else lines.push(`State: Availability not reported (${availabilityDetail})`);
   return lines;
 }
 
@@ -72,7 +82,10 @@ export function createEvidencePanel({ overlayHost = { setRouteDetails: setOverla
     });
     const related = supplied.filter((record) => matchesIncident(record, incident));
     const all = [...new Map([...resolved, ...related].map((record) => [record.id ?? record.evidenceId, record])).values()];
-    currentLines = ['PIPELINE EVIDENCE', `Incident: ${incident.id}`, ...(all.length ? all.flatMap((record) => evidenceLines(record, incident)) : ['No evidence records supplied.'])];
+    const context = incident.context ?? incident;
+    const sources = [...new Set(context.sources ?? incident.sources ?? [])].map(String).sort();
+    const conflicts = (context.conflicts ?? incident.conflicts ?? []).map((conflict) => conflict?.kind ?? 'unknown').join(', ') || 'none';
+    currentLines = ['PIPELINE EVIDENCE', `Incident: ${incident.id}`, `Severity: ${incident.severity ?? 'unknown'}`, `Sources: ${sources.join(', ') || 'none'}`, `Conflict: ${conflicts}`, `Evidence basis: ${context.crossSourceBasis ?? 'not reported'}`, ...(all.length ? all.flatMap((record) => evidenceLines(record, incident)) : ['No evidence records supplied.'])];
     overlayHost.setRouteDetails?.({ kind: 'incident-evidence', lines: currentLines });
     return Object.freeze({ incidentId: currentIncidentId, lines: Object.freeze([...currentLines]) });
   }

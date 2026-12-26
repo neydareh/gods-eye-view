@@ -9,12 +9,11 @@ const ACTIONS = Object.freeze(['confirm', 'dismiss', 'escalate', 'more-review'])
 export function createReviewActions({
   overlayHost = { setEntries: setOverlayEntries, setVisible: setOverlaySourceVisible, setRouteDetails: setOverlayRouteDetails },
   position,
-  dispatchWriter = null,
   now = () => new Date().toISOString(),
 } = {}) {
   const history = new Map();
   let incident = null;
-  const boundary = Object.freeze({ history: 'process-lifetime memory', dispatch: 'never invoked by review actions', responseState: 'independent of review decisions' });
+  const boundary = Object.freeze({ history: 'process-lifetime memory', dispatch: 'no dispatch capability is exposed by review actions', responseState: 'independent of review decisions', idempotence: 'one decision per incident, action, and operator; a later operator is a separate decision' });
   function render() {
     if (!incident?.id) return [];
     const entries = ACTIONS.map((action) => ({
@@ -41,9 +40,14 @@ export function createReviewActions({
             overlayHost.setRouteDetails?.({ kind: 'incident-review-error', lines: ['Review refused: operator is required.'] });
             return false;
           }
-          const key = `${incident.id}:${action}`;
-          if (!history.has(key)) history.set(key, Object.freeze({ key, incidentId: incident.id, action, operator, reason, occurredAt: now() }));
-          const decision = history.get(key);
+          const key = `${incident.id}:${action}:${operator}`;
+          if (history.has(key)) {
+            const existing = history.get(key);
+            overlayHost.setRouteDetails?.({ kind: 'incident-review-error', lines: [`Review already exists for ${existing.operator}: ${existing.action}.`, `Existing reason: ${existing.reason}`] });
+            return false;
+          }
+          const decision = Object.freeze({ key, incidentId: incident.id, action, operator, reason, occurredAt: now() });
+          history.set(key, decision);
           overlayHost.setRouteDetails?.({ kind: 'incident-review', lines: ['REVIEW DECISION', `Incident: ${decision.incidentId}`, `Action: ${decision.action}`, `Operator: ${decision.operator}`, `Reason: ${decision.reason}`, `Time: ${decision.occurredAt}`, 'Dispatch: not invoked'] });
           return true;
         },
@@ -56,8 +60,7 @@ export function createReviewActions({
   return Object.freeze({
     boundary,
     open(nextIncident) { incident = nextIncident; return render(); },
-    history() { return Object.freeze([...history.values()]); },
-    dispatchWriter,
+    history() { return Object.freeze([...history.values()].filter((decision) => decision.incidentId === incident?.id)); },
   });
 }
 

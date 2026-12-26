@@ -1129,6 +1129,37 @@ test('route overlay button activation renders the selected route details', async
   env.cleanup();
 });
 
+test('zone editor exposes rendered create, edit, disable, schedule, and snooze controls', async () => {
+  const env = installMockEnvironment();
+  env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
+  initWorldOverlay(env.viewer);
+  const routeLayer = createApplicationPipelineRoutes({
+    callerContext: { authorization: true },
+    overlayHost: {
+      ...applicationOverlayHost,
+      setEntries(sourceId, entries, options) {
+        applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({ ...entry, position: position(), horizonCull: false, edgeFade: 'none' })), options);
+      },
+    },
+  });
+  routeLayer.init(env.viewer);
+  await routeLayer.enable(env.viewer);
+  env.postRender.raise();
+  const actions = env.document.getElementById('world-overlay-action-list');
+  actions.children.find((button) => button.textContent === 'Create zone').click();
+  env.postRender.raise();
+  const panel = env.document.getElementById('world-overlay-route-details');
+  assert.match(panel.textContent, /created.*memory only/i);
+  for (const verb of ['Edit', 'Disable', 'Schedule', 'Snooze']) {
+    const button = actions.children.find((candidate) => candidate.textContent === `${verb} zone`);
+    assert.ok(button, `${verb} is a rendered zone control`);
+    button.click();
+    assert.match(panel.textContent, new RegExp(`${verb.toLowerCase()}|updated`, 'i'));
+  }
+  routeLayer.destroy(env.viewer);
+  env.cleanup();
+});
+
 test('session health renders all five states and exposes each recovery action', async () => {
   const cases = [
     ['active', { updatedAt: '2026-11-23T18:30:00Z' }, 'Refresh health'],

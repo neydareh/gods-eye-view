@@ -5,6 +5,7 @@ import { createPipelineMarkers } from '../../pipelineWatch/map/markers.js';
 import { createRouteDetailsPanel } from '../../pipelineWatch/map/routeDetails.js';
 import { createSegmentDetailsPanel } from '../../pipelineWatch/map/segmentDetails.js';
 import { createCoverageLayer, PIPELINE_COVERAGE_LAYER_ID } from '../../pipelineWatch/map/coverage.js';
+import { createZoneEditor, ZONE_EDITOR_STORAGE } from '../../pipelineWatch/zones/editor.js';
 import { PIPELINE_LOD_LEVELS, resolvePipelineLod } from '../../pipelineWatch/map/lod.js';
 import { filterVisiblePipelineData } from '../../pipelineWatch/access/visibility.js';
 import { composeSessionHealth, createSessionHealthEntry, deriveSessionHealth } from '../../pipelineWatch/health/session.js';
@@ -13,6 +14,7 @@ import { overlayHost as defaultOverlayHost } from './overlayHost.js';
 
 export const PIPELINE_ROUTES_LAYER_ID = 'pipeline-watch-routes';
 export const PIPELINE_SESSION_HEALTH_LAYER_ID = 'pipeline-watch-session-health';
+export const PIPELINE_ZONES_LAYER_ID = 'pipeline-watch-zones';
 
 function practiceRouteSource() {
   const pipeline = Object.freeze({ ...practiceRoute.pipeline });
@@ -68,6 +70,7 @@ export function createApplicationPipelineRoutes({
     onSelect: (details) => overlayHost.setRouteDetails?.(details),
   });
   const coverageLayer = createCoverageLayer();
+  const zoneEditor = createZoneEditor();
 
   const healthPosition = (pipelines) => {
     const first = pipelines[0]?.route?.coordinates?.[0];
@@ -85,6 +88,51 @@ export function createApplicationPipelineRoutes({
       },
     })], { visible: true, collisionCapacity: 1 });
     overlayHost.setVisible(PIPELINE_SESSION_HEALTH_LAYER_ID, true);
+  };
+
+  const publishZoneEditor = (segments, pipelines) => {
+    const anchor = pipelines[0]?.route?.coordinates?.[0];
+    if (!anchor) {
+      overlayHost.clearSource(PIPELINE_ZONES_LAYER_ID);
+      overlayHost.setVisible(PIPELINE_ZONES_LAYER_ID, false);
+      return;
+    }
+    const position = Cesium.Cartesian3.fromDegrees(...anchor);
+    const visibleSegment = segments[0];
+    const square = { type: 'Polygon', coordinates: [[[anchor[0] - 0.001, anchor[1] - 0.001], [anchor[0] + 0.001, anchor[1] - 0.001], [anchor[0] + 0.001, anchor[1] + 0.001], [anchor[0] - 0.001, anchor[1] + 0.001], [anchor[0] - 0.001, anchor[1] - 0.001]]] };
+    const zones = zoneEditor.list();
+    const publishDetails = (lines) => overlayHost.setRouteDetails?.({ kind: 'zone-editor', lines });
+    const controls = zones.length === 0
+      ? [{
+        id: 'pipeline-zone-create', position, variant: 'card', title: 'Create zone',
+        details: ['No zones configured for visible segments.', 'Create a zone to begin.', 'Storage: memory-only; changes will not survive a reload.'],
+        accessibilityLabel: 'Create zone', interactive: true, pinned: true, protected: true,
+        activate: () => {
+          const created = zoneEditor.create({ id: `zone-${visibleSegment.id}`, name: 'Operator zone', segmentId: visibleSegment.id, geometry: square });
+          publishDetails(['ZONE EDITOR', created.message]);
+          publishZoneEditor(segments, pipelines);
+          return true;
+        },
+      }]
+      : zones.flatMap((zone) => ['edit', 'disable', 'schedule', 'snooze'].map((action) => ({
+        id: `pipeline-zone-${zone.id}-${action}`, position, variant: 'card', title: `${action[0].toUpperCase()}${action.slice(1)} zone`,
+        details: [`Zone: ${zone.name ?? zone.id}`, `Segment: ${zone.segmentId}`, `Storage: ${ZONE_EDITOR_STORAGE}`],
+        accessibilityLabel: `${action[0].toUpperCase()}${action.slice(1)} zone`, interactive: true, pinned: true, protected: true,
+        activate: () => {
+          const changed = action === 'edit'
+            ? zoneEditor.edit(zone.id, { name: 'Edited operator zone' })
+            : action === 'disable'
+              ? zoneEditor.disable(zone.id)
+              : action === 'schedule'
+                ? zoneEditor.schedule(zone.id, { timezone: 'UTC', days: [1, 2, 3, 4, 5], start: '08:00', end: '18:00' })
+                : zoneEditor.snooze(zone.id, '2099-01-01T00:00:00.000Z');
+          publishDetails(['ZONE EDITOR', changed.message, `Schedule status: ${zoneEditor.evaluate(zone.id).reason}`]);
+          publishZoneEditor(segments, pipelines);
+          return true;
+        },
+      })));
+    overlayHost.setEntries(PIPELINE_ZONES_LAYER_ID, controls, { visible: enabled, collisionCapacity: 8 });
+    overlayHost.setVisible(PIPELINE_ZONES_LAYER_ID, enabled);
   };
 
   const publishOverlay = (level, entities, markers, pipelines, segments) => {
@@ -146,6 +194,8 @@ export function createApplicationPipelineRoutes({
     const anchor = pipelines[0]?.route?.coordinates?.[0];
     if (!anchor) {
       overlayHost.clearSource(PIPELINE_COVERAGE_LAYER_ID);
+      overlayHost.clearSource(PIPELINE_ZONES_LAYER_ID);
+      overlayHost.setVisible(PIPELINE_ZONES_LAYER_ID, false);
       overlayHost.setVisible(PIPELINE_COVERAGE_LAYER_ID, false);
     } else {
       const report = coverageLayer.gapReport();
@@ -167,6 +217,7 @@ export function createApplicationPipelineRoutes({
       }], { visible: enabled, collisionCapacity: 1 });
       overlayHost.setVisible(PIPELINE_COVERAGE_LAYER_ID, enabled);
     }
+    publishZoneEditor(segments, pipelines);
     overlayHost.setEntries(PIPELINE_ROUTES_LAYER_ID, entries, {
       visible: enabled,
       collisionCapacity: 32,
@@ -214,6 +265,7 @@ export function createApplicationPipelineRoutes({
           callerContext: resolvedCallerContext,
         });
         coverageLayer.analyze(snapshot, visibleSnapshot.segments);
+        zoneEditor.sync(snapshot.zones ?? [], visibleSnapshot.segments);
         lastVisiblePipelines = visibleSnapshot.pipelines;
         if (visibleSnapshot.pipelines.length > 0 || snapshot.pipelines.length === 0) {
           publishHealth(deriveSessionHealth({ pipelines: snapshot.pipelines, enabled, now: snapshot.now }), lastVisiblePipelines);
@@ -300,6 +352,7 @@ export function createApplicationPipelineRoutes({
       lastVisiblePipelines = [];
       overlayHost.clearSource(PIPELINE_SESSION_HEALTH_LAYER_ID);
       overlayHost.clearSource(PIPELINE_COVERAGE_LAYER_ID);
+      overlayHost.clearSource(PIPELINE_ZONES_LAYER_ID);
     },
 
     getStats() {

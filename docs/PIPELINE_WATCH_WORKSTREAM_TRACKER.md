@@ -52,7 +52,7 @@ If a task grows beyond that size, split it into a new child task before continui
 | W3         | Source adapters                       | `DONE` | 7/7 | None | Integrations           |
 | W4         | Analytics and correlation             | `COMPLETE` | 16/16 | None | Detection / data       |
 | W5         | Operator console and map              | `IN_PROGRESS` | 15/20 | None; `PW-W5-009` waits on `PW-W5-008` | Frontend / geospatial  |
-| W6         | SCADA, drone, dispatch, and response  | `IN_PROGRESS` | 7/12 | None; `PW-W6-009` waits on `PW-W6-005` | Integrations           |
+| W6         | SCADA, drone, dispatch, and response  | `IN_PROGRESS` | 8/12 | None; `PW-W6-009` waits on `PW-W6-005` | Integrations           |
 | W7         | Security, audit, and pilot operations | `IN_PROGRESS` | 1/7 | None; `PW-W7-001` is `BLOCKED` and the rest wait on incident work | Platform / QA          |
 
 ### 2a. Recommended pickup order
@@ -228,7 +228,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | PW-W6-003 | Add drone mission request flow.        | W3-005, W5-010 | `src/pipelineWatch/integrations/droneMission.js`      | Confirmed incident creates one reviewable mission request.                  | `PLANNED` |
 | PW-W6-004 | Add drone mission status callbacks.    | W3-005, W0-005 | `server/pipelineWatch/integrations/droneStatus.js`    | Mission states update the incident timeline idempotently.                   | `DONE`   |
 | PW-W6-005 | Add dispatch outbound request.         | W3-006, W5-011 | `server/pipelineWatch/integrations/dispatchSend.js`   | Reject dispatch without separate, recorded approval. Approved requests are auditable and idempotent. | `PLANNED` |
-| PW-W6-006 | Add dispatch response callbacks.       | W3-006, W0-006 | `server/pipelineWatch/integrations/dispatchStatus.js` | External statuses update the dispatch job; external `closed` status alone does not close the incident. | `IN_PROGRESS` |
+| PW-W6-006 | Add dispatch response callbacks.       | W3-006, W0-006 | `server/pipelineWatch/integrations/dispatchStatus.js` | External statuses update the dispatch job; external `closed` status alone does not close the incident. | `DONE`   |
 | PW-W6-007 | Add field closure endpoint.            | W0-004, W0-005 | `server/pipelineWatch/integrations/fieldClosure.js`   | A dispatched incident remains open until a field update includes closure evidence. | `DONE`    |
 | PW-W6-008 | Add incident, audit, and coverage export. | W0-005, W0-006, W4-016 | `server/pipelineWatch/integrations/export.js` | Export includes source, evidence references, decisions, response state, and segment coverage state. | `DONE` |
 | PW-W6-009 | Add SMS/email dispatch fallback. | W6-005 | `server/pipelineWatch/integrations/dispatchFallback.js` | An approved dispatch that cannot reach the webhook is delivered through the SMS/email fallback with the same approval reference and idempotency key; add unit tests. | `PLANNED` |

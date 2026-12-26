@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createAuditEventStore, createAuditEventWriter } from '../../../server/pipelineWatch/audit/events.js';
+import { createScadaAcknowledgement } from '../../../server/pipelineWatch/integrations/scadaAcknowledgement.js';
+import { createScadaMapper } from '../../../server/pipelineWatch/integrations/scadaMapping.js';
+
+const alarm = { id: 'scada-alarm-001', tagId: 'scada-practice-pressure-001', pipelineId: 'pipe-practice-001', segmentId: 'seg-practice-001-a', source: 'scada-fixture-001' };
+const segment = { id: 'seg-practice-001-a' };
+
+test('acknowledgement resolves mapping, audits actor/time, and performs zero control writes', () => {
+  let writes = 0;
+  const store = createAuditEventStore();
+  const result = createScadaAcknowledgement({ mapper: createScadaMapper(), audit: createAuditEventWriter({ store }), controlWriter: { write() { writes++; } } }).acknowledge(alarm, { actor: 'operator-7', occurredAt: '2026-12-26T18:00:00.000Z', authorized: true, visibleSegments: [segment] });
+  assert.equal(result.acknowledged, true);
+  assert.equal(result.mapping.segmentId, segment.id);
+  assert.equal(result.auditEvent.actor, 'operator-7');
+  assert.equal(result.auditEvent.occurredAt, '2026-12-26T18:00:00.000Z');
+  assert.equal(writes, 0);
+  assert.equal(store.list().length, 1);
+});
+
+test('unmapped and protected alarms fail closed without audit or control writes', () => {
+  let writes = 0;
+  const store = createAuditEventStore();
+  const acknowledgement = createScadaAcknowledgement({ audit: createAuditEventWriter({ store }), controlWriter: { write() { writes++; } } });
+  const unmapped = acknowledgement.acknowledge({ ...alarm, tagId: 'unknown-tag' }, { actor: 'operator-7', authorized: true, visibleSegments: [segment] });
+  assert.equal(unmapped.acknowledged, false);
+  const protectedAlarm = acknowledgement.acknowledge(alarm, { actor: 'operator-7', authorized: false, visibleSegments: [segment] });
+  assert.equal(protectedAlarm.acknowledged, false);
+  assert.equal(store.list().length, 0);
+  assert.equal(writes, 0);
+});
+

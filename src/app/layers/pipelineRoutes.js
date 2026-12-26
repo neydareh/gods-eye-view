@@ -292,7 +292,10 @@ export function createApplicationPipelineRoutes({
           callerContext: resolvedCallerContext,
         });
         coverageLayer.analyze(snapshot, visibleSnapshot.segments);
+        const zonesBeforeSync = zoneEditor.list();
         zoneEditor.sync(snapshot.zones ?? [], visibleSnapshot.segments);
+        const removedZones = zonesBeforeSync.filter((zone) => !zoneEditor.list().some((current) => current.id === zone.id));
+        if (removedZones.length) overlayHost.setRouteDetails?.({ kind: 'zone-editor', lines: ['ZONE EDITOR', `${removedZones.length} zone(s) removed because its segment is no longer visible to this caller.`, 'Zone edits are memory-only and are not persisted.'] });
         lastVisiblePipelines = visibleSnapshot.pipelines;
         if (visibleSnapshot.pipelines.length > 0 || snapshot.pipelines.length === 0) {
           publishHealth(deriveSessionHealth({ pipelines: snapshot.pipelines, enabled, now: snapshot.now }), lastVisiblePipelines);
@@ -386,6 +389,7 @@ export function createApplicationPipelineRoutes({
     getStats() {
       return { count, lastUpdate, error, lodLevel };
     },
+    getZoneSnapshot() { return zoneEditor.list(); },
     getSelectedRouteDetails() { return detailsPanel.getSelected(); },
   };
   return layer;

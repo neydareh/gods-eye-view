@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as Cesium from 'cesium';
+import practiceRoute from '../../data/pipeline-fixtures/routes/practice-route.json' with { type: 'json' };
 import {
   getKeyholeGeometry,
   keyholeLabelAlphaFromGeometry,
@@ -157,6 +158,11 @@ function installMockEnvironment({
 
     click() {
       for (const listener of [...(this._listeners.get('click') || [])]) listener({ target: this });
+    }
+
+    dispatchEvent(event) {
+      for (const listener of [...(this._listeners.get(event.type) || [])]) listener({ ...event, target: this });
+      return true;
     }
 
     replaceChildren(...children) {
@@ -1018,6 +1024,22 @@ test('entry normalization validates required fields and source lifecycle is stab
   env.cleanup();
 });
 
+test('malformed forms fall back to buttons and ordinary actions still activate', () => {
+  const env = installMockEnvironment();
+  let activated = 0;
+  initWorldOverlay(env.viewer);
+  const malformed = normalizeOverlayEntry('forms', { id: 'bad', position: position(), accessibilityLabel: 'Bad form', form: { fields: [], submit: null } });
+  assert.equal(malformed.form, null);
+  const ordinary = selectedEntry('button', { interactive: true, accessibilityLabel: 'Ordinary action', activate: () => { activated++; return true; } });
+  setOverlayEntries('forms', [malformed, ordinary]);
+  env.postRender.raise();
+  const action = env.document.getElementById('world-overlay-action-list').children.find((child) => child.textContent === 'Ordinary action');
+  assert.ok(action);
+  action.click();
+  assert.equal(activated, 1);
+  env.cleanup();
+});
+
 test('accessible actions announce only accepted focus and expose selected state', () => {
   const env = installMockEnvironment();
   let acceptedActivations = 0;
@@ -1157,6 +1179,75 @@ test('zone editor exposes rendered create, edit, disable, schedule, and snooze c
     button.click();
     assert.match(panel.textContent, new RegExp(`${verb.toLowerCase()}|updated`, 'i'));
   }
+  routeLayer.destroy(env.viewer);
+  env.cleanup();
+});
+
+test('zone editor submits typed values, stores two distinct zones, and explains visibility removal', async () => {
+  const env = installMockEnvironment();
+  env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
+  initWorldOverlay(env.viewer);
+  let currentSegments = practiceRoute.segments.map((segment) => ({ ...segment }));
+  const source = { label: 'zone-input-fixture', getSnapshot: async () => ({
+    pipelines: [{ ...practiceRoute.pipeline }],
+    segments: currentSegments,
+  }) };
+  const routeLayer = createApplicationPipelineRoutes({ callerContext: { authorization: true }, source, overlayHost: {
+    ...applicationOverlayHost,
+    setEntries(sourceId, entries, options) { applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({ ...entry, position: position(), horizonCull: false, edgeFade: 'none' })), options); },
+  } });
+  routeLayer.init(env.viewer);
+  await routeLayer.enable(env.viewer);
+  env.postRender.raise();
+  const input = (container, name, value) => {
+    const label = container.children.find((child) => child.children?.[0]?.name === name);
+    assert.ok(label, `field ${name} is rendered`);
+    const field = label.children[0];
+    field.value = value;
+    field.dispatchEvent({ type: 'input' });
+  };
+  const submit = (label) => {
+    const container = env.document.getElementById('world-overlay-action-list').children.find((candidate) => candidate.textContent.startsWith(label));
+    assert.ok(container, `${label} form is rendered`);
+    return container;
+  };
+  let form = submit('Create zone');
+  input(form, 'name', 'North valve'); input(form, 'west', '-95.8'); input(form, 'south', '30.2'); input(form, 'east', '-95.7'); input(form, 'north', '30.3');
+  form.children.find((child) => child.tagName === 'BUTTON').click();
+  env.postRender.raise();
+  form = submit('Create zone');
+  input(form, 'name', 'South valve'); input(form, 'west', '-95.6'); input(form, 'south', '30.4'); input(form, 'east', '-95.5'); input(form, 'north', '30.5');
+  form.children.find((child) => child.tagName === 'BUTTON').click();
+  env.postRender.raise();
+  let zones = routeLayer.getZoneSnapshot();
+  assert.equal(zones.length, 2);
+  assert.deepEqual(zones.map((zone) => zone.name).sort(), ['North valve', 'South valve']);
+  assert.equal(zones.find((zone) => zone.name === 'North valve').geometry.coordinates[0][0][0], -95.8);
+  assert.equal(zones.find((zone) => zone.name === 'South valve').geometry.coordinates[0][0][0], -95.6);
+
+  form = submit('Edit zone North valve');
+  input(form, 'name', 'North valve revised'); input(form, 'west', '-95.9'); input(form, 'south', '30.1'); input(form, 'east', '-95.85'); input(form, 'north', '30.15');
+  form.children.find((child) => child.tagName === 'BUTTON').click();
+  env.postRender.raise();
+  form = submit('Schedule zone North valve revised');
+  input(form, 'days', 'Sat,Sun'); input(form, 'start', '06:15'); input(form, 'end', '07:45'); input(form, 'timezone', 'America/Chicago');
+  form.children.find((child) => child.tagName === 'BUTTON').click();
+  env.postRender.raise();
+  form = submit('Snooze zone North valve revised');
+  input(form, 'until', '2030-05-06T12:34');
+  form.children.find((child) => child.tagName === 'BUTTON').click();
+  zones = routeLayer.getZoneSnapshot();
+  const revised = zones.find((zone) => zone.name === 'North valve revised');
+  assert.equal(revised.schedule.start, '06:15');
+  assert.deepEqual(revised.schedule.days, ['Sat', 'Sun']);
+  assert.equal(revised.schedule.timezone, 'America/Chicago');
+  assert.match(revised.snoozeUntil, /^2030-05-06T(?:12:34|17:34):00\.000Z$/);
+
+  currentSegments = [];
+  await routeLayer.update(env.viewer);
+  const panel = env.document.getElementById('world-overlay-route-details');
+  assert.match(panel.textContent, /removed because its segment is no longer visible/i);
+  assert.equal(routeLayer.getZoneSnapshot().length, 0);
   routeLayer.destroy(env.viewer);
   env.cleanup();
 });

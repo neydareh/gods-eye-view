@@ -1,0 +1,133 @@
+const SOURCE_KINDS = new Set(['camera', 'thermal', 'scada', 'drone']);
+const DEFAULT_WINDOW_MS = 60_000;
+
+function freeze(value) {
+  if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+  for (const child of Object.values(value)) freeze(child);
+  return Object.freeze(value);
+}
+
+function sourceKind(observation) {
+  if (observation?.source?.kind) return observation.source.kind;
+  if (observation?.sourceKind || observation?.kind) return observation.sourceKind ?? observation.kind;
+  if (typeof observation?.source === 'string' && /scada/i.test(observation.source)) return 'scada';
+  if (observation?.missionId || (observation?.incidentId && observation?.state)) return 'drone';
+  if (observation?.status === 'Possible liquid area' || observation?.geometryKind || observation?.matrix) return 'thermal';
+  if (observation?.attributes?.liquidType || observation?.attributes?.material || observation?.liquidType) return 'camera';
+  return null;
+}
+
+function sourceId(observation) {
+  return observation?.source?.sourceId ?? observation?.sourceId ?? observation?.source ?? null;
+}
+
+function observedAt(observation) {
+  const value = observation?.capturedAt ?? observation?.sourceTimestamp ?? observation?.occurredAt ?? observation?.timestamp;
+  const time = new Date(value);
+  return Number.isFinite(time.getTime()) ? time : null;
+}
+
+function measuresFor(kind, observation) {
+  if (kind === 'camera') return 'visual label and caller confidence';
+  if (kind === 'thermal') return observation?.liquidSpread?.geometryKind === 'point-observation'
+    ? 'thermal deviation at a point; liquid area unavailable'
+    : 'thermal deviation and supplied liquid-area geometry';
+  if (kind === 'scada') return `SCADA ${observation?.tagId ?? 'tag'} state, value, and quality`;
+  if (kind === 'drone') return 'mission state, telemetry, and media reference';
+  return 'source observation';
+}
+
+function participantFor(observation, time) {
+  const kind = sourceKind(observation);
+  const analysis = observation?.liquidTypeResult ?? observation?.analysis ?? {};
+  const spread = observation?.liquidSpread ?? observation?.spread ?? {};
+  return {
+    observationId: observation.id ?? null,
+    sourceKind: kind,
+    sourceId: sourceId(observation),
+    pipelineId: observation.pipelineId ?? null,
+    segmentId: observation.segmentId ?? null,
+    observedAt: time.toISOString(),
+    measures: measuresFor(kind, observation),
+    confidence: observation.confidence ?? analysis.score ?? null,
+    scoreMeaning: analysis.scoreMeaning ?? observation.scoreMeaning ?? null,
+    geometryKind: spread.geometryKind ?? observation.geometryKind ?? observation.geometry?.type ?? null,
+    state: observation.state ?? observation.attributes?.state ?? null,
+    provenance: observation.provenance ?? null,
+  };
+}
+
+function conflictFor(participants, observations) {
+  const thermal = observations.find((item) => sourceKind(item) === 'thermal' && (
+    item.state === 'Possible liquid area' || item.status === 'Possible liquid area' || item.attributes?.status === 'Possible liquid area'
+  ));
+  const scada = observations.find((item) => sourceKind(item) === 'scada' && (
+    item.state === 'normal' || item.attributes?.state === 'normal'
+  ));
+  if (!thermal || !scada) return [];
+  return [{
+    kind: 'evidence-disagreement',
+    sources: ['scada', 'thermal'],
+    reason: 'SCADA reports normal pressure while thermal evidence reports a liquid-like area; the disagreement is preserved rather than averaged',
+    participants: participants.filter((item) => item.sourceKind === 'scada' || item.sourceKind === 'thermal').map((item) => item.observationId),
+  }];
+}
+
+function contextFor(items, windowMs) {
+  const ordered = items.slice().sort((a, b) => a.time - b.time);
+  const first = ordered[0];
+  const last = ordered.at(-1);
+  const participants = ordered.map((item) => participantFor(item.observation, item.time));
+  const incidentRef = ordered.find((item) => item.observation.incidentId)?.observation.incidentId ?? null;
+  const sources = [...new Set(participants.map((item) => item.sourceKind))];
+  const contextId = `incident-context-${first.observation.pipelineId}-${first.observation.segmentId}-${first.time.toISOString()}`;
+  return freeze({
+    id: contextId,
+    incidentId: incidentRef,
+    pipelineId: first.observation.pipelineId ?? null,
+    segmentId: first.observation.segmentId ?? null,
+    timeWindow: Object.freeze({ start: first.time.toISOString(), end: last.time.toISOString(), windowMs }),
+    relation: 'same pipeline and segment with observation times within the configured window; an explicit incident reference is retained but never replaces segment identity',
+    sources: Object.freeze(sources),
+    confidence: sources.length === 1 ? 'single-source' : 'cross-source',
+    participants: Object.freeze(participants),
+    conflicts: Object.freeze(conflictFor(participants, ordered.map((item) => item.observation))),
+    reason: sources.length === 1
+      ? `one ${sources[0]} source is present; no second source was fabricated`
+      : `${sources.join(', ')} observations share segment ${first.observation.segmentId} within ${windowMs} ms`,
+  });
+}
+
+export function createCorrelationAnalyzer({ windowMs = DEFAULT_WINDOW_MS } = {}) {
+  if (!Number.isFinite(windowMs) || windowMs <= 0) throw new TypeError('correlation windowMs must be positive');
+  return Object.freeze({
+    windowMs,
+    analyze({ observations = [] } = {}) {
+      if (!Array.isArray(observations)) throw new TypeError('correlation observations must be an array');
+      const valid = observations
+        .map((observation) => ({ observation, kind: sourceKind(observation), time: observedAt(observation) }))
+        .filter((item) => SOURCE_KINDS.has(item.kind) && item.time && item.observation?.pipelineId && item.observation?.segmentId);
+      const groups = new Map();
+      for (const item of valid) {
+        const key = `${item.observation.pipelineId}:${item.observation.segmentId}`;
+        const contexts = groups.get(key) ?? [];
+        let group = contexts.find((candidate) => item.time - candidate[0].time <= windowMs);
+        if (!group) { group = []; contexts.push(group); }
+        group.push(item);
+        groups.set(key, contexts);
+      }
+      const contexts = [...groups.values()].flat().map((group) => contextFor(group, windowMs));
+      return freeze({
+        contexts: Object.freeze(contexts),
+        windowMs,
+        rule: `same pipeline and segment plus a ${windowMs} ms observation window; explicit incident references are retained as provenance`,
+        ignoredCount: observations.length - valid.length,
+        reason: contexts.length === 0
+          ? 'no valid camera, thermal, SCADA, or drone observations were supplied; no incident context was fabricated'
+          : `${contexts.length} incident context${contexts.length === 1 ? '' : 's'} correlated from supplied observations`,
+      });
+    },
+  });
+}
+
+export { DEFAULT_WINDOW_MS };

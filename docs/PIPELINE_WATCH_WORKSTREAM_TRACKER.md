@@ -47,12 +47,12 @@ If a task grows beyond that size, split it into a new child task before continui
 | Workstream | Scope                                 | Current status | Done   | Ready work                                                  | Primary owner          |
 | ---------- | ------------------------------------- | -------------- | ------ | ----------------------------------------------------------- | ---------------------- |
 | W0         | Domain contracts and validation       | `DONE`         | 8/8    | None                                                        | Coordinator / platform |
-| W1         | Fixtures, simulators, and replay      | `IN_PROGRESS` | 9/12 | None; `PW-W1-011` is assigned | Test infrastructure    |
+| W1         | Fixtures, simulators, and replay      | `IN_PROGRESS` | 10/12 | `PW-W1-012` | Test infrastructure    |
 | W2         | Future persistent edge boundary       | `DEFERRED`     | 0/5    | None                                                        | Future platform owner  |
 | W3         | Source adapters                       | `DONE` | 7/7 | None | Integrations           |
 | W4         | Analytics and correlation             | `COMPLETE` | 16/16 | None | Detection / data       |
-| W5         | Operator console and map              | `IN_PROGRESS` | 19/20 | `PW-W5-016` | Frontend / geospatial  |
-| W6         | SCADA, drone, dispatch, and response  | `IN_PROGRESS` | 9/12 | `PW-W6-009` | Integrations           |
+| W5         | Operator console and map              | `IN_PROGRESS` | 19/20 | None; `PW-W5-016` is assigned | Frontend / geospatial  |
+| W6         | SCADA, drone, dispatch, and response  | `IN_PROGRESS` | 9/12 | None; `PW-W6-009` is assigned | Integrations           |
 | W7         | Security, audit, and pilot operations | `IN_PROGRESS` | 1/7 | None; `PW-W7-001` is `BLOCKED` and the rest wait on incident work | Platform / QA          |
 
 ### 2a. Recommended pickup order
@@ -139,7 +139,7 @@ For parallel agent work, use one branch/worktree per task or per disjoint task g
 | PW-W1-008 | Add failure switches to replay scenarios.      | W1-007, W1-012                | `src/pipelineWatch/testing/failures.js` | Simulate latency, disconnects, duplicate callbacks, stale/unavailable sources, and additional dispatch outcomes and retryable failures. | `PLANNED` |
 | PW-W1-009 | Add one possible-spill observation fixture.    | W0-003, W0-004, W1-001        | `data/pipeline-fixtures/cameras/practice-spill.json` | One pre-labeled camera observation links the synthetic segment and evidence with fixed IDs and timestamps. | `DONE`    |
 | PW-W1-010 | Add practice-run incident and review steps.    | W0-005, W1-009                | `server/pipelineWatch/incidents/practiceReview.js` | Repeated input resolves to one incident; confirmation records the operator, reason, and time once.         | `DONE`    |
-| PW-W1-011 | Add practice-run response and closure steps.  | W1-006, W1-010                | `server/pipelineWatch/incidents/practiceResponse.js` | Confirmation sends no dispatch. Separate recorded approval allows one mock dispatch. A field update with closure evidence closes the incident. | `IN_PROGRESS` |
+| PW-W1-011 | Add practice-run response and closure steps.  | W1-006, W1-010                | `server/pipelineWatch/incidents/practiceResponse.js` | Confirmation sends no dispatch. Separate recorded approval allows one mock dispatch. A field update with closure evidence closes the incident. | `DONE` |
 | PW-W1-012 | Verify the full practice run.                   | W1-007, W1-011                | `src/pipelineWatch/testing/practiceRun.test.mjs` | The Stage 1 gate below passes in the targeted test and in `npm test`.                                    | `PLANNED` |
 
 #### Stage 1 practice run
@@ -213,7 +213,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | PW-W5-013 | Add route and evidence visibility controls.     | W0-002, W5-005 | `src/pipelineWatch/access/visibility.js`  | Protected customer routes are not discoverable to unauthorized users.                             | `DONE`       |
 | PW-W5-014 | Add coverage/readiness layer and gap-report view. | W4-016, W5-006 | `src/pipelineWatch/map/coverage.js` | The map shows per-segment coverage and readiness states, and the camera-gap report is viewable from the console. | `DONE` |
 | PW-W5-015 | Add drone mission map layer. | W5-004, W6-004 | `src/pipelineWatch/map/droneMissions.js` | Requested, active, completed, and failed missions render on the map with state and source visible to authorized operators. | `DONE` |
-| PW-W5-016 | Add mobile-friendly response and closure view. | W5-011 | `src/pipelineWatch/incidents/mobile.js` | An operator can review, approve dispatch, and record field closure from a phone-sized viewport without desktop-only controls. | `READY` |
+| PW-W5-016 | Add mobile-friendly response and closure view. | W5-011 | `src/pipelineWatch/incidents/mobile.js` | An operator can review, approve dispatch, and record field closure from a phone-sized viewport without desktop-only controls. | `IN_PROGRESS` |
 | PW-W5-017 | Add route geometry import for GeoJSON and KML. | W0-002 | `src/pipelineWatch/map/import.js` | An approved GeoJSON or KML source imports into Pipeline and Segment records preserving route IDs, segment IDs, and coordinate reference information; add unit tests. | `DONE`    |
 | PW-W5-018 | Add route authorization source for the standalone app. | W5-002 | `src/standalone/authorization.js` | Standalone startup resolves an authorization state from one explicit source and passes it to the route layer; absent a source, protected routes stay hidden; tests cover authorized, unauthorized, and unconfigured startup. | `DONE` |
 | PW-W5-019 | Add pipeline ownership and per-caller route visibility. | W0-002, W5-002, W5-018 | `src/pipelineWatch/map/models.js` | A pipeline carries an owner reference; visibility resolves per caller rather than as one global boolean, so a caller sees only the protected routes it owns; a role-based visibility test covers owner match, owner mismatch, and public routes. | `DONE` |
@@ -231,7 +231,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | PW-W6-006 | Add dispatch response callbacks.       | W3-006, W0-006 | `server/pipelineWatch/integrations/dispatchStatus.js` | External statuses update the dispatch job; external `closed` status alone does not close the incident. | `DONE`   |
 | PW-W6-007 | Add field closure endpoint.            | W0-004, W0-005 | `server/pipelineWatch/integrations/fieldClosure.js`   | A dispatched incident remains open until a field update includes closure evidence. | `DONE`    |
 | PW-W6-008 | Add incident, audit, and coverage export. | W0-005, W0-006, W4-016 | `server/pipelineWatch/integrations/export.js` | Export includes source, evidence references, decisions, response state, and segment coverage state. | `DONE` |
-| PW-W6-009 | Add SMS/email dispatch fallback. | W6-005 | `server/pipelineWatch/integrations/dispatchFallback.js` | An approved dispatch that cannot reach the webhook is delivered through the SMS/email fallback with the same approval reference and idempotency key; add unit tests. | `READY` |
+| PW-W6-009 | Add SMS/email dispatch fallback. | W6-005 | `server/pipelineWatch/integrations/dispatchFallback.js` | An approved dispatch that cannot reach the webhook is delivered through the SMS/email fallback with the same approval reference and idempotency key; add unit tests. | `IN_PROGRESS` |
 | PW-W6-010 | Add SCADA operator acknowledgement. | W6-002 | `server/pipelineWatch/integrations/scadaAcknowledgement.js` | Operators acknowledge SCADA alarms; acknowledgements are audited and no control writes are issued to SCADA; add a test asserting zero SCADA writes. | `DONE` |
 | PW-W6-011 | Add response-lead notification. | W0-005, W5-010 | `server/pipelineWatch/integrations/notifications.js` | Confirming or escalating an incident with an assigned response lead sends one notification containing the incident payload; add unit tests. | `PLANNED` |
 | PW-W6-012 | Define the SCADA command boundary with control disabled by default. | W6-001 | `server/pipelineWatch/integrations/scadaCommandGate.js` | No control-write path exists unless an explicit safety gate is configured, and the separately authorized command boundary is documented; add a test asserting control writes stay disabled by default. | `DONE` |

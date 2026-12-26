@@ -3,6 +3,7 @@ import {
   setOverlayRouteDetails,
   setOverlaySourceVisible,
 } from '../../overlays/worldOverlay.js';
+import { recordFieldClosure } from '../../../server/pipelineWatch/integrations/fieldClosure.js';
 
 export const RESPONSE_LAYER_ID = 'pipeline-watch-incident-response';
 
@@ -38,16 +39,20 @@ export function createResponsePanel({
   const boundary = Object.freeze({
     history: 'approvals and timeline events are process-lifetime memory',
     approval: 'separate from review; review never creates approval',
-    closure: 'only field closure evidence closes an incident; evidence reference is required',
+    authorization: 'approver identity and authorization are caller-supplied; this panel does not verify identity or permissions',
+    trust: 'approval ids are predictable in process memory and unsigned; registry access is not independent authorization',
+    closure: 'field closure delegates to W6-007 recordFieldClosure: dispatched incident, matching job, actor, valid timestamp, and evidence are required',
     dispatchStateFields: 'state, lastExternalStatus, statusCallbacks, externalClosure',
   });
 
   function timelineLines() {
     const lines = ['DISPATCH TIMELINE', `Incident: ${text(currentIncident?.id)}`];
-    for (const review of currentReviews) lines.push(`Review: ${text(review.decision ?? review.action)} by ${text(review.reviewer ?? review.operator)} at ${text(review.reviewedAt ?? review.occurredAt)}`);
-    const approval = approvals.get(currentIncident?.id);
-    if (approval) lines.push(`Approval: ${approval.id} by ${approval.approver} at ${approval.approvedAt}`);
-    else lines.push('Approval: none recorded');
+    const incidentEvents = events.get(currentIncident?.id) ?? [];
+    for (const event of incidentEvents) {
+      if (event.type === 'review') lines.push(`Review: ${text(event.action)} by ${text(event.actor)} at ${text(event.at)}`);
+      if (event.type === 'approval') lines.push(`Approval: ${event.id} by ${event.actor} at ${event.at}`);
+    }
+    if (!incidentEvents.some((event) => event.type === 'approval')) lines.push('Approval: none recorded');
     for (const job of currentJobs) {
       lines.push(`Dispatch job: ${job.id} state=${text(job.state)}`);
       lines.push(`Last external status: ${text(job.lastExternalStatus)}`);
@@ -110,17 +115,37 @@ export function createResponsePanel({
       currentReviews = Array.isArray(reviews) ? reviews : [];
       currentJobs = Array.isArray(jobs) ? jobs.filter((job) => job?.incidentId === incident.id) : [];
       currentClosure = closure;
+      const approvalEvent = events.get(incident.id)?.filter((event) => event.type === 'approval') ?? [];
+      events.set(incident.id, [
+        ...currentReviews.map((review) => ({ type: 'review', action: review.decision ?? review.action, actor: review.reviewer ?? review.operator, at: review.reviewedAt ?? review.occurredAt })),
+        ...approvalEvent,
+      ]);
       const entry = render();
       return Object.freeze({ incidentId: incident.id, lines: Object.freeze([...currentLines]), entry });
     },
     recordFieldUpdate(update) {
       if (!currentIncident?.id || update?.incidentId !== currentIncident.id) throw new Error('field update must reference the open incident');
-      const evidenceId = update.evidenceId ?? update.evidence?.id ?? null;
-      currentClosure = evidenceId
-        ? { evidenceId: String(evidenceId), actor: update.actor ?? 'not reported', updatedAt: update.updatedAt ?? now() }
-        : { reason: 'closure evidence reference is missing' };
+      if (!update.evidence) {
+        currentClosure = { reason: 'closure evidence reference is missing' };
+        render();
+        return Object.freeze({ closed: false, evidenceId: null, lines: Object.freeze([...currentLines]) });
+      }
+      try {
+        const state = recordFieldClosure({
+          incidents: [currentIncident],
+          jobs: currentJobs,
+        }, {
+          ...update,
+          updatedAt: update.updatedAt ?? now(),
+          evidence: update.evidence,
+        });
+        currentIncident = state.incidents[0];
+        currentClosure = currentIncident.closure;
+      } catch (error) {
+        currentClosure = { reason: error.message };
+      }
       render();
-      return Object.freeze({ closed: Boolean(evidenceId), evidenceId: evidenceId ? String(evidenceId) : null, lines: Object.freeze([...currentLines]) });
+      return Object.freeze({ closed: currentIncident.responseState === 'closed', evidenceId: currentIncident.closure?.evidenceId ?? null, lines: Object.freeze([...currentLines]) });
     },
     current: () => Object.freeze({ incidentId: currentIncident?.id ?? null, lines: Object.freeze([...currentLines]) }),
   });

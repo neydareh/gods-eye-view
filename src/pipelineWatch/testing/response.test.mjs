@@ -17,13 +17,23 @@ test('review and approval are separate, and approval is idempotent', () => {
 test('timeline reads dispatch status fields and requires field evidence for closure', () => {
   let details;
   const panel = createResponsePanel({ overlayHost: { setEntries() {}, setVisible() {}, setRouteDetails(value) { details = value; } } });
-  panel.open({ id: 'incident-2' }, { jobs: [{ id: 'job-2', incidentId: 'incident-2', state: 'completed', lastExternalStatus: 'closed', statusCallbacks: [{ callbackKey: 'evt-2' }], externalClosure: { callbackKey: 'evt-2' } }] });
+  panel.open({ id: 'incident-2', responseState: 'dispatched' }, { reviews: [{ decision: 'confirm', reviewer: 'alice', reviewedAt: '2026-12-26T11:00:00.000Z' }], jobs: [{ id: 'job-2', incidentId: 'incident-2', state: 'completed', lastExternalStatus: 'closed', statusCallbacks: [{ callbackKey: 'evt-2' }], externalClosure: { callbackKey: 'evt-2' } }] });
   assert.match(details.lines.join('\n'), /state=completed/);
   assert.match(details.lines.join('\n'), /External closure: evt-2/);
   const missing = panel.recordFieldUpdate({ incidentId: 'incident-2', actor: 'field-1' });
   assert.equal(missing.closed, false);
   assert.match(details.lines.join('\n'), /field update has no evidence reference/);
-  const closed = panel.recordFieldUpdate({ incidentId: 'incident-2', actor: 'field-1', evidenceId: 'field-evidence-2' });
+  const closed = panel.recordFieldUpdate({ incidentId: 'incident-2', jobId: 'job-2', actor: 'field-1', updatedAt: '2026-12-26T12:01:00.000Z', evidence: { schemaVersion: 1, id: 'field-evidence-2', kind: 'field_photo', locator: 'fixture://field/evidence-2.jpg', sourceId: 'field-1', capturedAt: '2026-12-26T12:00:00.000Z', provenance: { sourceId: 'field-1', sourceTimestamp: '2026-12-26T12:00:00.000Z' } } });
   assert.equal(closed.closed, true);
   assert.match(details.lines.join('\n'), /closed with field evidence field-evidence-2/);
+});
+
+test('field evidence cannot close an incident without dispatch prerequisites', () => {
+  let details;
+  const panel = createResponsePanel({ overlayHost: { setEntries() {}, setVisible() {}, setRouteDetails(value) { details = value; } } });
+  panel.open({ id: 'incident-not-dispatched' });
+  const result = panel.recordFieldUpdate({ incidentId: 'incident-not-dispatched', jobId: 'job-not-dispatched', actor: 'field-1', updatedAt: '2026-12-26T12:01:00.000Z', evidence: { schemaVersion: 1, id: 'ev-1', kind: 'field_photo', locator: 'fixture://field/ev-1.jpg', sourceId: 'field-1', capturedAt: '2026-12-26T12:00:00.000Z', provenance: { sourceId: 'field-1', sourceTimestamp: '2026-12-26T12:00:00.000Z' } } });
+  assert.equal(result.closed, false);
+  assert.match(details.lines.join('\n'), /job must reference the incident/);
+  assert.match(details.lines.join('\n'), /Approval: none recorded/);
 });

@@ -31,14 +31,13 @@ export function createDispatchFallback({ dispatchSender, approvalRegistry, fallb
       return Object.freeze({ accepted: false, error: { code: 'approval_required', field: 'approvalId', message: `recorded approval is required for incident ${input.incidentId}` } });
     }
 
-    let webhook;
-    try {
-      const primary = dispatchSender.send(input);
-      if (primary.accepted) return Object.freeze({ ...primary, route: 'webhook', fallbackAttempted: false });
-      return Object.freeze({ ...primary, route: 'webhook', fallbackAttempted: false });
-    } catch (error) {
-      webhook = Object.freeze({ failed: true, message: error?.message ?? String(error) });
+    let primary;
+    try { primary = dispatchSender.send(input); } catch (error) {
+      return Object.freeze({ accepted: false, error: { code: 'dispatch_sender_failure', field: 'sender', message: `dispatch sender failed before transport: ${error?.message ?? String(error)}` } });
     }
+    if (primary.accepted) return Object.freeze({ ...primary, route: 'webhook', fallbackAttempted: false });
+    if (primary.error?.code !== 'transport_unavailable') return Object.freeze({ ...primary, route: 'webhook', fallbackAttempted: false });
+    const webhook = Object.freeze({ failed: true, message: primary.error.message });
 
     const payload = { ...input, approvalId: input.approvalId, idempotencyKey: key };
     const transportResult = fallbackTransport.send(payload);

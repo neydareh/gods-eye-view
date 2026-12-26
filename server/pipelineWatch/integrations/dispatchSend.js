@@ -24,7 +24,12 @@ export function createDispatchSender({ approvalRegistry, adapter, now = () => ne
       const approval = approvalRegistry.get(input.approvalId);
       if (!approval || approval.id !== input.approvalId || approval.incidentId !== input.incidentId) return reject({ code: 'approval_required', field: 'approvalId', message: `recorded approval is required for incident ${input.incidentId}` });
       const requestedAt = input.requestedAt ?? now();
-      const result = adapter.send({ ...input, approvalId: approval.id, requestedAt });
+      let result;
+      try {
+        result = adapter.send({ ...input, approvalId: approval.id, requestedAt });
+      } catch (error) {
+        return reject({ code: 'transport_unavailable', field: 'adapter', message: `dispatch adapter failed: ${error?.message ?? String(error)}` });
+      }
       const job = Object.freeze({ id: input.jobId ?? `dispatch-${key}`, incidentId: input.incidentId, approvalId: approval.id, idempotencyKey: key, state: result?.state ?? 'queued', requestedAt, adapterResult: result ?? null });
       jobs.set(key, job);
       audit.push(Object.freeze({ action: 'dispatch_requested', jobId: job.id, incidentId: job.incidentId, approvalId: approval.id, occurredAt: requestedAt }));

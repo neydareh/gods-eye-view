@@ -26,6 +26,14 @@ test('SCADA normal versus thermal liquid disagreement is not averaged away', () 
   assert.match(result.reason, /disagree/);
 });
 
+test('unresolved evidence is surfaced and scored below a resolved disagreement', () => {
+  const result = analyzer.assess({ context: context({ sources: ['scada', 'thermal'], conflicts: [{ kind: 'evidence-unresolved', reason: 'unrecognized state' }] }) });
+  assert.equal(result.points, SEVERITY_POLICY.points.unresolved + SEVERITY_POLICY.points.multiSource);
+  assert.equal(result.matchedRules.some((rule) => rule.name === 'evidence unresolved'), true);
+  assert.match(result.reason, /could not be interpreted/);
+  assert.equal(result.inputs.conflicts[0].kind, 'evidence-unresolved');
+});
+
 test('detection confidence is not treated as an incident verdict', () => {
   const low = analyzer.assess({ context: context({ participants: [{ observationId: 'a', sourceKind: 'camera', confidence: 0.99 }] }) });
   const high = analyzer.assess({ context: context({ participants: [{ observationId: 'a', sourceKind: 'camera', confidence: 0.01 }], segmentRisk: 'high' }) });

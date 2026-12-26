@@ -18,6 +18,7 @@ import { createIncidentQueue } from '../pipelineWatch/incidents/queue.js';
 import { createEvidencePanel } from '../pipelineWatch/incidents/evidence.js';
 import { createReviewActions } from '../pipelineWatch/incidents/review.js';
 import { createResponsePanel } from '../pipelineWatch/incidents/response.js';
+import { createMobileResponseView } from '../pipelineWatch/incidents/mobile.js';
 import { overlayHost as applicationOverlayHost } from '../app/layers/overlayHost.js';
 import { combinedOverlayAlpha } from './worldOverlayDraw.js';
 import {
@@ -3086,5 +3087,25 @@ test('dispatch response approval and closure timeline render through the real ov
     assert.match(panelElement.textContent, /closure evidence reference is missing/);
     panel.recordFieldUpdate({ incidentId: 'incident-response-1', jobId: 'job-response-1', actor: 'field-1', updatedAt: '2026-12-26T12:01:00.000Z', evidence: { schemaVersion: 1, id: 'field-evidence-1', kind: 'field_photo', locator: 'fixture://field/evidence-1.jpg', sourceId: 'field-1', capturedAt: '2026-12-26T12:00:00.000Z', provenance: { sourceId: 'field-1', sourceTimestamp: '2026-12-26T12:00:00.000Z' } } });
     assert.match(panelElement.textContent, /closed with field evidence field-evidence-1/);
+  } finally { env.cleanup(); }
+});
+
+test('mobile response renders through the real overlay without desktop-only controls', (t) => {
+  const env = installMockEnvironment();
+  try {
+    t.mock.method(Cesium.EllipsoidalOccluder.prototype, 'isPointVisible', () => true);
+    t.mock.method(Cesium.SceneTransforms, 'worldToWindowCoordinates', (_scene, _point, scratch) => { scratch.x = 100; scratch.y = 100; return scratch; });
+    initWorldOverlay(env.viewer);
+    const mobile = createMobileResponseView({ viewportWidth: 390, position: positionAtScreen(100, 100), now: () => '2026-12-26T12:00:00.000Z' });
+    const opened = mobile.open({ id: 'incident-mobile-rendered', responseState: 'not_dispatched', position: positionAtScreen(100, 100) });
+    assert.equal(opened.entry.mobile, true);
+    assert.deepEqual(opened.entry.controls, { hover: false, drag: false, multiSelect: false, keyboardShortcut: false, secondPanel: false });
+    env.postRender.raise(); env.postRender.raise();
+    const action = env.document.getElementById('world-overlay-action-list').children.find((candidate) => candidate.textContent.includes('incident-mobile-rendered'));
+    assert.ok(action);
+    const details = env.document.getElementById('world-overlay-route-details');
+    assert.match(details.textContent, /Viewport: 390px/);
+    assert.match(details.textContent, /Approval: none recorded/);
+    assert.match(details.textContent, /no hover, drag, multi-select/);
   } finally { env.cleanup(); }
 });

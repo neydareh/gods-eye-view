@@ -3083,7 +3083,7 @@ test('dispatch response approval and closure timeline render through the real ov
     assert.match(panelElement.textContent, /Review: confirm by alice/);
     assert.match(panelElement.textContent, /Approval: approval-incident-response-1 by bob/);
     panel.recordFieldUpdate({ incidentId: 'incident-response-1', actor: 'field-1' });
-    assert.match(panelElement.textContent, /no evidence reference/);
+    assert.match(panelElement.textContent, /closure evidence reference is missing/);
     panel.recordFieldUpdate({ incidentId: 'incident-response-1', jobId: 'job-response-1', actor: 'field-1', updatedAt: '2026-12-26T12:01:00.000Z', evidence: { schemaVersion: 1, id: 'field-evidence-1', kind: 'field_photo', locator: 'fixture://field/evidence-1.jpg', sourceId: 'field-1', capturedAt: '2026-12-26T12:00:00.000Z', provenance: { sourceId: 'field-1', sourceTimestamp: '2026-12-26T12:00:00.000Z' } } });
     assert.match(panelElement.textContent, /closed with field evidence field-evidence-1/);
   } finally { env.cleanup(); }

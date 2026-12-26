@@ -22,7 +22,7 @@ test('timeline reads dispatch status fields and requires field evidence for clos
   assert.match(details.lines.join('\n'), /External closure: evt-2/);
   const missing = panel.recordFieldUpdate({ incidentId: 'incident-2', actor: 'field-1' });
   assert.equal(missing.closed, false);
-  assert.match(details.lines.join('\n'), /field update has no evidence reference/);
+  assert.match(details.lines.join('\n'), /closure evidence reference is missing/);
   const closed = panel.recordFieldUpdate({ incidentId: 'incident-2', jobId: 'job-2', actor: 'field-1', updatedAt: '2026-12-26T12:01:00.000Z', evidence: { schemaVersion: 1, id: 'field-evidence-2', kind: 'field_photo', locator: 'fixture://field/evidence-2.jpg', sourceId: 'field-1', capturedAt: '2026-12-26T12:00:00.000Z', provenance: { sourceId: 'field-1', sourceTimestamp: '2026-12-26T12:00:00.000Z' } } });
   assert.equal(closed.closed, true);
   assert.match(details.lines.join('\n'), /closed with field evidence field-evidence-2/);
@@ -30,10 +30,19 @@ test('timeline reads dispatch status fields and requires field evidence for clos
 
 test('field evidence cannot close an incident without dispatch prerequisites', () => {
   let details;
-  const panel = createResponsePanel({ overlayHost: { setEntries() {}, setVisible() {}, setRouteDetails(value) { details = value; } } });
+  const evidence = { schemaVersion: 1, id: 'ev-1', kind: 'field_photo', locator: 'fixture://field/ev-1.jpg', sourceId: 'field-1', capturedAt: '2026-12-26T12:00:00.000Z', provenance: { sourceId: 'field-1', sourceTimestamp: '2026-12-26T12:00:00.000Z' } };
+  const panel = createResponsePanel({ overlayHost: { setEntries() {}, setVisible() {}, setRouteDetails(value) { details = value; } }, evidenceRegistry: new Map([[evidence.id, evidence]]) });
   panel.open({ id: 'incident-not-dispatched' });
-  const result = panel.recordFieldUpdate({ incidentId: 'incident-not-dispatched', jobId: 'job-not-dispatched', actor: 'field-1', updatedAt: '2026-12-26T12:01:00.000Z', evidence: { schemaVersion: 1, id: 'ev-1', kind: 'field_photo', locator: 'fixture://field/ev-1.jpg', sourceId: 'field-1', capturedAt: '2026-12-26T12:00:00.000Z', provenance: { sourceId: 'field-1', sourceTimestamp: '2026-12-26T12:00:00.000Z' } } });
+  const result = panel.recordFieldUpdate({ incidentId: 'incident-not-dispatched', jobId: 'job-not-dispatched', actor: 'field-1', updatedAt: '2026-12-26T12:01:00.000Z', evidenceId: 'ev-1' });
   assert.equal(result.closed, false);
   assert.match(details.lines.join('\n'), /job must reference the incident/);
   assert.match(details.lines.join('\n'), /Approval: none recorded/);
+});
+
+test('field closure reports the true reason when evidence is absent', () => {
+  let details;
+  const panel = createResponsePanel({ overlayHost: { setEntries() {}, setVisible() {}, setRouteDetails(value) { details = value; } } });
+  panel.open({ id: 'incident-missing-evidence' });
+  panel.recordFieldUpdate({ incidentId: 'incident-missing-evidence' });
+  assert.match(details.lines.join('\n'), /Closure: open; closure evidence reference is missing/);
 });

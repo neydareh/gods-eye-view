@@ -21,6 +21,7 @@ function text(value, fallback = 'not reported') {
 
 export function createResponsePanel({
   overlayHost = { setEntries: setOverlayEntries, setVisible: setOverlaySourceVisible, setRouteDetails: setOverlayRouteDetails },
+  evidenceRegistry,
   now = () => new Date().toISOString(),
 } = {}) {
   const approvals = new Map();
@@ -42,6 +43,7 @@ export function createResponsePanel({
     authorization: 'approver identity and authorization are caller-supplied; this panel does not verify identity or permissions',
     trust: 'approval ids are predictable in process memory and unsigned; registry access is not independent authorization',
     closure: 'field closure delegates to W6-007 recordFieldClosure: dispatched incident, matching job, actor, valid timestamp, and evidence are required',
+    evidence: 'accepts an evidence object or resolves evidenceId through the caller-supplied evidence registry; it does not invent or verify evidence',
     dispatchStateFields: 'state, lastExternalStatus, statusCallbacks, externalClosure',
   });
 
@@ -60,7 +62,7 @@ export function createResponsePanel({
       if (job.externalClosure) lines.push(`External closure: ${job.externalClosure.callbackKey} (does not close incident)`);
     }
     if (currentClosure?.evidenceId) lines.push(`Closure: closed with field evidence ${currentClosure.evidenceId}`);
-    else if (currentClosure) lines.push(`Closure: open; field update has no evidence reference (${currentClosure.reason})`);
+    else if (currentClosure) lines.push(`Closure: open; ${currentClosure.reason}`);
     else lines.push('Closure: open; no field closure evidence recorded');
     return lines;
   }
@@ -125,19 +127,22 @@ export function createResponsePanel({
     },
     recordFieldUpdate(update) {
       if (!currentIncident?.id || update?.incidentId !== currentIncident.id) throw new Error('field update must reference the open incident');
-      if (!update.evidence) {
+      if (!update.evidence && !update.evidenceId) {
         currentClosure = { reason: 'closure evidence reference is missing' };
         render();
         return Object.freeze({ closed: false, evidenceId: null, lines: Object.freeze([...currentLines]) });
       }
       try {
+        const evidenceId = update.evidenceId ?? update.evidence?.id;
+        const evidence = update.evidence ?? (evidenceId && typeof evidenceRegistry?.get === 'function' ? evidenceRegistry.get(evidenceId) : null);
+        if (!evidence) throw new Error(`evidenceId ${evidenceId ?? 'not reported'} could not be resolved`);
         const state = recordFieldClosure({
           incidents: [currentIncident],
           jobs: currentJobs,
         }, {
           ...update,
           updatedAt: update.updatedAt ?? now(),
-          evidence: update.evidence,
+          evidence,
         });
         currentIncident = state.incidents[0];
         currentClosure = currentIncident.closure;

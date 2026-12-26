@@ -7,14 +7,20 @@ function freeze(value) {
   return Object.freeze(value);
 }
 
+function classifySource(observation) {
+  if (observation?.source?.kind) return { kind: observation.source.kind, declared: true };
+  if (observation?.sourceKind || observation?.kind) {
+    return { kind: observation.sourceKind ?? observation.kind, declared: true };
+  }
+  if (typeof observation?.source === 'string' && /scada/i.test(observation.source)) return { kind: 'scada', declared: false };
+  if (observation?.missionId || (observation?.incidentId && observation?.state)) return { kind: 'drone', declared: false };
+  if (observation?.status === 'Possible liquid area' || observation?.geometryKind || observation?.matrix) return { kind: 'thermal', declared: false };
+  if (observation?.attributes?.liquidType || observation?.attributes?.material || observation?.liquidType) return { kind: 'camera', declared: false };
+  return { kind: null, declared: false };
+}
+
 function sourceKind(observation) {
-  if (observation?.source?.kind) return observation.source.kind;
-  if (observation?.sourceKind || observation?.kind) return observation.sourceKind ?? observation.kind;
-  if (typeof observation?.source === 'string' && /scada/i.test(observation.source)) return 'scada';
-  if (observation?.missionId || (observation?.incidentId && observation?.state)) return 'drone';
-  if (observation?.status === 'Possible liquid area' || observation?.geometryKind || observation?.matrix) return 'thermal';
-  if (observation?.attributes?.liquidType || observation?.attributes?.material || observation?.liquidType) return 'camera';
-  return null;
+  return classifySource(observation).kind;
 }
 
 function sourceId(observation) {
@@ -38,7 +44,8 @@ function measuresFor(kind, observation) {
 }
 
 function participantFor(observation, time) {
-  const kind = sourceKind(observation);
+  const classification = classifySource(observation);
+  const kind = classification.kind;
   const analysis = observation?.liquidTypeResult ?? observation?.analysis ?? {};
   const spread = observation?.liquidSpread ?? observation?.spread ?? {};
   return {
@@ -53,7 +60,13 @@ function participantFor(observation, time) {
     scoreMeaning: analysis.scoreMeaning ?? observation.scoreMeaning ?? null,
     geometryKind: spread.geometryKind ?? observation.geometryKind ?? observation.geometry?.type ?? null,
     state: observation.state ?? observation.attributes?.state ?? null,
-    provenance: observation.provenance ?? null,
+    provenance: {
+      ...(observation.provenance && typeof observation.provenance === 'object' ? observation.provenance : {}),
+      sourceKind: {
+        value: kind,
+        origin: classification.declared ? 'declared' : 'inferred from payload shape',
+      },
+    },
   };
 }
 
@@ -107,6 +120,7 @@ export function createCorrelationAnalyzer({ windowMs = DEFAULT_WINDOW_MS } = {})
       const valid = observations
         .map((observation) => ({ observation, kind: sourceKind(observation), time: observedAt(observation) }))
         .filter((item) => SOURCE_KINDS.has(item.kind) && item.time && item.observation?.pipelineId && item.observation?.segmentId);
+      valid.sort((a, b) => a.time - b.time);
       const groups = new Map();
       for (const item of valid) {
         const key = `${item.observation.pipelineId}:${item.observation.segmentId}`;

@@ -40,3 +40,32 @@ test('returns an honest empty result without fabricating an incident', () => {
   assert.deepEqual(result.contexts, []);
   assert.match(result.reason, /no valid/);
 });
+
+test('sorts out-of-order observations so a context never exceeds its configured window', () => {
+  const result = createCorrelationAnalyzer({ windowMs: 60_000 }).analyze({ observations: [
+    { ...base, id: 'newest', source: { kind: 'camera', sourceId: 'newest' }, capturedAt: '2026-11-23T18:02:30.000Z' },
+    { ...base, id: 'oldest', source: { kind: 'thermal', sourceId: 'oldest' }, capturedAt: '2026-11-23T18:00:00.000Z' },
+  ] });
+  assert.equal(result.contexts.length, 2);
+  for (const context of result.contexts) {
+    const span = Date.parse(context.timeWindow.end) - Date.parse(context.timeWindow.start);
+    assert.ok(span <= context.timeWindow.windowMs);
+  }
+});
+
+test('keeps far-apart observations separate regardless of arrival order', () => {
+  const observations = [
+    { ...base, id: 'late', source: { kind: 'camera', sourceId: 'late' }, capturedAt: '2026-11-23T18:02:30.000Z' },
+    { ...base, id: 'early', source: { kind: 'scada', sourceId: 'early' }, capturedAt: '2026-11-23T18:00:00.000Z' },
+  ];
+  const result = createCorrelationAnalyzer({ windowMs: 60_000 }).analyze({ observations });
+  assert.equal(result.contexts.length, 2);
+  assert.deepEqual(result.contexts.map((context) => context.participants[0].observationId), ['early', 'late']);
+});
+
+test('labels payload-shape source classification as inferred provenance', () => {
+  const result = createCorrelationAnalyzer().analyze({ observations: [
+    { ...base, id: 'shape-camera', attributes: { liquidType: 'oil' }, capturedAt: '2026-11-23T18:00:00.000Z' },
+  ] });
+  assert.equal(result.contexts[0].participants[0].provenance.sourceKind.origin, 'inferred from payload shape');
+});

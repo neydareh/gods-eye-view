@@ -1432,6 +1432,63 @@ test('coverage states render on segments and the camera-gap report opens from a 
   env.cleanup();
 });
 
+test('SCADA alarm control focuses mapped segment and opens real evidence source', async () => {
+  const env = installMockEnvironment();
+  env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
+  env.viewer.camera.positionCartographic.height = 40_000;
+  env.viewer.camera.flyTo = ({ destination }) => { env.viewer.camera.lastFlight = destination; };
+  initWorldOverlay(env.viewer);
+  const routeLayer = createApplicationPipelineRoutes({
+    callerContext: { authorization: true },
+    overlayHost: {
+      ...applicationOverlayHost,
+      setEntries(sourceId, entries, options) {
+        applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({ ...entry, position: position(), horizonCull: false, edgeFade: 'none' })), options);
+      },
+    },
+  });
+  routeLayer.init(env.viewer);
+  await routeLayer.enable(env.viewer);
+  env.postRender.raise();
+  env.postRender.raise();
+  const actions = env.document.getElementById('world-overlay-action-list');
+  const alarmButton = actions.children.find((button) => button.textContent.includes('Focus SCADA alarm scada-alarm-001'));
+  assert.ok(alarmButton, 'real SCADA replay alarm is rendered as a focus control');
+  alarmButton.click();
+  assert.ok(env.viewer.camera.lastFlight, 'alarm selection changed the map camera context');
+  const panel = env.document.getElementById('world-overlay-route-details');
+  assert.match(panel.textContent, /SCADA ALARM EVIDENCE/);
+  assert.match(panel.textContent, /Evidence source: scada-fixture-001/);
+  routeLayer.destroy(env.viewer);
+  env.cleanup();
+});
+
+test('protected SCADA alarm stays undiscoverable at world, route, and local heights', async () => {
+  for (const height of [800_000, 300_000, 40_000]) {
+    const env = installMockEnvironment();
+    env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
+    env.viewer.camera.positionCartographic.height = height;
+    initWorldOverlay(env.viewer);
+    const routeLayer = createApplicationPipelineRoutes({
+      callerContext: { authorization: false },
+      overlayHost: {
+        ...applicationOverlayHost,
+        setEntries(sourceId, entries, options) {
+          applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({ ...entry, position: position(), horizonCull: false, edgeFade: 'none' })), options);
+        },
+      },
+    });
+    routeLayer.init(env.viewer);
+    await routeLayer.enable(env.viewer);
+    env.postRender.raise();
+    env.postRender.raise();
+    const actions = env.document.getElementById('world-overlay-action-list');
+    assert.equal(actions.children.some((child) => child.textContent.includes('Focus SCADA alarm')), false, `hidden alarm leaked at ${height}m`);
+    routeLayer.destroy(env.viewer);
+    env.cleanup();
+  }
+});
+
 test('coverage control respects visibility and survives world, route, and local heights', async () => {
   const env = installMockEnvironment();
   env.viewer.dataSources = {

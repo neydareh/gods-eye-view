@@ -6,6 +6,8 @@ import { createRouteDetailsPanel } from '../../pipelineWatch/map/routeDetails.js
 import { createSegmentDetailsPanel } from '../../pipelineWatch/map/segmentDetails.js';
 import { createCoverageLayer, PIPELINE_COVERAGE_LAYER_ID } from '../../pipelineWatch/map/coverage.js';
 import { createZoneEditor, ZONE_EDITOR_STORAGE } from '../../pipelineWatch/zones/editor.js';
+import { createScadaFocus } from '../../pipelineWatch/integrations/scadaFocus.js';
+import { createScadaAdapter } from '../../../server/pipelineWatch/adapters/scada.js';
 import { PIPELINE_LOD_LEVELS, resolvePipelineLod } from '../../pipelineWatch/map/lod.js';
 import { filterVisiblePipelineData } from '../../pipelineWatch/access/visibility.js';
 import { composeSessionHealth, createSessionHealthEntry, deriveSessionHealth } from '../../pipelineWatch/health/session.js';
@@ -15,6 +17,7 @@ import { overlayHost as defaultOverlayHost } from './overlayHost.js';
 export const PIPELINE_ROUTES_LAYER_ID = 'pipeline-watch-routes';
 export const PIPELINE_SESSION_HEALTH_LAYER_ID = 'pipeline-watch-session-health';
 export const PIPELINE_ZONES_LAYER_ID = 'pipeline-watch-zones';
+export const PIPELINE_SCADA_LAYER_ID = 'pipeline-watch-scada';
 
 function practiceRouteSource() {
   const pipeline = Object.freeze({ ...practiceRoute.pipeline });
@@ -44,6 +47,7 @@ export function createApplicationPipelineRoutes({
   callerContext,
   overlayHost = defaultOverlayHost,
   routeDetails,
+  scadaSource = createScadaAdapter(),
 } = {}) {
   if (typeof source?.getSnapshot !== 'function')
     throw new TypeError('Pipeline routes require a snapshot source');
@@ -71,6 +75,15 @@ export function createApplicationPipelineRoutes({
   });
   const coverageLayer = createCoverageLayer();
   const zoneEditor = createZoneEditor();
+  const scadaFocus = createScadaFocus({
+    onMapContext: ({ mapping, segment }) => {
+      selectedId = segment.id;
+      selectedPipelineId = mapping.routeId;
+      const coordinate = firstCoordinate(segment.geometry);
+      viewer?.camera?.flyTo?.({ destination: Cesium.Cartesian3.fromDegrees(...coordinate) });
+    },
+    onEvidence: ({ alarm, mapping, sources }) => overlayHost.setRouteDetails?.({ kind: 'scada-alarm', lines: ['SCADA ALARM EVIDENCE', `Alarm: ${alarm.id}`, `Tag: ${alarm.tagId}`, `Mapped segment: ${mapping.segmentId}`, `Evidence source: ${sources.map((source) => source.id).join(', ')}`] }),
+  });
 
   const healthPosition = (pipelines) => {
     const first = pipelines[0]?.route?.coordinates?.[0];
@@ -121,6 +134,29 @@ export function createApplicationPipelineRoutes({
     }
     overlayHost.setEntries(PIPELINE_ZONES_LAYER_ID, controls, { visible: enabled, collisionCapacity: 8 });
     overlayHost.setVisible(PIPELINE_ZONES_LAYER_ID, enabled);
+  };
+
+  const publishScadaFocus = (segments, pipelines) => {
+    const anchor = pipelines[0]?.route?.coordinates?.[0];
+    const alarm = scadaSource?.read?.().find((point) => point.state === 'alarm');
+    if (!anchor || !alarm || !segments.some((segment) => segment.id === alarm.segmentId)) {
+      overlayHost.clearSource(PIPELINE_SCADA_LAYER_ID);
+      overlayHost.setVisible(PIPELINE_SCADA_LAYER_ID, false);
+      return;
+    }
+    const result = scadaFocus.focus(alarm, { visibleSegments: segments });
+    if (!result.mapping.mapped || !result.focused) {
+      overlayHost.clearSource(PIPELINE_SCADA_LAYER_ID);
+      overlayHost.setVisible(PIPELINE_SCADA_LAYER_ID, false);
+      return;
+    }
+    overlayHost.setEntries(PIPELINE_SCADA_LAYER_ID, [{
+      id: `scada-alarm-${alarm.id}`, position: Cesium.Cartesian3.fromDegrees(...anchor), variant: 'card',
+      title: 'SCADA alarm', details: [`${alarm.tagId}: ${alarm.value} ${alarm.unit}`, 'Focus map and open alarm evidence'],
+      accessibilityLabel: `Focus SCADA alarm ${alarm.id}`, interactive: true, pinned: true, protected: true,
+      activate: () => scadaFocus.focus(alarm, { visibleSegments: segments }).focused,
+    }], { visible: enabled, collisionCapacity: 1 });
+    overlayHost.setVisible(PIPELINE_SCADA_LAYER_ID, enabled);
   };
 
   const publishOverlay = (level, entities, markers, pipelines, segments) => {
@@ -183,6 +219,7 @@ export function createApplicationPipelineRoutes({
     if (!anchor) {
       overlayHost.clearSource(PIPELINE_COVERAGE_LAYER_ID);
       overlayHost.clearSource(PIPELINE_ZONES_LAYER_ID);
+      overlayHost.clearSource(PIPELINE_SCADA_LAYER_ID);
       overlayHost.setVisible(PIPELINE_ZONES_LAYER_ID, false);
       overlayHost.setVisible(PIPELINE_COVERAGE_LAYER_ID, false);
     } else {
@@ -206,6 +243,7 @@ export function createApplicationPipelineRoutes({
       overlayHost.setVisible(PIPELINE_COVERAGE_LAYER_ID, enabled);
     }
     publishZoneEditor(segments, pipelines);
+    publishScadaFocus(segments, pipelines);
     overlayHost.setEntries(PIPELINE_ROUTES_LAYER_ID, entries, {
       visible: enabled,
       collisionCapacity: 32,
@@ -238,6 +276,7 @@ export function createApplicationPipelineRoutes({
       if (dataSource) dataSource.show = false;
       overlayHost.clearSource(PIPELINE_ROUTES_LAYER_ID);
       overlayHost.clearSource(PIPELINE_COVERAGE_LAYER_ID);
+      overlayHost.clearSource(PIPELINE_SCADA_LAYER_ID);
       overlayHost.setVisible(PIPELINE_COVERAGE_LAYER_ID, false);
       overlayHost.setVisible(PIPELINE_ROUTES_LAYER_ID, false);
       publishHealth(composeSessionHealth({ sources: [{ state: 'healthy' }], paused: true }));
@@ -341,6 +380,7 @@ export function createApplicationPipelineRoutes({
       overlayHost.clearSource(PIPELINE_SESSION_HEALTH_LAYER_ID);
       overlayHost.clearSource(PIPELINE_COVERAGE_LAYER_ID);
       overlayHost.clearSource(PIPELINE_ZONES_LAYER_ID);
+      overlayHost.clearSource(PIPELINE_SCADA_LAYER_ID);
     },
 
     getStats() {

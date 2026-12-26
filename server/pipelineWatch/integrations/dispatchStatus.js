@@ -1,3 +1,8 @@
+// This receiver updates dispatch jobs only. It has no incident-transition capability:
+// an external `closed` callback records provider closure, but an incident closes only
+// through the field-closure evidence path owned by W6-007. The acknowledged -> sent
+// progression is deliberate: it mirrors accepted acknowledgement followed by progress.
+
 const EXTERNAL_STATUS_TO_JOB_STATE = Object.freeze({
   queued: 'queued',
   accepted: 'acknowledged',
@@ -23,6 +28,12 @@ function callbackKey(callback) {
 
 export function createDispatchStatusProcessor() {
   return Object.freeze({
+    boundary: Object.freeze({
+      scope: 'dispatch job status only',
+      incidentTransition: 'none',
+      closureEvidencePath: 'W6-007 field closure evidence',
+      duplicateDelivery: 'silently ignored after provider callback identity match',
+    }),
     apply(state, callback) {
       if (!state || !Array.isArray(state.jobs) || !Array.isArray(state.incidents)) throw new TypeError('dispatch state requires jobs and incidents');
       if (!callback?.id || !callback.status || !(callback.jobId || callback.dispatchId)) throw new TypeError('dispatch status callback requires id, status, and jobId');

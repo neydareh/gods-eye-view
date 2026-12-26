@@ -14,11 +14,17 @@ test('recognized external statuses update the dispatch job', () => {
 });
 
 test('external closed records job closure without closing the incident', () => {
-  const result = processor.apply(state(), { id: 'cb-closed', providerEventId: 'evt-closed', jobId: 'job-1', status: 'closed', receivedAt: '2026-11-23T18:02:00Z' });
+  const input = state();
+  const incidents = input.incidents;
+  const incident = incidents[0];
+  const result = processor.apply(input, { id: 'cb-closed', providerEventId: 'evt-closed', jobId: 'job-1', status: 'closed', receivedAt: '2026-11-23T18:02:00Z' });
   assert.equal(result.jobs[0].state, 'completed');
   assert.equal(result.jobs[0].externalClosure.callbackKey, 'evt-closed');
-  assert.equal(result.incidents[0].responseState, 'dispatched');
-  assert.equal(result.incidents[0].state, 'new');
+  assert.strictEqual(result.incidents, incidents);
+  assert.strictEqual(result.incidents[0], incident);
+  assert.deepEqual(result.incidents[0], { id: 'incident-1', state: 'new', responseState: 'dispatched' });
+  assert.equal(processor.boundary.incidentTransition, 'none');
+  assert.equal(processor.boundary.closureEvidencePath, 'W6-007 field closure evidence');
 });
 
 test('duplicate callback identity is idempotent and unknown status is recorded', () => {

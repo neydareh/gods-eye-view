@@ -4,12 +4,15 @@ import { createLiquidTypeAnalyzer } from '../../../server/pipelineWatch/analytic
 
 const thermal = { status: 'Possible liquid area', geometryKind: 'observation-footprint', areaSqMeters: 12, reason: 'thermal deviation' };
 
-test('visual and thermal cues produce a comparable, explained oil score', () => {
+test('visual and thermal cues remain explainable without blending unlike scores', () => {
   const result = createLiquidTypeAnalyzer().analyze({ visualObservation: { confidence: 0.8, attributes: { liquidType: 'oil' } }, thermal });
   assert.equal(result.type, 'oil');
   assert.equal(result.confidence, 'supported');
-  assert.equal(result.score, 0.65);
+  assert.equal(result.score, 0.8);
+  assert.match(result.scoreMeaning, /confidence that the reported liquid type is correct/);
   assert.equal(result.cues.length, 2);
+  assert.equal(result.cues.find((cue) => cue.source === 'visual observation').measured, false);
+  assert.equal(result.cues.find((cue) => cue.source === 'thermal analysis').score, null);
   assert.match(result.reason, /visual evidence/);
   assert.match(result.reason, /thermal evidence/);
 });
@@ -18,10 +21,14 @@ test('visual-only classification is lower confidence and thermal-only stays unkn
   const analyzer = createLiquidTypeAnalyzer();
   const visual = analyzer.analyze({ visualObservation: { confidence: 0.9, attributes: { liquidType: 'water' } } });
   assert.equal(visual.type, 'water');
+  assert.equal(visual.score, 0.9);
   assert.equal(visual.confidence, 'limited');
   assert.match(visual.reason, /thermal evidence is absent/);
+  assert.equal(visual.assumptions[0].name, 'visual-only confidence policy');
   const thermalOnly = analyzer.analyze({ thermal });
   assert.equal(thermalOnly.type, 'unknown');
+  assert.equal(thermalOnly.score, null);
+  assert.equal(thermalOnly.assumptions[0].name, 'thermal-only type policy');
   assert.match(thermalOnly.reason, /cannot distinguish oil from water/);
 });
 

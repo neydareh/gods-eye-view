@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createResponsePanel } from '../incidents/response.js';
+
+test('review and approval are separate, and approval is idempotent', () => {
+  let details;
+  const panel = createResponsePanel({ overlayHost: { setEntries() {}, setVisible() {}, setRouteDetails(value) { details = value; } }, now: () => '2026-12-26T12:00:00.000Z' });
+  panel.open({ id: 'incident-1' }, { reviews: [{ decision: 'confirm', reviewer: 'alice', reviewedAt: '2026-12-26T11:00:00.000Z' }] });
+  assert.match(details.lines.join('\n'), /Approval: none recorded/);
+  const entry = panel.open({ id: 'incident-1' }).entry.form;
+  assert.equal(entry.submit({ approver: 'bob', reason: 'dispatch required' }), true);
+  assert.match(details.lines.join('\n'), /Approval: approval-incident-1 by bob/);
+  assert.equal(entry.submit({ approver: 'carol', reason: 'second approval' }), false);
+  assert.match(details.lines.join('\n'), /Approval already exists: approval-incident-1 by bob/);
+});
+
+test('timeline reads dispatch status fields and requires field evidence for closure', () => {
+  let details;
+  const panel = createResponsePanel({ overlayHost: { setEntries() {}, setVisible() {}, setRouteDetails(value) { details = value; } } });
+  panel.open({ id: 'incident-2' }, { jobs: [{ id: 'job-2', incidentId: 'incident-2', state: 'completed', lastExternalStatus: 'closed', statusCallbacks: [{ callbackKey: 'evt-2' }], externalClosure: { callbackKey: 'evt-2' } }] });
+  assert.match(details.lines.join('\n'), /state=completed/);
+  assert.match(details.lines.join('\n'), /External closure: evt-2/);
+  const missing = panel.recordFieldUpdate({ incidentId: 'incident-2', actor: 'field-1' });
+  assert.equal(missing.closed, false);
+  assert.match(details.lines.join('\n'), /field update has no evidence reference/);
+  const closed = panel.recordFieldUpdate({ incidentId: 'incident-2', actor: 'field-1', evidenceId: 'field-evidence-2' });
+  assert.equal(closed.closed, true);
+  assert.match(details.lines.join('\n'), /closed with field evidence field-evidence-2/);
+});

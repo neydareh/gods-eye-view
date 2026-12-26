@@ -17,6 +17,7 @@ import { createDroneAdapter } from '../../server/pipelineWatch/adapters/drone.js
 import { createIncidentQueue } from '../pipelineWatch/incidents/queue.js';
 import { createEvidencePanel } from '../pipelineWatch/incidents/evidence.js';
 import { createReviewActions } from '../pipelineWatch/incidents/review.js';
+import { createResponsePanel } from '../pipelineWatch/incidents/response.js';
 import { overlayHost as applicationOverlayHost } from '../app/layers/overlayHost.js';
 import { combinedOverlayAlpha } from './worldOverlayDraw.js';
 import {
@@ -3056,5 +3057,34 @@ test('review actions render real controls, persist a reason, and never dispatch'
     assert.equal(review.history().length, 1, 'repeated action is idempotent');
     assert.equal('dispatchWriter' in review, false, 'review has no dispatch capability');
     assert.match(review.boundary.history, /process-lifetime/);
+  } finally { env.cleanup(); }
+});
+
+test('dispatch response approval and closure timeline render through the real overlay', (t) => {
+  const env = installMockEnvironment();
+  try {
+    t.mock.method(Cesium.EllipsoidalOccluder.prototype, 'isPointVisible', () => true);
+    t.mock.method(Cesium.SceneTransforms, 'worldToWindowCoordinates', (_scene, _point, scratch) => { scratch.x = 100; scratch.y = 100; return scratch; });
+    initWorldOverlay(env.viewer);
+    const panel = createResponsePanel({
+      overlayHost: { setEntries: setOverlayEntries, setVisible: setOverlaySourceVisible, setRouteDetails: setOverlayRouteDetails },
+      now: () => '2026-12-26T12:00:00.000Z',
+    });
+    panel.open({ id: 'incident-response-1', position: positionAtScreen(100, 100) }, { reviews: [{ decision: 'confirm', reviewer: 'alice', reviewedAt: '2026-12-26T11:00:00.000Z' }], jobs: [] });
+    env.postRender.raise(); env.postRender.raise();
+    const action = env.document.getElementById('world-overlay-action-list').children.find((candidate) => candidate.dataset.overlayFormKey?.includes('incident-response-1'));
+    assert.ok(action);
+    const inputs = action.children.flatMap((child) => child.children ?? []).filter((child) => child.tagName === 'INPUT');
+    const submit = action.children.find((child) => child.tagName === 'BUTTON');
+    inputs[0].value = 'bob'; inputs[0].dispatchEvent({ type: 'input' });
+    inputs[1].value = 'dispatch approved'; inputs[1].dispatchEvent({ type: 'input' });
+    submit.click();
+    const panelElement = env.document.getElementById('world-overlay-route-details');
+    assert.match(panelElement.textContent, /Review: confirm by alice/);
+    assert.match(panelElement.textContent, /Approval: approval-incident-response-1 by bob/);
+    panel.recordFieldUpdate({ incidentId: 'incident-response-1', actor: 'field-1' });
+    assert.match(panelElement.textContent, /no evidence reference/);
+    panel.recordFieldUpdate({ incidentId: 'incident-response-1', actor: 'field-1', evidenceId: 'field-evidence-1' });
+    assert.match(panelElement.textContent, /closed with field evidence field-evidence-1/);
   } finally { env.cleanup(); }
 });

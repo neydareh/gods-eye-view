@@ -6,9 +6,17 @@
  */
 import { runCctvAnalysisScan } from '../server/providers/cctv-analysis/scan.js';
 import fs from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const PYTHON = process.env.CCTV_YOLO_PYTHON || '/Users/olakunle.neye/Desktop/Project/gods-eye-view/.venv-yolo/bin/python';
 const MODEL_PATH = process.env.CCTV_YOLO_MODEL || '/Users/olakunle.neye/Desktop/Project/gods-eye-view/yolo26n.pt';
+
+// The frame is a checked-in fixture so the pipeline is exercised without
+// depending on a file someone happened to leave in /tmp. Any real JPEG/PNG can
+// be substituted with CCTV_TEST_FRAME.
+const TEST_FRAME_PATH = process.env.CCTV_TEST_FRAME
+  || join(dirname(fileURLToPath(import.meta.url)), 'fixtures/cctv-test-frame.jpg');
 
 // Mock runtime that spawns the real YOLO worker without catalog lookup
 async function mockRuntimeAnalyze(cameraId, frameBytes) {
@@ -83,12 +91,14 @@ async function main() {
   console.log('Model:', MODEL_PATH);
 
   // Read test frame
-  const testFramePath = '/tmp/test_frame.jpg';
-  if (!fs.existsSync(testFramePath)) {
-    console.error('❌ Test frame not found at:', testFramePath);
+  if (!fs.existsSync(TEST_FRAME_PATH)) {
+    console.error('❌ Test frame not found at:', TEST_FRAME_PATH);
+    console.error('   Expected the checked-in fixture scripts/fixtures/cctv-test-frame.jpg.');
+    console.error('   Restore it from git, or set CCTV_TEST_FRAME to any JPEG/PNG path.');
     process.exit(1);
   }
-  const frameBytes = fs.readFileSync(testFramePath);
+  const frameBytes = fs.readFileSync(TEST_FRAME_PATH);
+  console.log('Test frame:', TEST_FRAME_PATH);
   const base64Image = frameBytes.toString('base64');
   const frameData = `data:image/jpeg;base64,${base64Image}`;
 

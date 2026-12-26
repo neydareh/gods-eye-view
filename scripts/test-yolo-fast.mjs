@@ -16,6 +16,12 @@ const WORKER_PATH = path.join(
 const PYTHON = process.env.CCTV_YOLO_PYTHON || '/Users/olakunle.neye/Desktop/Project/gods-eye-view/.venv-yolo/bin/python';
 const MODEL_PATH = process.env.CCTV_YOLO_MODEL || '/Users/olakunle.neye/Desktop/Project/gods-eye-view/yolo26n.pt';
 
+// The frame is a checked-in fixture so the detection path is exercised without
+// depending on a file someone happened to leave in /tmp. Any real JPEG/PNG can
+// be substituted with CCTV_TEST_FRAME.
+const TEST_FRAME_PATH = process.env.CCTV_TEST_FRAME
+  || path.join(__dirname, 'fixtures/cctv-test-frame.jpg');
+
 async function runTest(cameraId, frameBytes) {
   return new Promise((resolve, reject) => {
     const child = spawn(PYTHON, [WORKER_PATH, MODEL_PATH], {
@@ -83,12 +89,14 @@ async function main() {
   console.log('✅ All files exist\n');
 
   // Read test frame
-  const testFramePath = '/tmp/test_frame.jpg';
-  if (!fs.existsSync(testFramePath)) {
-    console.error('❌ Test frame not found at:', testFramePath);
+  if (!fs.existsSync(TEST_FRAME_PATH)) {
+    console.error('❌ Test frame not found at:', TEST_FRAME_PATH);
+    console.error('   Expected the checked-in fixture scripts/fixtures/cctv-test-frame.jpg.');
+    console.error('   Restore it from git, or set CCTV_TEST_FRAME to any JPEG/PNG path.');
     process.exit(1);
   }
-  const frameBytes = fs.readFileSync(testFramePath);
+  const frameBytes = fs.readFileSync(TEST_FRAME_PATH);
+  console.log('Test frame:', TEST_FRAME_PATH);
   console.log('Test frame size:', frameBytes.length, 'bytes\n');
 
   // Run multiple tests

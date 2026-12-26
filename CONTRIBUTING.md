@@ -27,6 +27,22 @@ through Pinokio; the terminal path above remains the contributor path.
 
 Open `http://localhost:4173`. Before sending a PR run `npm run build`, `npm test`, and `npm run test:track` (dev server must be up) — **all three must stay green.**
 
+### Runtime for the test gate
+
+Run the full test gate on **Node 24** (`nvm use 24.21.0`; the `package.json` engine
+floor is `>=24.14.0`). Node 20 is reserved for focused work only: it lacks
+`module.registerHooks`, the global `WebSocket` and `Promise.withResolvers`, so
+tests that use them fail or cancel there for runtime reasons rather than code
+reasons. A Node 20 failure count therefore says nothing about the code, which is
+why the gate is pinned to Node 24.
+
+The repository-wide gate is `node --test` from the repo root, which discovers
+both `src/**/*.test.mjs` and the `scripts/test-*.mjs` integration scripts.
+(`npm test` runs only the `src/` unit tests.) A passing run has 0 failures.
+The two CCTV analysis scripts need the local YOLO environment and model, and
+read the checked-in frame `scripts/fixtures/cctv-test-frame.jpg`; set
+`CCTV_TEST_FRAME` to substitute any other JPEG or PNG frame.
+
 ## Checking a built app locally
 
 Run `npm run build` followed by `npm run preview`. Preview serves the built

@@ -60,6 +60,7 @@ export function createIncidentQueue({ overlayHost = {}, position, onOpen } = {})
       interactive: true,
       pinned: true,
       protected: true,
+      selected: true,
       activate: () => {
         overlayHost.setRouteDetails?.({ kind: 'incident', lines: ['PIPELINE INCIDENT', ...detailsFor(incident)] });
         onOpen?.(incident);

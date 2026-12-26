@@ -14,6 +14,7 @@ import {
 import { createCctvThumbnailOverlayEntry, createFrameSlot } from '../data/cctvCards.js';
 import { createApplicationPipelineRoutes } from '../app/layers/pipelineRoutes.js';
 import { createDroneAdapter } from '../../server/pipelineWatch/adapters/drone.js';
+import { createIncidentQueue } from '../pipelineWatch/incidents/queue.js';
 import { overlayHost as applicationOverlayHost } from '../app/layers/overlayHost.js';
 import { combinedOverlayAlpha } from './worldOverlayDraw.js';
 import {
@@ -2932,5 +2933,40 @@ test('promoting an ambient entry to selected paints it once with no fading dupli
     env.advanceTime(100); assert.equal(paint(), 1);
     setOverlayEntries('military-installations', [entry]); paint(); env.advanceTime(200);
     assert.equal(paint(), 1, 'deselect restores the ambient card without re-entry cooldown');
+  } finally { env.cleanup(); }
+});
+
+test('incident queue renders an action row and opens the selected incident panel', () => {
+  const env = installMockEnvironment();
+  try {
+    initWorldOverlay(env.viewer);
+    const queue = createIncidentQueue({
+      overlayHost: {
+        ...applicationOverlayHost,
+        setEntries(sourceId, entries, options) {
+          applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({ ...entry, horizonCull: false, edgeFade: 'none' })), options);
+        },
+      },
+      position: positionAtScreen(100, 100),
+    });
+    queue.publish([{
+      id: 'incident-rendered-1',
+      severity: 'critical',
+      createdAt: '2026-11-23T18:00:00.000Z',
+      context: {
+        sources: ['thermal', 'scada'],
+        conflicts: [{ kind: 'evidence-unresolved' }],
+        crossSourceBasis: 'partial-inferred',
+      },
+    }]);
+    env.postRender.raise();
+    env.postRender.raise();
+    const row = env.document.getElementById('world-overlay-action-list').children.find((candidate) => candidate.textContent.includes('incident-rendered-1'));
+    assert.ok(row, `incident queue row is rendered in the shared overlay action list: ${[...env.document.getElementById('world-overlay-action-list').children].map((candidate) => candidate.textContent).join('|')} diagnostics=${JSON.stringify(getWorldOverlayDiagnostics())}`);
+    row.click();
+    const panel = env.document.getElementById('world-overlay-route-details');
+    assert.match(panel.textContent, /Severity: critical/);
+    assert.match(panel.textContent, /Sources: scada, thermal/);
+    assert.match(panel.textContent, /Evidence unresolved/);
   } finally { env.cleanup(); }
 });

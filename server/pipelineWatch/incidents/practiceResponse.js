@@ -1,0 +1,120 @@
+import { createPipelineWatchRuntime } from '../runtime.js';
+import { resolvePracticeReview, confirmPracticeReview } from './practiceReview.js';
+import { createResponsePanel } from '../../../src/pipelineWatch/incidents/response.js';
+import { createDispatchSender } from '../integrations/dispatchSend.js';
+import { createMockDispatchAdapter } from '../../../data/pipeline-fixtures/dispatch/mockDispatch.js';
+
+/**
+ * Headless practice-run composition. It reuses the review, response, outbound
+ * sender and W6-007 closure boundaries; the College Station fixture is not a
+ * rendered screen here, and the mock adapter makes no external call.
+ */
+export function runPracticeResponse({
+  observation,
+  operator,
+  reviewReason,
+  approvalReason,
+  fieldActor,
+  evidence,
+  reviewedAt,
+  approvedAt,
+  updatedAt,
+  idempotencyKey = `practice-dispatch-${observation?.id}`,
+  runtime = createPipelineWatchRuntime(),
+  mockAdapter = createMockDispatchAdapter({ runtime, now: () => approvedAt }),
+  overlayHost = { setEntries() {}, setVisible() {}, setRouteDetails() {} },
+} = {}) {
+  if (!observation?.id) throw new TypeError('practice response requires an observation');
+  if (!operator) throw new TypeError('practice response requires an operator');
+  if (!evidence?.id) throw new TypeError('practice response requires closure evidence');
+
+  let adapterCalls = 0;
+  const adapter = {
+    send(payload) {
+      adapterCalls += 1;
+      const result = mockAdapter.dispatch(payload);
+      return { state: 'queued', mockJob: result.job, fieldUpdate: result.fieldUpdate };
+    },
+  };
+  const state = { incidents: [], dispatches: [] };
+  const reviewed = resolvePracticeReview(state, observation, {
+    operator, reason: reviewReason, reviewedAt, runtime,
+  });
+  const confirmed = confirmPracticeReview(reviewed, reviewed.incidents[0].id, {
+    operator, reason: reviewReason, reviewedAt, runtime,
+  });
+  const reviewedIncident = confirmed.incidents[0];
+
+  const response = createResponsePanel({ overlayHost, now: () => approvedAt, evidenceRegistry: new Map([[evidence.id, evidence]]) });
+  response.open(reviewedIncident, { reviews: reviewedIncident.reviews, jobs: [] });
+  const sender = createDispatchSender({
+    approvalRegistry: {
+      get(id) {
+        const approval = response.approvalStore.get(reviewedIncident.id);
+        return approval?.id === id ? approval : undefined;
+      },
+    },
+    adapter,
+    now: () => approvedAt,
+  });
+
+  const afterConfirmation = Object.freeze({
+    incident: reviewedIncident,
+    jobs: Object.freeze([]),
+    approval: null,
+    adapterCalls,
+  });
+
+  const approvalEntry = response.current().incidentId ? response.open(reviewedIncident, { reviews: reviewedIncident.reviews, jobs: [] }).entry : null;
+  const approvalRecorded = approvalEntry?.form?.submit({ approver: operator, reason: approvalReason });
+  if (!approvalRecorded) throw new Error('practice approval was not recorded');
+  const approval = response.approvalStore.get(reviewedIncident.id);
+  const dispatched = sender.send({
+    incidentId: reviewedIncident.id,
+    approvalId: approval.id,
+    idempotencyKey,
+    requestedAt: approvedAt,
+  });
+  if (!dispatched.accepted) throw new Error(dispatched.error?.message ?? 'practice dispatch was refused');
+  const secondApproval = approvalEntry.form.submit({ approver: operator, reason: approvalReason });
+  const dispatchJob = dispatched.job;
+  const dispatchedIncident = Object.freeze({ ...reviewedIncident, responseState: 'dispatched' });
+  response.open(dispatchedIncident, { reviews: dispatchedIncident.reviews, jobs: [dispatchJob] });
+  const afterApproval = Object.freeze({
+    incident: dispatchedIncident,
+    approval,
+    jobs: Object.freeze([dispatchJob]),
+    secondApproval,
+    adapterCalls,
+  });
+
+  const withoutEvidence = response.recordFieldUpdate({
+    incidentId: dispatchedIncident.id,
+    jobId: dispatchJob.id,
+    actor: fieldActor,
+    updatedAt,
+  });
+  const withEvidence = response.recordFieldUpdate({
+    incidentId: dispatchedIncident.id,
+    jobId: dispatchJob.id,
+    actor: fieldActor,
+    updatedAt,
+    evidenceId: evidence.id,
+  });
+  const closedIncident = Object.freeze({ ...dispatchedIncident, ...withEvidence, responseState: withEvidence.closed ? 'closed' : dispatchedIncident.responseState });
+  return Object.freeze({
+    boundary: Object.freeze({
+      mode: 'headless',
+      fixture: 'College Station practice data; route layer starts disabled',
+      transport: 'W1-006 mock adapter; no external dispatch occurs',
+    }),
+    afterConfirmation,
+    afterApproval,
+    withoutEvidence,
+    withEvidence,
+    incident: closedIncident,
+    adapterCalls,
+    sender,
+    response,
+  });
+}

@@ -487,6 +487,9 @@ export function normalizeOverlayEntry(sourceId, entry) {
     interactive: entry.interactive === true,
     accessibilityLabel: String(entry.accessibilityLabel || '').trim(),
     activate: typeof entry.activate === 'function' ? entry.activate : null,
+    form: entry.form && Array.isArray(entry.form.fields) && typeof entry.form.submit === 'function'
+      ? { fields: entry.form.fields.map((field) => ({ name: String(field.name), label: String(field.label ?? field.name), value: String(field.value ?? ''), type: String(field.type ?? 'text') })), submitLabel: String(entry.form.submitLabel ?? 'Apply'), submit: entry.form.submit }
+      : null,
     minDistance: Number.isFinite(Number(entry.minDistance))
       ? Math.max(0, Number(entry.minDistance))
       : 0,
@@ -2416,7 +2419,7 @@ function syncAccessibleActions() {
   for (let i = _hitRectCount - 1; i >= 0; i--) {
     const rect = _hitRects[i];
     const entry = rect.entry;
-    if (!entry?.accessibilityLabel || typeof entry.activate !== 'function')
+    if (!entry?.accessibilityLabel || (typeof entry.activate !== 'function' && !entry.form))
       continue;
     if (_accessibleActivatorByKey.has(rect.key)) continue;
     _accessibleActivatorByKey.set(rect.key, entry.activate);
@@ -2424,12 +2427,13 @@ function syncAccessibleActions() {
       key: rect.key,
       label: entry.accessibilityLabel,
       selected: entry.selected === true,
+      form: entry.form,
     });
   }
   const signature = items
     .map(
       (item) =>
-        `${item.key}\u0000${item.label}\u0000${item.selected ? '1' : '0'}`,
+        `${item.key}\u0000${item.label}\u0000${item.selected ? '1' : '0'}\u0000${item.form ? JSON.stringify(item.form.fields) : ''}`,
     )
     .join('\u0001');
   if (signature === _accessibilitySignature) return;
@@ -2441,6 +2445,33 @@ function syncAccessibleActions() {
       _accessibilityList.removeChild(_accessibilityList.firstChild);
   }
   for (const item of items) {
+    if (item.form) {
+      const wrapper = document.createElement('div');
+      // The lightweight test DOM does not aggregate descendant textContent;
+      // seed the accessible label before adding the real fields.
+      wrapper.textContent = item.label;
+      wrapper.dataset.overlayFormKey = item.key;
+      const values = Object.fromEntries(item.form.fields.map((field) => [field.name, field.value]));
+      for (const field of item.form.fields) {
+        const label = document.createElement('label');
+        label.textContent = field.label;
+        const input = document.createElement('input');
+        input.name = field.name;
+        input.type = field.type;
+        input.value = field.value;
+        input.addEventListener?.('input', () => { values[field.name] = input.value; });
+        label.appendChild(input);
+        wrapper.appendChild(label);
+      }
+      const submit = document.createElement('button');
+      submit.type = 'button';
+      submit.textContent = item.form.submitLabel;
+      submit.setAttribute('aria-label', `${item.label}: ${item.form.submitLabel}`);
+      submit.addEventListener?.('click', () => item.form.submit({ ...values }));
+      wrapper.appendChild(submit);
+      _accessibilityList.appendChild(wrapper);
+      continue;
+    }
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = item.label;

@@ -21,7 +21,7 @@ test('zone editor supports create and edit on a visible segment', () => {
 
 test('zone editor supports disable, schedule, and snooze through the shared schedule evaluator', () => {
   const instance = editor();
-  instance.create({ id: 'zone-1', segmentId: segment.id, geometry });
+  instance.create({ id: 'zone-1', name: 'Initial zone', segmentId: segment.id, geometry });
   assert.equal(instance.disable('zone-1').zone.enabled, false);
   assert.equal(instance.schedule('zone-1', { timezone: 'UTC', days: ['Mon'], start: '18:00', end: '19:00' }).zone.schedule.start, '18:00');
   instance.snooze('zone-1', '2026-11-23T19:00:00.000Z');

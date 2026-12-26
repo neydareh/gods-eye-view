@@ -1146,12 +1146,13 @@ test('zone editor exposes rendered create, edit, disable, schedule, and snooze c
   await routeLayer.enable(env.viewer);
   env.postRender.raise();
   const actions = env.document.getElementById('world-overlay-action-list');
-  actions.children.find((button) => button.textContent === 'Create zone').click();
+  actions.children.find((container) => container.children?.some((child) => child.textContent === 'Create zone')).children.find((child) => child.textContent === 'Create zone').click();
   env.postRender.raise();
   const panel = env.document.getElementById('world-overlay-route-details');
   assert.match(panel.textContent, /created.*memory only/i);
   for (const verb of ['Edit', 'Disable', 'Schedule', 'Snooze']) {
-    const button = actions.children.find((candidate) => candidate.textContent === `${verb} zone`);
+    const container = actions.children.find((candidate) => candidate.textContent?.startsWith(`${verb} zone`));
+    const button = container?.tagName === 'BUTTON' ? container : container?.children.find((candidate) => candidate.tagName === 'BUTTON');
     assert.ok(button, `${verb} is a rendered zone control`);
     button.click();
     assert.match(panel.textContent, new RegExp(`${verb.toLowerCase()}|updated`, 'i'));

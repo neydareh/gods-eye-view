@@ -99,38 +99,26 @@ export function createApplicationPipelineRoutes({
     }
     const position = Cesium.Cartesian3.fromDegrees(...anchor);
     const visibleSegment = segments[0];
-    const square = { type: 'Polygon', coordinates: [[[anchor[0] - 0.001, anchor[1] - 0.001], [anchor[0] + 0.001, anchor[1] - 0.001], [anchor[0] + 0.001, anchor[1] + 0.001], [anchor[0] - 0.001, anchor[1] + 0.001], [anchor[0] - 0.001, anchor[1] - 0.001]]] };
+    if (!visibleSegment) {
+      overlayHost.clearSource(PIPELINE_ZONES_LAYER_ID);
+      overlayHost.setVisible(PIPELINE_ZONES_LAYER_ID, false);
+      return;
+    }
+    const geometryFrom = (values) => ({ type: 'Polygon', coordinates: [[[Number(values.west), Number(values.south)], [Number(values.east), Number(values.south)], [Number(values.east), Number(values.north)], [Number(values.west), Number(values.north)], [Number(values.west), Number(values.south)]]] });
+    const bounds = { west: anchor[0] - 0.001, south: anchor[1] - 0.001, east: anchor[0] + 0.001, north: anchor[1] + 0.001 };
+    const fields = (value = {}) => Object.entries({ name: value.name ?? '', west: value.west ?? bounds.west, south: value.south ?? bounds.south, east: value.east ?? bounds.east, north: value.north ?? bounds.north }).map(([name, fieldValue]) => ({ name, label: name[0].toUpperCase() + name.slice(1), value: fieldValue }));
+    const addForm = (label, value, submit) => ({ fields: fields(value), submitLabel: label, submit });
     const zones = zoneEditor.list();
     const publishDetails = (lines) => overlayHost.setRouteDetails?.({ kind: 'zone-editor', lines });
-    const controls = zones.length === 0
-      ? [{
-        id: 'pipeline-zone-create', position, variant: 'card', title: 'Create zone',
-        details: ['No zones configured for visible segments.', 'Create a zone to begin.', 'Storage: memory-only; changes will not survive a reload.'],
-        accessibilityLabel: 'Create zone', interactive: true, pinned: true, protected: true,
-        activate: () => {
-          const created = zoneEditor.create({ id: `zone-${visibleSegment.id}`, name: 'Operator zone', segmentId: visibleSegment.id, geometry: square });
-          publishDetails(['ZONE EDITOR', created.message]);
-          publishZoneEditor(segments, pipelines);
-          return true;
-        },
-      }]
-      : zones.flatMap((zone) => ['edit', 'disable', 'schedule', 'snooze'].map((action) => ({
-        id: `pipeline-zone-${zone.id}-${action}`, position, variant: 'card', title: `${action[0].toUpperCase()}${action.slice(1)} zone`,
-        details: [`Zone: ${zone.name ?? zone.id}`, `Segment: ${zone.segmentId}`, `Storage: ${ZONE_EDITOR_STORAGE}`],
-        accessibilityLabel: `${action[0].toUpperCase()}${action.slice(1)} zone`, interactive: true, pinned: true, protected: true,
-        activate: () => {
-          const changed = action === 'edit'
-            ? zoneEditor.edit(zone.id, { name: 'Edited operator zone' })
-            : action === 'disable'
-              ? zoneEditor.disable(zone.id)
-              : action === 'schedule'
-                ? zoneEditor.schedule(zone.id, { timezone: 'UTC', days: [1, 2, 3, 4, 5], start: '08:00', end: '18:00' })
-                : zoneEditor.snooze(zone.id, '2099-01-01T00:00:00.000Z');
-          publishDetails(['ZONE EDITOR', changed.message, `Schedule status: ${zoneEditor.evaluate(zone.id).reason}`]);
-          publishZoneEditor(segments, pipelines);
-          return true;
-        },
-      })));
+    const controls = [{ id: 'pipeline-zone-create', position, variant: 'card', title: 'Create zone', details: [zones.length ? 'Create another zone on the visible segment.' : 'No zones configured for visible segments.', 'Enter a name and polygon bounds.', 'Storage: memory-only; changes will not survive a reload.'], accessibilityLabel: 'Create zone', interactive: true, pinned: true, protected: true, form: addForm('Create zone', { name: 'New zone' }, (values) => { const created = zoneEditor.create({ id: `zone-${Date.now()}-${zones.length}`, name: values.name, segmentId: visibleSegment.id, geometry: geometryFrom(values) }); publishDetails(['ZONE EDITOR', created.message]); publishZoneEditor(segments, pipelines); }) }];
+    for (const zone of zones) {
+      const currentRing = zone.geometry?.coordinates?.[0] ?? [];
+      const current = { name: zone.name, west: currentRing[0]?.[0] ?? bounds.west, south: currentRing[0]?.[1] ?? bounds.south, east: currentRing[2]?.[0] ?? bounds.east, north: currentRing[2]?.[1] ?? bounds.north };
+      controls.push({ id: `pipeline-zone-${zone.id}-edit`, position, variant: 'card', title: 'Edit zone', details: [`Zone: ${zone.name ?? zone.id}`, `Segment: ${zone.segmentId}`, `Storage: ${ZONE_EDITOR_STORAGE}`], accessibilityLabel: `Edit zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, form: addForm('Save edit', current, (values) => { const changed = zoneEditor.edit(zone.id, { name: values.name, geometry: geometryFrom(values) }); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); }) });
+      controls.push({ id: `pipeline-zone-${zone.id}-disable`, position, variant: 'card', title: 'Disable zone', details: [`Zone: ${zone.name ?? zone.id}`], accessibilityLabel: `Disable zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, activate: () => { const changed = zoneEditor.disable(zone.id); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); return true; } });
+      controls.push({ id: `pipeline-zone-${zone.id}-schedule`, position, variant: 'card', title: 'Schedule zone', details: ['Enter the schedule window.'], accessibilityLabel: `Schedule zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, form: { fields: [{ name: 'days', label: 'Days', value: 'Mon,Tue,Wed,Thu,Fri' }, { name: 'start', label: 'Start', value: '08:00' }, { name: 'end', label: 'End', value: '18:00' }, { name: 'timezone', label: 'Timezone', value: 'UTC' }], submitLabel: 'Save schedule', submit: (values) => { const changed = zoneEditor.schedule(zone.id, { days: values.days.split(',').map((day) => day.trim()), start: values.start, end: values.end, timezone: values.timezone }); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); } } });
+      controls.push({ id: `pipeline-zone-${zone.id}-snooze`, position, variant: 'card', title: 'Snooze zone', details: ['Enter when the snooze ends.'], accessibilityLabel: `Snooze zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, form: { fields: [{ name: 'until', label: 'Snooze until', value: new Date(Date.now() + 3_600_000).toISOString().slice(0, 16), type: 'datetime-local' }], submitLabel: 'Save snooze', submit: (values) => { const changed = zoneEditor.snooze(zone.id, new Date(values.until).toISOString()); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); } } });
+    }
     overlayHost.setEntries(PIPELINE_ZONES_LAYER_ID, controls, { visible: enabled, collisionCapacity: 8 });
     overlayHost.setVisible(PIPELINE_ZONES_LAYER_ID, enabled);
   };

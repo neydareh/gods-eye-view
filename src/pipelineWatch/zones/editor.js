@@ -29,6 +29,7 @@ export function createZoneEditor({ zones = [], now = () => new Date().toISOStrin
   const create = (input = {}) => {
     if (!visibleSegmentIds.has(input.segmentId)) throw new Error(`segment ${input.segmentId} is not visible`);
     if (!input.id || zonesById.has(input.id)) throw new Error('zone id must be unique');
+    if (!String(input.name ?? '').trim()) throw new Error('zone name is required');
     if (!input.geometry) throw new Error('zone geometry is required');
     const zone = { ...copy(input), enabled: input.enabled !== false };
     zonesById.set(zone.id, zone);

@@ -4,6 +4,7 @@ import { createRouteLayer } from '../../pipelineWatch/map/routes.js';
 import { createPipelineMarkers } from '../../pipelineWatch/map/markers.js';
 import { createRouteDetailsPanel } from '../../pipelineWatch/map/routeDetails.js';
 import { createSegmentDetailsPanel } from '../../pipelineWatch/map/segmentDetails.js';
+import { createCoverageLayer, PIPELINE_COVERAGE_LAYER_ID } from '../../pipelineWatch/map/coverage.js';
 import { PIPELINE_LOD_LEVELS, resolvePipelineLod } from '../../pipelineWatch/map/lod.js';
 import { filterVisiblePipelineData } from '../../pipelineWatch/access/visibility.js';
 import { composeSessionHealth, createSessionHealthEntry, deriveSessionHealth } from '../../pipelineWatch/health/session.js';
@@ -66,6 +67,7 @@ export function createApplicationPipelineRoutes({
   const segmentDetailsPanel = createSegmentDetailsPanel({
     onSelect: (details) => overlayHost.setRouteDetails?.(details),
   });
+  const coverageLayer = createCoverageLayer();
 
   const healthPosition = (pipelines) => {
     const first = pipelines[0]?.route?.coordinates?.[0];
@@ -105,13 +107,16 @@ export function createApplicationPipelineRoutes({
         ? routeEntries
         : [];
     const activeMarkers = level === PIPELINE_LOD_LEVELS.WORLD ? markers : [];
+    const segmentViews = new Map(segments.map((segment) => [segment.id, coverageLayer.segmentDetails(segment)]));
     const entries = activeEntities.map((entity) => ({
       id: entity.id,
       position: Cesium.Cartesian3.fromDegrees(...firstCoordinate(entity.geometry)),
       variant: 'label',
       title: entity.pipelineId,
       details: [entity.source?.id || 'pipeline geometry'],
-      accessibilityLabel: `${entity.pipelineId} pipeline route`,
+      accessibilityLabel: segmentViews.has(entity.id)
+        ? `Segment ${entity.pipelineId} ${segmentViews.get(entity.id).name}: Coverage ${segmentViews.get(entity.id).coverage.status}; Readiness ${segmentViews.get(entity.id).readiness.status}`
+        : `${entity.pipelineId} pipeline route`,
       protected: entity.visibilityPolicy === 'private',
       selected: entity.id === selectedId || entity.pipelineId === selectedPipelineId,
       interactive: true,
@@ -119,7 +124,7 @@ export function createApplicationPipelineRoutes({
         selectedId = entity.id;
         selectedPipelineId = entity.pipelineId;
         const segment = segmentById.get(entity.id);
-        if (segment) segmentDetailsPanel.select(segment);
+        if (segment) segmentDetailsPanel.select(segmentViews.get(segment.id) ?? segment);
         else detailsPanel.select(pipelineById.get(entity.pipelineId));
       },
     })).concat(activeMarkers.map((marker) => ({
@@ -138,6 +143,30 @@ export function createApplicationPipelineRoutes({
         detailsPanel.select(pipelineById.get(marker.pipelineId));
       },
     })));
+    const anchor = pipelines[0]?.route?.coordinates?.[0];
+    if (!anchor) {
+      overlayHost.clearSource(PIPELINE_COVERAGE_LAYER_ID);
+      overlayHost.setVisible(PIPELINE_COVERAGE_LAYER_ID, false);
+    } else {
+      const report = coverageLayer.gapReport();
+      overlayHost.setEntries(PIPELINE_COVERAGE_LAYER_ID, [{
+        id: 'pipeline-camera-gap-report',
+        position: Cesium.Cartesian3.fromDegrees(anchor[0] + 0.001, anchor[1] + 0.001),
+        variant: 'card',
+        title: 'Camera gap report',
+        details: report.lines.slice(1),
+        accessibilityLabel: 'Open camera gap report',
+        interactive: true,
+        pinned: true,
+        protected: true,
+        tracked: true,
+        activate: () => {
+          overlayHost.setRouteDetails?.(report);
+          return true;
+        },
+      }], { visible: enabled, collisionCapacity: 1 });
+      overlayHost.setVisible(PIPELINE_COVERAGE_LAYER_ID, enabled);
+    }
     overlayHost.setEntries(PIPELINE_ROUTES_LAYER_ID, entries, {
       visible: enabled,
       collisionCapacity: 32,
@@ -169,6 +198,8 @@ export function createApplicationPipelineRoutes({
       enabled = false;
       if (dataSource) dataSource.show = false;
       overlayHost.clearSource(PIPELINE_ROUTES_LAYER_ID);
+      overlayHost.clearSource(PIPELINE_COVERAGE_LAYER_ID);
+      overlayHost.setVisible(PIPELINE_COVERAGE_LAYER_ID, false);
       overlayHost.setVisible(PIPELINE_ROUTES_LAYER_ID, false);
       publishHealth(composeSessionHealth({ sources: [{ state: 'healthy' }], paused: true }));
     },
@@ -182,6 +213,7 @@ export function createApplicationPipelineRoutes({
           segments: snapshot.segments,
           callerContext: resolvedCallerContext,
         });
+        coverageLayer.analyze(snapshot, visibleSnapshot.segments);
         lastVisiblePipelines = visibleSnapshot.pipelines;
         if (visibleSnapshot.pipelines.length > 0 || snapshot.pipelines.length === 0) {
           publishHealth(deriveSessionHealth({ pipelines: snapshot.pipelines, enabled, now: snapshot.now }), lastVisiblePipelines);
@@ -267,6 +299,7 @@ export function createApplicationPipelineRoutes({
       lastOverlaySignature = null;
       lastVisiblePipelines = [];
       overlayHost.clearSource(PIPELINE_SESSION_HEALTH_LAYER_ID);
+      overlayHost.clearSource(PIPELINE_COVERAGE_LAYER_ID);
     },
 
     getStats() {

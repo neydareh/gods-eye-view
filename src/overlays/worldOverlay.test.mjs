@@ -1330,6 +1330,141 @@ test('segment overlay activation renders the selected evidence panel', async () 
   env.cleanup();
 });
 
+test('coverage states render on segments and the camera-gap report opens from a real control', async () => {
+  const env = installMockEnvironment();
+  env.viewer.dataSources = {
+    add(source) {
+      return Promise.resolve(source);
+    },
+    remove() {
+      return true;
+    },
+  };
+  env.viewer.camera.positionCartographic.height = 40_000;
+  initWorldOverlay(env.viewer);
+  let publishedEntries = [];
+  const routeLayer = createApplicationPipelineRoutes({
+    callerContext: { authorization: true },
+    overlayHost: {
+      ...applicationOverlayHost,
+      setEntries(sourceId, entries, options) {
+        publishedEntries = entries;
+        applicationOverlayHost.setEntries(
+          sourceId,
+          entries.map((entry) => ({
+            ...entry,
+            position: position(),
+            horizonCull: false,
+            edgeFade: 'none',
+          })),
+          options,
+        );
+      },
+    },
+  });
+  routeLayer.init(env.viewer);
+  await routeLayer.enable(env.viewer);
+  env.postRender.raise();
+  env.postRender.raise();
+  assert.equal(publishedEntries.length, 1);
+  const actions = env.document.getElementById('world-overlay-action-list');
+  const segmentButton = actions.children.find((button) =>
+    button.textContent.includes('pipe-practice-001'),
+  );
+  assert.ok(segmentButton);
+  assert.match(segmentButton.textContent, /Coverage Unavailable/);
+  assert.match(segmentButton.textContent, /Readiness Unavailable/);
+  segmentButton.click();
+  const panel = env.document.getElementById('world-overlay-route-details');
+  assert.match(
+    panel.textContent,
+    /Coverage: Unavailable: no linked camera can see this segment/,
+  );
+  assert.match(
+    panel.textContent,
+    /Readiness: Unavailable: no linked camera readiness score is available/,
+  );
+  const reportButton = actions.children.find((button) =>
+    button.textContent.includes('Open camera gap report'),
+  );
+  assert.ok(
+    reportButton,
+    'camera-gap report is a real accessible console control',
+  );
+  reportButton.click();
+  assert.match(panel.textContent, /PIPELINE CAMERA GAP REPORT/);
+  assert.match(panel.textContent, /Segments reviewed: 1/);
+  assert.match(panel.textContent, /New cameras needed: 1/);
+  assert.match(panel.textContent, /Segment seg-practice-001-a/);
+  routeLayer.destroy(env.viewer);
+  env.cleanup();
+});
+
+test('coverage control respects visibility and survives world, route, and local heights', async () => {
+  const env = installMockEnvironment();
+  env.viewer.dataSources = {
+    add(source) {
+      return Promise.resolve(source);
+    },
+    remove() {
+      return true;
+    },
+  };
+  initWorldOverlay(env.viewer);
+  const pipeline = {
+    id: 'pipe-coverage-private',
+    name: 'Private coverage route',
+    operator: 'Fixture',
+    product: 'oil',
+    countries: ['US'],
+    regions: ['texas'],
+    route: {
+      type: 'LineString',
+      coordinates: [
+        [-96, 30],
+        [-95, 31],
+      ],
+    },
+    timezone: 'UTC',
+    status: 'active',
+    riskLevel: 'medium',
+    visibilityPolicy: 'private',
+    source: { id: 'fixture' },
+    updatedAt: '2026-11-23T18:00:00Z',
+  };
+  const segment = {
+    id: 'seg-coverage-private',
+    pipelineId: pipeline.id,
+    name: 'Private coverage segment',
+    geometry: pipeline.route,
+    segmentType: 'remote_right_of_way',
+    riskLevel: 'medium',
+    status: 'active',
+  };
+  const routeLayer = createApplicationPipelineRoutes({
+    source: {
+      label: 'Private coverage fixture',
+      getSnapshot: async () => ({ pipelines: [pipeline], segments: [segment] }),
+    },
+    overlayHost: applicationOverlayHost,
+  });
+  routeLayer.init(env.viewer);
+  await routeLayer.enable(env.viewer);
+  for (const height of [800_000, 300_000, 40_000]) {
+    env.viewer.camera.positionCartographic.height = height;
+    await routeLayer.update(env.viewer);
+    assert.equal(routeLayer.getStats().count, 0);
+    assert.equal(
+      getWorldOverlayDiagnostics().entriesBySource['pipeline-watch-coverage'] ??
+        0,
+      0,
+    );
+  }
+  routeLayer.destroy(env.viewer);
+  env.cleanup();
+});
+
+
 test('viewport and horizon culling obey explicit policy inputs', () => {
   const point = position();
   const hiddenOccluder = { isPointVisible: () => false };

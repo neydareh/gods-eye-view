@@ -51,7 +51,7 @@ If a task grows beyond that size, split it into a new child task before continui
 | W2         | Future persistent edge boundary       | `DEFERRED`     | 0/5    | None                                                        | Future platform owner  |
 | W3         | Source adapters                       | `DONE` | 7/7 | None | Integrations           |
 | W4         | Analytics and correlation             | `COMPLETE` | 16/16 | None | Detection / data       |
-| W5         | Operator console and map              | `IN_PROGRESS` | 15/20 | None; `PW-W5-009` waits on `PW-W5-008` | Frontend / geospatial  |
+| W5         | Operator console and map              | `IN_PROGRESS` | 16/20 | `PW-W5-009`, `PW-W5-010` | Frontend / geospatial  |
 | W6         | SCADA, drone, dispatch, and response  | `IN_PROGRESS` | 8/12 | None; `PW-W6-009` waits on `PW-W6-005` | Integrations           |
 | W7         | Security, audit, and pilot operations | `IN_PROGRESS` | 1/7 | None; `PW-W7-001` is `BLOCKED` and the rest wait on incident work | Platform / QA          |
 
@@ -205,7 +205,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | PW-W5-005 | Add route metadata and provenance panel.        | W5-001, W5-002, W5-018 | `src/pipelineWatch/map/routeDetails.js`   | Selecting a route shows operator, product, region, source, freshness, confidence, and visibility. | `DONE`   |
 | PW-W5-006 | Add segment detail panel.                       | W5-001, W5-005 | `src/pipelineWatch/map/segmentDetails.js` | Segment view lists cameras, sensors, coverage, incidents, and readiness.                          | `DONE` |
 | PW-W5-007 | Add zone editor.                                | W4-001, W5-006 | `src/pipelineWatch/zones/editor.js`       | Operator can create, edit, disable, schedule, and snooze a zone.                                  | `DONE` |
-| PW-W5-008 | Add unified alert queue.                        | W0-005, W4-013 | `src/pipelineWatch/incidents/queue.js`    | Queue sorts by severity/age and opens the selected incident.                                      | `IN_PROGRESS` |
+| PW-W5-008 | Add unified alert queue.                        | W0-005, W4-013 | `src/pipelineWatch/incidents/queue.js`    | Queue sorts by severity/age and opens the selected incident.                                      | `DONE` |
 | PW-W5-009 | Add evidence panel.                             | W0-004, W5-008 | `src/pipelineWatch/incidents/evidence.js` | Visual, thermal, SCADA, drone, and field evidence render with provenance.                         | `PLANNED` |
 | PW-W5-010 | Add review actions and reasons.                 | W0-005, W5-008 | `src/pipelineWatch/incidents/review.js`   | Confirm, dismiss, escalate, and more-review persist with operator and reason.                     | `PLANNED` |
 | PW-W5-011 | Add dispatch approval, timeline, and field closure. | W0-006, W5-010 | `src/pipelineWatch/incidents/response.js` | Approval is separate from review. The timeline shows dispatch state and closure evidence. | `PLANNED` |

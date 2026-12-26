@@ -27,3 +27,23 @@ test('missing weather/time context leaves confidence unchanged and says why', ()
   assert.equal(result.applied, false);
   assert.match(result.reason, /absent/);
 });
+
+test('unrecognised weather is named rather than treated as clear weather', () => {
+  const result = weight.weigh({ confidence: 0.8, context: { weather: 'drizzle' } });
+  assert.equal(result.confidence, 0.8);
+  assert.equal(result.unrecognisedWeather, 'drizzle');
+  assert.match(result.reason, /unrecognised/);
+});
+
+test('weighting never raises confidence', () => {
+  const result = weight.weigh({ confidence: 0.8, context: { weather: 'rain' } });
+  assert.ok(result.confidence <= result.baselineConfidence);
+});
+
+test('UTC dawn hours are a named unmeasured policy assumption', () => {
+  const result = weight.weigh({ confidence: 0.8, context: { hour: 6 } });
+  const assumption = result.assumptions.find((item) => item.name === 'dawn policy');
+  assert.deepEqual(CONFIDENCE_POLICY.dawn.hoursUtc, [5, 7]);
+  assert.equal(assumption.measured, false);
+  assert.match(assumption.reason, /UTC/);
+});

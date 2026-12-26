@@ -1,3 +1,9 @@
+import {
+  setOverlayEntries,
+  setOverlayRouteDetails,
+  setOverlaySourceVisible,
+} from '../../overlays/worldOverlay.js';
+
 export const INCIDENT_QUEUE_LAYER_ID = 'pipeline-watch-incident-queue';
 
 const SEVERITY_ORDER = Object.freeze({ critical: 4, high: 3, medium: 2, low: 1 });
@@ -59,7 +65,15 @@ function detailsFor(incident) {
   ];
 }
 
-export function createIncidentQueue({ overlayHost = {}, position, onOpen } = {}) {
+export function createIncidentQueue({
+  overlayHost = {
+    setEntries: setOverlayEntries,
+    setVisible: setOverlaySourceVisible,
+    setRouteDetails: setOverlayRouteDetails,
+  },
+  position,
+  onOpen,
+} = {}) {
   let incidents = [];
   let selectedIncidentId = null;
   let positionForCurrent;

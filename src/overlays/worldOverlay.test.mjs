@@ -2936,29 +2936,26 @@ test('promoting an ambient entry to selected paints it once with no fading dupli
   } finally { env.cleanup(); }
 });
 
-test('incident queue renders an action row and opens the selected incident panel', () => {
+test('incident queue renders an action row and opens the selected incident panel', (t) => {
   const env = installMockEnvironment();
   try {
+    t.mock.method(Cesium.EllipsoidalOccluder.prototype, 'isPointVisible', () => true);
+    t.mock.method(Cesium.SceneTransforms, 'worldToWindowCoordinates', (_scene, _point, scratch) => {
+      scratch.x = 100; scratch.y = 100; return scratch;
+    });
     initWorldOverlay(env.viewer);
     const queue = createIncidentQueue({
       overlayHost: {
-        ...applicationOverlayHost,
-        setEntries(sourceId, entries, options) {
-          applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({ ...entry, horizonCull: false, edgeFade: 'none' })), options);
-        },
+        setEntries: setOverlayEntries,
+        setVisible: setOverlaySourceVisible,
+        setRouteDetails: setOverlayRouteDetails,
       },
       position: positionAtScreen(100, 100),
     });
-    queue.publish([{
-      id: 'incident-rendered-1',
-      severity: 'critical',
-      createdAt: '2026-11-23T18:00:00.000Z',
-      context: {
-        sources: ['thermal', 'scada'],
-        conflicts: [{ kind: 'evidence-unresolved' }],
-        crossSourceBasis: 'partial-inferred',
-      },
-    }]);
+    queue.publish([
+      { id: 'incident-rendered-1', severity: 'critical', createdAt: '2026-11-23T18:00:00.000Z', context: { sources: ['thermal', 'scada'], conflicts: [{ kind: 'evidence-unresolved', sources: ['thermal', 'scada'] }], crossSourceBasis: 'partial-inferred' } },
+      { id: 'incident-rendered-2', severity: 'low', createdAt: '2026-11-23T19:00:00.000Z', context: { sources: ['camera'], conflicts: [] } },
+    ]);
     env.postRender.raise();
     env.postRender.raise();
     const row = env.document.getElementById('world-overlay-action-list').children.find((candidate) => candidate.textContent.includes('incident-rendered-1'));

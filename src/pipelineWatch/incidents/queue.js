@@ -15,6 +15,18 @@ function conflictState(incident) {
   return 'No conflict reported';
 }
 
+function conflictSources(incident) {
+  const conflicts = incident?.conflicts ?? incident?.context?.conflicts ?? [];
+  const participants = incident?.context?.participants ?? [];
+  const contextSources = incident?.context?.sources ?? incident?.sources ?? [];
+  const byId = new Map(participants.map((participant) => [participant.observationId, participant.sourceKind]));
+  return [...new Set(conflicts.flatMap((conflict) => {
+    if (Array.isArray(conflict.sources)) return conflict.sources;
+    if (Array.isArray(conflict.participants)) return conflict.participants.map((id) => byId.get(id)).filter(Boolean);
+    return contextSources;
+  }))].sort();
+}
+
 function sourcesFor(incident) {
   const direct = Array.isArray(incident?.sources) ? incident.sources : [];
   const context = Array.isArray(incident?.context?.sources) ? incident.context.sources : [];
@@ -35,11 +47,13 @@ function orderedIncidents(incidents) {
 function detailsFor(incident) {
   const sources = [...new Set(sourcesFor(incident).filter(Boolean))].sort();
   const basis = incident?.crossSourceBasis ?? incident?.context?.crossSourceBasis;
+  const stateSources = conflictSources(incident);
   return [
     `Incident: ${incident.id}`,
     `Severity: ${incident.severity ?? 'unknown'}`,
     `Sources: ${sources.length ? sources.join(', ') : 'Not available'}`,
     `Conflict: ${conflictState(incident)}`,
+    ...(stateSources.length ? [`Conflict sources: ${stateSources.join(', ')}`] : []),
     ...(basis === 'partial-inferred' ? ['Evidence basis: Partial cross-source, includes inferred source kind'] : []),
     `Age anchor: ${incident.createdAt ?? incident.observedAt ?? 'Not available'}`,
   ];
@@ -47,12 +61,15 @@ function detailsFor(incident) {
 
 export function createIncidentQueue({ overlayHost = {}, position, onOpen } = {}) {
   let incidents = [];
+  let selectedIncidentId = null;
+  let positionForCurrent;
   const publish = (nextIncidents = [], { positionFor } = {}) => {
     if (!Array.isArray(nextIncidents)) throw new TypeError('incident queue requires an array');
     incidents = orderedIncidents(nextIncidents);
+    positionForCurrent = positionFor ?? positionForCurrent;
     const entries = incidents.length ? incidents.map((incident) => ({
       id: `incident-queue-${incident.id}`,
-      position: positionFor?.(incident) ?? position,
+      position: positionForCurrent?.(incident) ?? position,
       variant: 'card',
       title: `Alert · ${(incident.severity ?? 'unknown').toUpperCase()} · ${incident.id}`,
       details: detailsFor(incident),
@@ -60,10 +77,12 @@ export function createIncidentQueue({ overlayHost = {}, position, onOpen } = {})
       interactive: true,
       pinned: true,
       protected: true,
-      selected: true,
+      selected: incident.id === selectedIncidentId,
       activate: () => {
+        selectedIncidentId = incident.id;
         overlayHost.setRouteDetails?.({ kind: 'incident', lines: ['PIPELINE INCIDENT', ...detailsFor(incident)] });
         onOpen?.(incident);
+        publish(incidents);
         return true;
       },
     })) : [{

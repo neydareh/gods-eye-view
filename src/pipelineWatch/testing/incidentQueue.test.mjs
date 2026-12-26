@@ -15,16 +15,20 @@ test('queue sorts severity descending, oldest first, and stable id ties', () => 
 test('queue entry opens a rendered incident detail with severity, sources, and conflict state', () => {
   let details;
   let opened;
-  const queue = createIncidentQueue({ overlayHost: { setRouteDetails(value) { details = value; } }, onOpen(value) { opened = value; }, position: { x: 1, y: 2, z: 3 } });
+  let rendered;
+  const queue = createIncidentQueue({ overlayHost: { setRouteDetails(value) { details = value; }, setEntries(_id, entries) { rendered = entries; } }, onOpen(value) { opened = value; }, position: { x: 1, y: 2, z: 3 } });
   const target = incident('partial', 'high', '2026-11-23T18:00:00Z', { context: { crossSourceBasis: 'partial-inferred', conflicts: [{ kind: 'evidence-unresolved' }], sources: ['thermal', 'scada'] } });
   const entry = queue.publish([target])[0];
   assert.match(entry.title, /HIGH/);
   assert.match(entry.details.join('\n'), /Partial cross-source/);
+  assert.match(entry.details.join('\n'), /Conflict sources: scada, thermal/);
+  assert.equal(entry.selected, false);
   assert.equal(entry.activate(), true);
   assert.equal(opened, target);
   assert.match(details.lines.join('\n'), /Severity: high/);
   assert.match(details.lines.join('\n'), /Sources: scada, thermal/);
   assert.match(details.lines.join('\n'), /Evidence unresolved/);
+  assert.equal(rendered[0].selected, true);
 });
 
 test('empty queue renders an explicit empty state', () => {

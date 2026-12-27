@@ -47,13 +47,13 @@ If a task grows beyond that size, split it into a new child task before continui
 | Workstream | Scope                                 | Current status | Done   | Ready work                                                  | Primary owner          |
 | ---------- | ------------------------------------- | -------------- | ------ | ----------------------------------------------------------- | ---------------------- |
 | W0         | Domain contracts and validation       | `DONE`         | 8/8    | None                                                        | Coordinator / platform |
-| W1         | Fixtures, simulators, and replay      | `IN_PROGRESS` | 10/12 | `PW-W1-012` is with QA | Test infrastructure    |
+| W1         | Fixtures, simulators, and replay      | `IN_PROGRESS` | 11/12 | `PW-W1-008` remains `PLANNED` | Test infrastructure    |
 | W2         | Future persistent edge boundary       | `DEFERRED`     | 0/5    | None                                                        | Future platform owner  |
 | W3         | Source adapters                       | `DONE` | 7/7 | None | Integrations           |
 | W4         | Analytics and correlation             | `COMPLETE` | 16/16 | None | Detection / data       |
 | W5         | Operator console and map              | `COMPLETE` | 20/20 | None | Frontend / geospatial  |
 | W6         | SCADA, drone, dispatch, and response  | `COMPLETE` | 12/12 | None | Integrations           |
-| W7         | Security, audit, and pilot operations | `IN_PROGRESS` | 4/7 | `PW-W7-002` is with QA; `PW-W7-006` and `PW-W7-007` are assigned; `PW-W7-001` is `BLOCKED` | Platform / QA          |
+| W7         | Security, audit, and pilot operations | `IN_PROGRESS` | 5/7 | `PW-W7-006` is with QA; `PW-W7-007` is back with the builder; `PW-W7-001` is `BLOCKED` | Platform / QA          |
 
 ### 2a. Recommended pickup order
 
@@ -140,7 +140,7 @@ For parallel agent work, use one branch/worktree per task or per disjoint task g
 | PW-W1-009 | Add one possible-spill observation fixture.    | W0-003, W0-004, W1-001        | `data/pipeline-fixtures/cameras/practice-spill.json` | One pre-labeled camera observation links the synthetic segment and evidence with fixed IDs and timestamps. | `DONE`    |
 | PW-W1-010 | Add practice-run incident and review steps.    | W0-005, W1-009                | `server/pipelineWatch/incidents/practiceReview.js` | Repeated input resolves to one incident; confirmation records the operator, reason, and time once.         | `DONE`    |
 | PW-W1-011 | Add practice-run response and closure steps.  | W1-006, W1-010                | `server/pipelineWatch/incidents/practiceResponse.js` | Confirmation sends no dispatch. Separate recorded approval allows one mock dispatch. A field update with closure evidence closes the incident. | `DONE` |
-| PW-W1-012 | Verify the full practice run.                   | W1-007, W1-011                | `src/pipelineWatch/testing/practiceRun.test.mjs` | The Stage 1 gate below passes in the targeted test and in `npm test`.                                    | `IN_PROGRESS` |
+| PW-W1-012 | Verify the full practice run.                   | W1-007, W1-011                | `src/pipelineWatch/testing/practiceRun.test.mjs` | The Stage 1 gate below passes in the targeted test and in `npm test`.                                    | `DONE` |
 
 #### Stage 1 practice run
 
@@ -241,7 +241,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | ID        | Task                                         | Depends on             | Primary write scope                         | Done when and verify                                                                | Status    |
 | --------- | -------------------------------------------- | ---------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------- | --------- |
 | PW-W7-001 | Add append-only audit event writer.          | W0-005, W0-006         | `server/pipelineWatch/audit/events.js`      | Every review, dispatch, callback, and configuration change is recorded.             | `BLOCKED` |
-| PW-W7-002 | Add privacy-mask model and rendering policy. | W0-002, W5-009         | `src/pipelineWatch/privacy/masks.js`        | Masked areas are applied consistently to evidence views.                            | `IN_PROGRESS` |
+| PW-W7-002 | Add privacy-mask model and rendering policy. | W0-002, W5-009         | `src/pipelineWatch/privacy/masks.js`        | Masked areas are applied consistently to evidence views.                            | `DONE` |
 | PW-W7-003 | Add retention metadata and cleanup policy.   | W0-004, W0-005         | `server/pipelineWatch/storage/retention.js` | Evidence and audit records expose retention state and safe cleanup behavior.        | `DONE`    |
 | PW-W7-004 | Add pilot operator identity boundary.        | W0-005, W5-010         | `server/pipelineWatch/access/operator.js`   | Reviews and dispatch actions use a named operator identity.                         | `DONE` |
 | PW-W7-005 | Add secret/configuration boundary checks.    | W3-001, W6-005         | `server/pipelineWatch/security/secrets.js`  | Camera, SCADA, drone, and dispatch secrets never enter browser payloads.            | `DONE` |

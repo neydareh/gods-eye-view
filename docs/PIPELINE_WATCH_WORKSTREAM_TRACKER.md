@@ -47,7 +47,7 @@ If a task grows beyond that size, split it into a new child task before continui
 | Workstream | Scope                                 | Current status | Done   | Ready work                                                  | Primary owner          |
 | ---------- | ------------------------------------- | -------------- | ------ | ----------------------------------------------------------- | ---------------------- |
 | W0         | Domain contracts and validation       | `DONE`         | 8/8    | None                                                        | Coordinator / platform |
-| W1         | Fixtures, simulators, and replay      | `IN_PROGRESS` | 11/12 | `PW-W1-008` remains `PLANNED` | Test infrastructure    |
+| W1         | Fixtures, simulators, and replay      | `IN_PROGRESS` | 11/12 | `PW-W1-008` is assigned | Test infrastructure    |
 | W2         | Future persistent edge boundary       | `DEFERRED`     | 0/5    | None                                                        | Future platform owner  |
 | W3         | Source adapters                       | `DONE` | 7/7 | None | Integrations           |
 | W4         | Analytics and correlation             | `COMPLETE` | 16/16 | None | Detection / data       |
@@ -136,7 +136,7 @@ For parallel agent work, use one branch/worktree per task or per disjoint task g
 | PW-W1-005 | Add drone mission and media replay fixture.    | W0-003, W0-004, W1-001        | `data/pipeline-fixtures/drones/`        | Fixture covers requested, accepted, launched, failed, completed, and callback-duplicate states.            | `DONE`    |
 | PW-W1-006 | Add local mock dispatch adapter.                | W0-006                        | `data/pipeline-fixtures/dispatch/`      | Mock accepts one idempotency key, returns a stable job ID and simulated field update, and makes no external calls. | `DONE`   |
 | PW-W1-007 | Build deterministic replay runner.             | W0-008                        | `src/pipelineWatch/testing/replay.js`   | Replays supplied inputs in stable timestamp order using the fixture clock, without requiring every source; add replay test. | `DONE`    |
-| PW-W1-008 | Add failure switches to replay scenarios.      | W1-007, W1-012                | `src/pipelineWatch/testing/failures.js` | Simulate latency, disconnects, duplicate callbacks, stale/unavailable sources, and additional dispatch outcomes and retryable failures. | `PLANNED` |
+| PW-W1-008 | Add failure switches to replay scenarios.      | W1-007, W1-012                | `src/pipelineWatch/testing/failures.js` | Simulate latency, disconnects, duplicate callbacks, stale/unavailable sources, and additional dispatch outcomes and retryable failures. | `IN_PROGRESS` |
 | PW-W1-009 | Add one possible-spill observation fixture.    | W0-003, W0-004, W1-001        | `data/pipeline-fixtures/cameras/practice-spill.json` | One pre-labeled camera observation links the synthetic segment and evidence with fixed IDs and timestamps. | `DONE`    |
 | PW-W1-010 | Add practice-run incident and review steps.    | W0-005, W1-009                | `server/pipelineWatch/incidents/practiceReview.js` | Repeated input resolves to one incident; confirmation records the operator, reason, and time once.         | `DONE`    |
 | PW-W1-011 | Add practice-run response and closure steps.  | W1-006, W1-010                | `server/pipelineWatch/incidents/practiceResponse.js` | Confirmation sends no dispatch. Separate recorded approval allows one mock dispatch. A field update with closure evidence closes the incident. | `DONE` |

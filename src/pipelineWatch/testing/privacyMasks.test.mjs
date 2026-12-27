@@ -16,6 +16,8 @@ test('one normalized mask is rendered consistently for every evidence path', () 
   ];
   for (const record of records) assert.match(privacyMaskLine(record, [result]), /Privacy mask: mask-yard applied/);
   assert.match(privacyMaskLine(records[0], []), /Privacy mask: none applied/);
+  const visualOnly = createPrivacyMask({ id: 'mask-visual', region: { x: 0, y: 0, width: 0.5, height: 0.5 }, appliesTo: 'visual' });
+  assert.match(privacyMaskLine(records[1], [visualOnly]), /mask-visual covers visual; none covers thermal/);
   let details;
   createEvidencePanel({ overlayHost: { setRouteDetails(value) { details = value; } }, masks: [result] }).open({ id: 'incident-1', evidenceIds: records.map((record) => record.id) }, records);
   assert.equal(details.lines.filter((line) => line.startsWith('Privacy mask: mask-yard')).length, 5);
@@ -30,4 +32,12 @@ test('a missing or invalid region is refused instead of silently masking', () =>
   const invalid = createPrivacyMask({ id: 'outside', region: { x: 0.9, y: 0, width: 0.2, height: 0.2 } });
   assert.equal(invalid.accepted, false);
   assert.equal(invalid.code, 'mask_region_invalid');
+  for (const appliesTo of [[], ['thermals']]) {
+    const refusal = createPrivacyMask({ id: 'bad-coverage', region: { x: 0, y: 0, width: 0.2, height: 0.2 }, appliesTo });
+    assert.equal(refusal.accepted, false);
+    assert.equal(refusal.code, appliesTo.length ? 'mask_kind_unknown' : 'mask_coverage_required');
+  }
+  const bareKind = createPrivacyMask({ id: 'thermal-only', region: { x: 0, y: 0, width: 0.2, height: 0.2 }, appliesTo: 'thermal' });
+  assert.equal(bareKind.accepted, true);
+  assert.deepEqual(bareKind.mask.appliesTo, ['thermal']);
 });

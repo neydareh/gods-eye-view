@@ -52,6 +52,7 @@ function fixture() {
     'right-module-select',
     'god-eye-module',
     'coming-soon-module',
+    'cctv-watch-module',
   ];
   for (const id of ids) elements.set(id, new FakeElement(id));
   const documentRef = {
@@ -78,22 +79,68 @@ function fixture() {
   };
 }
 
-test('parent shell mounts God Eye left and Coming Soon right by default', () => {
+test('parent shell mounts God Eye left and hides the right pane by default', () => {
   const f = fixture();
   const shell = initializeParentShell(f);
   assert.deepEqual(shell.getState(), {
     left: 'god-eye',
-    right: 'coming-soon',
+    right: 'hidden',
   });
   assert.equal(
     f.elements.get('left-module-pane').children[0],
     f.elements.get('god-eye-module'),
   );
+  assert.equal(f.elements.get('right-module-pane').children.length, 0);
+  assert.equal(f.elements.get('right-module-pane').hidden, true);
+  assert.equal(f.elements.get('left-module-pane').hidden, false);
+  assert.equal(f.getResizeCount(), 1);
+});
+
+test('parent shell still offers Coming Soon when the right pane is reopened', () => {
+  const f = fixture();
+  const shell = initializeParentShell(f);
+  shell.setModules({ right: 'coming-soon' });
+  assert.deepEqual(shell.getState(), {
+    left: 'god-eye',
+    right: 'coming-soon',
+  });
   assert.equal(
     f.elements.get('right-module-pane').children[0],
     f.elements.get('coming-soon-module'),
   );
-  assert.equal(f.getResizeCount(), 1);
+  assert.equal(f.elements.get('right-module-pane').hidden, false);
+  assert.equal(
+    f.elements.get('parent-app-shell').dataset.rightModule,
+    'coming-soon',
+  );
+});
+
+test('parent shell clears the right pane content when it is hidden again', () => {
+  const f = fixture();
+  const shell = initializeParentShell(f);
+  shell.setModules({ right: 'cctv-watch' });
+  assert.equal(
+    f.elements.get('right-module-pane').children[0],
+    f.elements.get('cctv-watch-module'),
+  );
+  shell.setModules({ right: 'hidden' });
+  assert.deepEqual(shell.getState(), { left: 'god-eye', right: 'hidden' });
+  assert.equal(f.elements.get('right-module-pane').children.length, 0);
+  assert.equal(
+    f.elements.get('parent-app-shell').dataset.rightModule,
+    'hidden',
+  );
+});
+
+test('parent shell refuses to hide both panes at once', () => {
+  const f = fixture();
+  const shell = initializeParentShell(f);
+  shell.setModules({ left: 'hidden', right: 'hidden' });
+  assert.deepEqual(shell.getState(), { left: 'god-eye', right: 'hidden' });
+  assert.equal(
+    f.elements.get('left-module-pane').children[0],
+    f.elements.get('god-eye-module'),
+  );
 });
 
 test('parent shell publishes module changes', () => {
@@ -105,7 +152,7 @@ test('parent shell publishes module changes', () => {
   });
   shell.setModules({ left: 'coming-soon', right: 'cctv-watch' });
   assert.deepEqual(changes, [
-    { left: 'god-eye', right: 'coming-soon' },
+    { left: 'god-eye', right: 'hidden' },
     { left: 'coming-soon', right: 'cctv-watch' },
   ]);
 });
@@ -142,5 +189,21 @@ test('parent shell moves God Eye instead of duplicating it', () => {
   assert.equal(
     f.elements.get('left-module-pane').children[0],
     f.elements.get('coming-soon-module'),
+  );
+});
+
+test('parent shell moves God Eye to the right when its own pane is hidden', () => {
+  const f = fixture();
+  const shell = initializeParentShell(f);
+  shell.setModules({ left: 'coming-soon' });
+  shell.setModules({ right: 'god-eye' });
+  assert.deepEqual(shell.getState(), {
+    left: 'coming-soon',
+    right: 'god-eye',
+  });
+  assert.equal(
+    f.elements.get('right-module-pane').hidden,
+    false,
+    'reopening the right pane must make it visible again',
   );
 });

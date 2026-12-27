@@ -106,6 +106,22 @@
   gap: 1px;
 }
 
+/* A hidden pane leaves the grid so the remaining module takes the full width.
+   `hidden` on the pane removes it from the accessibility tree as well. */
+.parent-app-shell[data-right-module='hidden'] .module-pane-right,
+.parent-app-shell[data-left-module='hidden'] .module-pane-left {
+  display: none;
+}
+
+.parent-app-shell[data-right-module='hidden'] .parent-app-split,
+.parent-app-shell[data-left-module='hidden'] .parent-app-split {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.parent-app-shell[data-left-module='hidden'] .parent-app-split {
+  grid-template-rows: minmax(0, 1fr);
+}
+
 .module-pane {
   position: relative;
   min-width: 0;
@@ -296,5 +312,12 @@ body > .module-surface {
   .parent-app-split {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  /* Stacked panes must not leave an empty row for the hidden side. */
+  .parent-app-shell[data-right-module='hidden'] .parent-app-split,
+  .parent-app-shell[data-left-module='hidden'] .parent-app-split {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr);
   }
 }

@@ -2,6 +2,10 @@ const MODULES = Object.freeze([
   { id: 'god-eye', label: "God's Eye View", elementId: 'god-eye-module' },
   { id: 'cctv-watch', label: 'CCTV Watch', elementId: 'cctv-watch-module' },
   { id: 'coming-soon', label: 'Coming Soon', elementId: 'coming-soon-module' },
+  // No element: the pane is removed from the layout so the other side gets the
+  // whole width. The split drops to one column in CSS from the shell data
+  // attribute, so Cesium receives a real resize rather than a hidden pane.
+  { id: 'hidden', label: 'Hidden' },
 ]);
 
 function createEmptyModule(documentRef, side) {
@@ -32,6 +36,10 @@ function populateSelector(documentRef, select, selectedId) {
 
 function moduleById(moduleId) {
   return MODULES.find((module) => module.id === moduleId) || MODULES[1];
+}
+
+function isHiddenModule(moduleId) {
+  return moduleId === 'hidden';
 }
 
 function createModuleChangeEvent(windowRef, detail) {
@@ -79,7 +87,7 @@ export function initializeParentShell({
   const emptyRight = createEmptyModule(documentRef, 'Right');
   const state = {
     left: 'god-eye',
-    right: 'coming-soon',
+    right: 'hidden',
   };
 
   populateSelector(documentRef, leftSelect, state.left);
@@ -92,7 +100,19 @@ export function initializeParentShell({
     return nextId;
   }
 
+  // Hiding both panes would leave nothing on screen, so the left side is the
+  // one that comes back. Hiding the right side alone is the supported case.
+  function keepOnePaneVisible() {
+    if (isHiddenModule(state.left) && isHiddenModule(state.right))
+      state.left = 'god-eye';
+  }
+
   function mountPane(pane, side, moduleId) {
+    if (isHiddenModule(moduleId)) {
+      pane.replaceChildren();
+      pane.dataset.module = 'hidden';
+      return;
+    }
     const module = moduleById(moduleId);
     const element = documentRef.getElementById(module.elementId);
     pane.replaceChildren(element || (side === 'left' ? emptyLeft : emptyRight));
@@ -106,6 +126,10 @@ export function initializeParentShell({
     rightSelect.value = state.right;
     shell.dataset.leftModule = state.left;
     shell.dataset.rightModule = state.right;
+    for (const pane of [leftPane, rightPane]) {
+      pane.hidden = isHiddenModule(pane === leftPane ? state.left : state.right);
+      pane.toggleAttribute?.('inert', pane.hidden);
+    }
     const detail = Object.freeze({ ...state });
     onModulesChanged?.(detail);
     windowRef.dispatchEvent(createModuleChangeEvent(windowRef, detail));
@@ -114,10 +138,12 @@ export function initializeParentShell({
 
   leftSelect.addEventListener('change', () => {
     state.left = selectedFor('left', leftSelect.value);
+    keepOnePaneVisible();
     sync();
   });
   rightSelect.addEventListener('change', () => {
     state.right = selectedFor('right', rightSelect.value);
+    keepOnePaneVisible();
     sync();
   });
 
@@ -128,7 +154,8 @@ export function initializeParentShell({
       state.left = selectedFor('left', left);
       state.right = selectedFor('right', right);
       if (state.left === 'god-eye' && state.right === 'god-eye')
-        state.right = 'coming-soon';
+        state.right = 'hidden';
+      keepOnePaneVisible();
       sync();
     },
   });

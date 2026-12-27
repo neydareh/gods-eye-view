@@ -451,6 +451,40 @@ function writePlacement(
   return placement;
 }
 
+/**
+ * Move a placement vertically and keep its leader attached to the same anchor.
+ * Placement objects are pooled and rewritten every frame, so this mutates one in
+ * place: the rect, its centre, and the leader endpoint the card draws from.
+ * The endpoint is clamped into the moved rect, which reproduces the shipped
+ * above/below endpoints (bottom edge when above, top edge when below) and stays
+ * honest once a card has been pushed past its anchor.
+ * @param {object} placement Placement written by {@link placementVariants}.
+ * @param {number} dy Vertical delta in CSS pixels; negative moves up.
+ * @param {number} viewportHeight Live viewport height, for the bottom clamp.
+ * @param {number} [margin=4] Keep this far inside the viewport.
+ * @returns {object} The same placement object.
+ */
+export function shiftPlacementVertically(
+  placement,
+  dy,
+  viewportHeight,
+  margin = 4,
+) {
+  const rect = placement?.rect;
+  if (!rect || !Number.isFinite(dy) || dy === 0) return placement;
+  const nextY = Math.round(
+    clampPlacementCoordinate(rect.y + dy, rect.h, viewportHeight, margin),
+  );
+  if (nextY === rect.y) return placement;
+  rect.y = nextY;
+  placement.centerY = nextY + rect.h / 2;
+  placement.leadToY = Math.max(
+    rect.y,
+    Math.min(placement.anchorY, rect.y + rect.h),
+  );
+  return placement;
+}
+
 const PLACEMENT_ORDERS = Object.freeze({
   above: Object.freeze(['above', 'below', 'right', 'left']),
   below: Object.freeze(['below', 'above', 'right', 'left']),

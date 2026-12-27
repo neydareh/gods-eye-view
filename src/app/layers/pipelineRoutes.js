@@ -15,6 +15,7 @@ import { PIPELINE_LOD_LEVELS, resolvePipelineLod } from '../../pipelineWatch/map
 import { filterVisiblePipelineData } from '../../pipelineWatch/access/visibility.js';
 import { composeSessionHealth, createSessionHealthEntry, deriveSessionHealth } from '../../pipelineWatch/health/session.js';
 import { validatePipeline, validateSegment } from '../../pipelineWatch/contracts/pipeline.js';
+import { PIPELINE_WATCH_COLLISION_GROUP } from '../../pipelineWatch/map/collisionGroup.js';
 import { overlayHost as defaultOverlayHost } from './overlayHost.js';
 
 export const PIPELINE_ROUTES_LAYER_ID = 'pipeline-watch-routes';
@@ -145,14 +146,14 @@ export function createApplicationPipelineRoutes({
     const addForm = (label, value, submit) => ({ fields: fields(value), submitLabel: label, submit });
     const zones = zoneEditor.list();
     const publishDetails = (lines) => overlayHost.setRouteDetails?.({ kind: 'zone-editor', lines });
-    const controls = [{ id: 'pipeline-zone-create', position, variant: 'card', title: 'Create zone', details: [zones.length ? 'Create another zone on the visible segment.' : 'No zones configured for visible segments.', 'Enter a name and polygon bounds.', 'Storage: memory-only; changes will not survive a reload.'], accessibilityLabel: 'Create zone', interactive: true, pinned: true, protected: true, form: addForm('Create zone', { name: 'New zone' }, (values) => { const created = zoneEditor.create({ id: `zone-${Date.now()}-${zones.length}`, name: values.name, segmentId: visibleSegment.id, geometry: geometryFrom(values) }); publishDetails(['ZONE EDITOR', created.message]); publishZoneEditor(segments, pipelines); }) }];
+    const controls = [{ id: 'pipeline-zone-create', position, variant: 'card', title: 'Create zone', details: [zones.length ? 'Create another zone on the visible segment.' : 'No zones configured for visible segments.', 'Enter a name and polygon bounds.', 'Storage: memory-only; changes will not survive a reload.'], accessibilityLabel: 'Create zone', interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, form: addForm('Create zone', { name: 'New zone' }, (values) => { const created = zoneEditor.create({ id: `zone-${Date.now()}-${zones.length}`, name: values.name, segmentId: visibleSegment.id, geometry: geometryFrom(values) }); publishDetails(['ZONE EDITOR', created.message]); publishZoneEditor(segments, pipelines); }) }];
     for (const zone of zones) {
       const currentRing = zone.geometry?.coordinates?.[0] ?? [];
       const current = { name: zone.name, west: currentRing[0]?.[0] ?? bounds.west, south: currentRing[0]?.[1] ?? bounds.south, east: currentRing[2]?.[0] ?? bounds.east, north: currentRing[2]?.[1] ?? bounds.north };
-      controls.push({ id: `pipeline-zone-${zone.id}-edit`, position, variant: 'card', title: 'Edit zone', details: [`Zone: ${zone.name ?? zone.id}`, `Segment: ${zone.segmentId}`, `Storage: ${ZONE_EDITOR_STORAGE}`], accessibilityLabel: `Edit zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, form: addForm('Save edit', current, (values) => { const changed = zoneEditor.edit(zone.id, { name: values.name, geometry: geometryFrom(values) }); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); }) });
-      controls.push({ id: `pipeline-zone-${zone.id}-disable`, position, variant: 'card', title: 'Disable zone', details: [`Zone: ${zone.name ?? zone.id}`], accessibilityLabel: `Disable zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, activate: () => { const changed = zoneEditor.disable(zone.id); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); return true; } });
-      controls.push({ id: `pipeline-zone-${zone.id}-schedule`, position, variant: 'card', title: 'Schedule zone', details: ['Enter the schedule window.'], accessibilityLabel: `Schedule zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, form: { fields: [{ name: 'days', label: 'Days', value: 'Mon,Tue,Wed,Thu,Fri' }, { name: 'start', label: 'Start', value: '08:00' }, { name: 'end', label: 'End', value: '18:00' }, { name: 'timezone', label: 'Timezone', value: 'UTC' }], submitLabel: 'Save schedule', submit: (values) => { const changed = zoneEditor.schedule(zone.id, { days: values.days.split(',').map((day) => day.trim()), start: values.start, end: values.end, timezone: values.timezone }); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); } } });
-      controls.push({ id: `pipeline-zone-${zone.id}-snooze`, position, variant: 'card', title: 'Snooze zone', details: ['Enter when the snooze ends.'], accessibilityLabel: `Snooze zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, form: { fields: [{ name: 'until', label: 'Snooze until', value: new Date(Date.now() + 3_600_000).toISOString().slice(0, 16), type: 'datetime-local' }], submitLabel: 'Save snooze', submit: (values) => { const changed = zoneEditor.snooze(zone.id, new Date(values.until).toISOString()); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); } } });
+      controls.push({ id: `pipeline-zone-${zone.id}-edit`, position, variant: 'card', title: 'Edit zone', details: [`Zone: ${zone.name ?? zone.id}`, `Segment: ${zone.segmentId}`, `Storage: ${ZONE_EDITOR_STORAGE}`], accessibilityLabel: `Edit zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, form: addForm('Save edit', current, (values) => { const changed = zoneEditor.edit(zone.id, { name: values.name, geometry: geometryFrom(values) }); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); }) });
+      controls.push({ id: `pipeline-zone-${zone.id}-disable`, position, variant: 'card', title: 'Disable zone', details: [`Zone: ${zone.name ?? zone.id}`], accessibilityLabel: `Disable zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, activate: () => { const changed = zoneEditor.disable(zone.id); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); return true; } });
+      controls.push({ id: `pipeline-zone-${zone.id}-schedule`, position, variant: 'card', title: 'Schedule zone', details: ['Enter the schedule window.'], accessibilityLabel: `Schedule zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, form: { fields: [{ name: 'days', label: 'Days', value: 'Mon,Tue,Wed,Thu,Fri' }, { name: 'start', label: 'Start', value: '08:00' }, { name: 'end', label: 'End', value: '18:00' }, { name: 'timezone', label: 'Timezone', value: 'UTC' }], submitLabel: 'Save schedule', submit: (values) => { const changed = zoneEditor.schedule(zone.id, { days: values.days.split(',').map((day) => day.trim()), start: values.start, end: values.end, timezone: values.timezone }); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); } } });
+      controls.push({ id: `pipeline-zone-${zone.id}-snooze`, position, variant: 'card', title: 'Snooze zone', details: ['Enter when the snooze ends.'], accessibilityLabel: `Snooze zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, form: { fields: [{ name: 'until', label: 'Snooze until', value: new Date(Date.now() + 3_600_000).toISOString().slice(0, 16), type: 'datetime-local' }], submitLabel: 'Save snooze', submit: (values) => { const changed = zoneEditor.snooze(zone.id, new Date(values.until).toISOString()); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); } } });
     }
     overlayHost.setEntries(PIPELINE_ZONES_LAYER_ID, controls, { visible: enabled, collisionCapacity: 8 });
     overlayHost.setVisible(PIPELINE_ZONES_LAYER_ID, enabled);
@@ -175,7 +176,7 @@ export function createApplicationPipelineRoutes({
     overlayHost.setEntries(PIPELINE_SCADA_LAYER_ID, [{
       id: `scada-alarm-${alarm.id}`, position: Cesium.Cartesian3.fromDegrees(...anchor), variant: 'card',
       title: 'SCADA alarm', details: [`${alarm.tagId}: ${alarm.value} ${alarm.unit}`, 'Focus map and open alarm evidence'],
-      accessibilityLabel: `Focus SCADA alarm ${alarm.id}`, interactive: true, pinned: true, protected: true,
+      accessibilityLabel: `Focus SCADA alarm ${alarm.id}`, interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP,
       activate: () => scadaFocus.focus(alarm, { visibleSegments: segments }).focused,
     }], { visible: enabled, collisionCapacity: 1 });
     overlayHost.setVisible(PIPELINE_SCADA_LAYER_ID, enabled);
@@ -212,6 +213,7 @@ export function createApplicationPipelineRoutes({
         ? `Segment ${entity.pipelineId} ${segmentViews.get(entity.id).name}: Coverage ${segmentViews.get(entity.id).coverage.status}; Readiness ${segmentViews.get(entity.id).readiness.status}`
         : `${entity.pipelineId} pipeline route`,
       protected: entity.visibilityPolicy === 'private',
+      collisionGroup: PIPELINE_WATCH_COLLISION_GROUP,
       selected: entity.id === selectedId || entity.pipelineId === selectedPipelineId,
       interactive: true,
       activate: () => {
@@ -229,6 +231,7 @@ export function createApplicationPipelineRoutes({
       details: ['Pipeline Watch route'],
       accessibilityLabel: `${marker.label} pipeline marker`,
       protected: marker.visibilityPolicy === 'private',
+      collisionGroup: PIPELINE_WATCH_COLLISION_GROUP,
       selected: marker.id === selectedId || marker.pipelineId === selectedPipelineId,
       interactive: true,
       activate: () => {
@@ -256,6 +259,8 @@ export function createApplicationPipelineRoutes({
         interactive: true,
         pinned: true,
         protected: true,
+        listCard: true,
+        collisionGroup: PIPELINE_WATCH_COLLISION_GROUP,
         tracked: true,
         activate: () => {
           overlayHost.setRouteDetails?.(report);

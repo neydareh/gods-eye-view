@@ -1,3 +1,5 @@
+import { PIPELINE_WATCH_COLLISION_GROUP } from './collisionGroup.js';
+
 export const DRONE_MISSIONS_LAYER_ID = 'pipeline-watch-drone-missions';
 
 const labels = Object.freeze({
@@ -30,6 +32,8 @@ export function createDroneMissionLayer({ source, onChange } = {}) {
       interactive: true,
       pinned: true,
       protected: true,
+      listCard: true,
+      collisionGroup: PIPELINE_WATCH_COLLISION_GROUP,
       activate: () => true,
     }];
   };

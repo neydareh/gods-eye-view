@@ -1,4 +1,5 @@
 import { SOURCE_HEALTH_STATES } from '../../../server/pipelineWatch/adapters/health.js';
+import { PIPELINE_WATCH_COLLISION_GROUP } from '../map/collisionGroup.js';
 
 export const SESSION_HEALTH_STATES = Object.freeze(['active', 'paused', 'stale', 'offline', 'unavailable']);
 
@@ -52,8 +53,11 @@ export function createSessionHealthEntry({ health, position, onAction } = {}) {
   if (!position) throw new TypeError('session health position is required');
   return {
     id: 'pipeline-watch-session-health', position, variant: 'card', title: health.label,
-    details: [health.label], accessibilityLabel: health.label, interactive: true, protected: true,
-    collisionGroup: 'pipeline-watch-session-health',
+    // The title already carries the full sentence. Repeating it in the body
+    // printed the same line twice inside one card, so the body names the action
+    // instead.
+    details: [`Action: ${health.actionLabel}`], accessibilityLabel: health.label, interactive: true, pinned: true, protected: true, listCard: true,
+    collisionGroup: PIPELINE_WATCH_COLLISION_GROUP,
     activate: () => { onAction?.(health.state); return true; },
   };
 }

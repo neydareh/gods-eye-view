@@ -9,6 +9,11 @@ import {
   getKeyholeGeometry,
   keyholeLabelAlphaFromGeometry,
 } from '../celestialRing.js';
+import {
+  PINNED_LIST_ID,
+  pinnedListSignature,
+  renderPinnedList,
+} from '../pipelineWatch/map/pinnedList.js';
 import { BoundedCohort, stableIdentityHash } from '../data/detectionCohort.js';
 import { LabelArbiter, LABEL_ARBITER_TIMING } from '../data/labelArbiter.js';
 import {
@@ -19,6 +24,7 @@ import {
   measureOverlayEntry,
   paintOverlayEntry,
   placementVariants,
+  shiftPlacementVertically,
 } from './worldOverlayDraw.js';
 import { WORLD_OVERLAY_STYLE } from './worldOverlayTokens.js';
 
@@ -40,6 +46,11 @@ const PAINT_TARGET_SHARED = 'shared';
 const PAINT_TARGET_DETECTION = 'detection';
 const OCCLUDER_PADDING_PX = 6;
 const OCCLUDER_REFRESH_MS = 100;
+// Pinned cards that cannot find a free corner stack down the screen instead of
+// printing over one another: the gap between stacked cards, and the bound on
+// how many times one card may step down before it settles for its position.
+const PROTECTED_STACK_GAP_PX = 6;
+const PROTECTED_STACK_MAX_ATTEMPTS = 8;
 const DEFAULT_COHORT_LIMIT = 256;
 const MAX_SOURCE_COHORT_LIMIT = 900;
 const DEFAULT_COLLISION_CAPACITY = 96;
@@ -165,6 +176,16 @@ let _accessibilityList = null;
 let _accessibilityStatus = null;
 /** @type {HTMLElement|null} */
 let _routeDetails = null;
+/** @type {HTMLElement|null} Dock that lists pinned cards instead of painting them. */
+let _pinnedList = null;
+let _pinnedListSignature = '';
+/** Pinned-card rows collected for the current frame. */
+const _pinnedRows = [];
+let _pinnedRowCount = 0;
+/** Keys whose inline form is open in the pinned list. */
+const _pinnedExpandedKeys = new Set();
+/** True when the operator folded the dock down to its header. */
+let _pinnedListCollapsed = false;
 let _accessibilitySignature = '';
 const _accessibleActivatorByKey = new Map();
 /** @type {HTMLCanvasElement|null} Host-owned detection blend-isolation surface. */
@@ -466,6 +487,8 @@ export function normalizeOverlayEntry(sourceId, entry) {
       : 0,
     selected: entry.selected === true,
     pinned: entry.pinned === true,
+    // A pinned card may be listed instead of drawn on the map (entry.listCard).
+    listCard: entry.listCard === true,
     protected: entry.protected === true,
     tracked: entry.tracked === true || variant === 'tracked',
     active: entry.active === true,
@@ -1222,6 +1245,48 @@ export function overlayRectIntersectsAnyHard(
   return false;
 }
 
+/**
+ * Push a card down the screen until it clears every protected rectangle already
+ * accepted in its domain, so clustered pinned cards read as a column instead of
+ * printing on top of one another. Every corner of a large card can lose to the
+ * nearest neighbour; this is the step that used to leave them all overlapping.
+ * The card keeps its anchor, so the leader it draws still points at the same
+ * place, and movement stops at the viewport edge rather than leaving the frame.
+ * @param {object|null} placement Chosen placement, mutated in place.
+ * @param {ReadonlyArray<object>} rects Accepted protected rectangles.
+ * @param {number} count Number of valid entries in `rects`.
+ * @param {number} viewportHeight Live canvas height in CSS pixels.
+ * @returns {object|null} The same placement, or null when there was none.
+ */
+function separateProtectedPlacement(placement, rects, count, viewportHeight) {
+  const rect = placement?.rect;
+  if (!rect) return placement;
+  for (let attempt = 0; attempt < PROTECTED_STACK_MAX_ATTEMPTS; attempt++) {
+    let blockerBottom = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < count; i++) {
+      const other = rects[i];
+      const overlapW =
+        Math.min(rect.x + rect.w, other.x + other.w) -
+        Math.max(rect.x, other.x);
+      const overlapH =
+        Math.min(rect.y + rect.h, other.y + other.h) -
+        Math.max(rect.y, other.y);
+      if (overlapW > 0 && overlapH > 0 && other.y + other.h > blockerBottom)
+        blockerBottom = other.y + other.h;
+    }
+    if (!Number.isFinite(blockerBottom)) return placement;
+    const before = rect.y;
+    shiftPlacementVertically(
+      placement,
+      blockerBottom + PROTECTED_STACK_GAP_PX - rect.y,
+      viewportHeight,
+    );
+    // Clamped at the bottom margin: no room left to separate it further.
+    if (rect.y === before) return placement;
+  }
+  return placement;
+}
+
 function leastOverlappingPlacement(placements, exclusions, count) {
   let best = null;
   let bestArea = Number.POSITIVE_INFINITY;
@@ -1323,6 +1388,16 @@ function ensureOverlayDom() {
     _routeDetails.hidden = true;
     document.body.appendChild(_routeDetails);
   }
+  _pinnedList = document.getElementById(PINNED_LIST_ID);
+  if (!_pinnedList) {
+    _pinnedList = document.createElement('aside');
+    _pinnedList.id = PINNED_LIST_ID;
+    _pinnedList.className = 'world-overlay-pinned-list';
+    _pinnedList.setAttribute('aria-label', 'Pinned cards');
+    _pinnedList.hidden = true;
+    document.body.appendChild(_pinnedList);
+  }
+  _pinnedListSignature = '';
   _ctx = _canvas.getContext('2d', { alpha: true, desynchronized: true });
   _detectionCtx = _detectionSurface.getContext('2d', {
     alpha: true,
@@ -2140,8 +2215,74 @@ function snapshotAndProject(entry, source, viewProjection, keyhole) {
  * objects, placement objects, and the domain buffers are all reused, and live
  * membership is carried by `candidate.frameStamp` instead of a rebuilt map.
  */
+/**
+ * One row of the pinned list, taken from the entry that used to paint a card.
+ * The row carries the same activation the card had, so moving a card off the
+ * map does not remove the way back to its anchor.
+ */
+function pinnedRowFor(source, entry) {
+  return {
+    key: entryKey(source.id, entry.id),
+    title: entry.title || entry.accessibilityLabel || entry.id,
+    details: entry.details,
+    accessibilityLabel: entry.accessibilityLabel,
+    selected: entry.selected === true,
+    form: entry.form,
+    activate: entry.activate,
+  };
+}
+
+function togglePinnedListCollapsed(next) {
+  _pinnedListCollapsed = next === undefined ? !_pinnedListCollapsed : next === true;
+  _pinnedListSignature = '';
+  _viewer?.scene?.requestRender?.();
+}
+
+function togglePinnedRow(key) {
+  if (_pinnedExpandedKeys.has(key)) _pinnedExpandedKeys.delete(key);
+  else _pinnedExpandedKeys.add(key);
+  // Force the next frame past the signature check so the form opens at once.
+  _pinnedListSignature = '';
+  _viewer?.scene?.requestRender?.();
+}
+
+function activatePinnedRow(row) {
+  const accepted = typeof row.activate === 'function' ? row.activate() : undefined;
+  if (accepted !== false && _accessibilityStatus) {
+    _accessibilityStatus.textContent = `Focusing ${row.accessibilityLabel || row.title}`;
+  }
+  return accepted;
+}
+
+/**
+ * Mirror the collected pinned cards into the dock.
+ *
+ * A paint frame runs continuously, so this only rebuilds when the rows, their
+ * text or their open state actually changed: a rebuild would drop typed form
+ * input and focus.
+ */
+function syncPinnedList() {
+  if (!_pinnedList) return;
+  const rows = _pinnedRows.slice(0, _pinnedRowCount);
+  const isExpanded = (key) => _pinnedExpandedKeys.has(key);
+  const signature = pinnedListSignature(rows, isExpanded, _pinnedListCollapsed);
+  if (signature === _pinnedListSignature) return;
+  _pinnedListSignature = signature;
+  renderPinnedList({
+    root: _pinnedList,
+    documentRef: document,
+    rows,
+    isExpanded,
+    onToggle: togglePinnedRow,
+    onActivate: activatePinnedRow,
+    collapsed: _pinnedListCollapsed,
+    onToggleCollapsed: togglePinnedListCollapsed,
+  });
+}
+
 function collectFrameCandidates(keyhole, viewProjection) {
   resetFrameDomains();
+  _pinnedRowCount = 0;
   let candidateCount = 0;
   let projectedCount = 0;
   for (let s = 0; s < _sourceList.length; s++) {
@@ -2171,6 +2312,13 @@ function collectFrameCandidates(keyhole, viewProjection) {
       candidateCount += cohort.length;
       for (let i = 0; i < cohort.length; i++) {
         const entry = cohort[i];
+        // A listed pinned card is not a map card: it is drawn by the dock, so it
+        // skips projection, placement and the image gate entirely. Its row stays
+        // present even when its anchor is off-screen, which is the point.
+        if (entry.listCard === true) {
+          _pinnedRows[_pinnedRowCount++] = pinnedRowFor(source, entry);
+          continue;
+        }
         // Source-owned stable slots are dereferenced on every frame, before
         // the numeric projection path. Ambient CCTV has no pre-frame chrome;
         // the shipped pinned-card exception remains immediate feedback.
@@ -2258,6 +2406,12 @@ function collectFrameCandidates(keyhole, viewProjection) {
         candidate.placements,
         domain.protectedRects,
         domain.protectedRectCount,
+      );
+      placement = separateProtectedPlacement(
+        placement,
+        domain.protectedRects,
+        domain.protectedRectCount,
+        _canvasHeight,
       );
       candidate._record.protectedPlacement = placement;
       if (placement)
@@ -2625,6 +2779,7 @@ function paintFrame(keyhole) {
   _diagnostics.paintRectPoolSize = _paintRectPool.length;
   _diagnostics.paintMs = nowMs() - started;
   syncAccessibleActions();
+  syncPinnedList();
   _canvasNeedsClear =
     _paintRectCount > 0 || activeCustomPaintLaneCount(PAINT_TARGET_SHARED) > 0;
 }
@@ -2676,6 +2831,10 @@ function drawWorldOverlay() {
   if (!overlayHasPaintWork(timestamp)) {
     resetFrameDiagnostics();
     _solveDirty = false;
+    if (_pinnedRowCount > 0) {
+      _pinnedRowCount = 0;
+      syncPinnedList();
+    }
     if (_canvasNeedsClear || _detectionSurfaceNeedsClear) clearCanvas();
     if (_accessibilitySignature) {
       _hitRectCount = 0;

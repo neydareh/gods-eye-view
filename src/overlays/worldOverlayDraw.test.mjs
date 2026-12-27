@@ -23,6 +23,7 @@ import {
   leaderRevealProgress,
   tacticalCardRevealAlpha,
   placementVariants,
+  shiftPlacementVertically,
   roundedRectPath,
 } from './worldOverlayDraw.js';
 import { createCctvThumbnailOverlayEntry, createFrameSlot } from '../data/cctvCards.js';
@@ -222,6 +223,48 @@ test('placement variants flip below near the top and stay viewport-clamped', () 
     viewportHeight: 100,
   }, reused), reused);
   assert.equal(reused[0].corner, 'above');
+});
+
+test('shifting a placement moves the card and keeps its leader on the anchor', () => {
+  const [above] = placementVariants({
+    anchorX: 100,
+    anchorY: 120,
+    width: 80,
+    height: 30,
+    viewportWidth: 400,
+    viewportHeight: 400,
+    gap: 10,
+  });
+  assert.equal(above.corner, 'above');
+  const anchorY = above.anchorY;
+  shiftPlacementVertically(above, 40, 400);
+  assert.equal(above.rect.y, anchorY - 10 - 30 + 40);
+  assert.equal(above.centerY, above.rect.y + 15, 'the centre follows the rect');
+  assert.equal(
+    above.leadToY,
+    Math.min(above.rect.y + above.rect.h, Math.max(above.rect.y, anchorY)),
+    'the leader lands on the card edge nearest the anchor',
+  );
+  assert.equal(above.anchorY, anchorY, 'the anchor itself never moves');
+});
+
+test('a vertical shift stops at the viewport margin instead of leaving the frame', () => {
+  const [below] = placementVariants({
+    anchorX: 100,
+    anchorY: 300,
+    width: 80,
+    height: 40,
+    viewportWidth: 400,
+    viewportHeight: 400,
+    gap: 10,
+  });
+  shiftPlacementVertically(below, 1000, 400);
+  assert.equal(below.rect.y, 400 - 40 - 4);
+  const settled = below.rect.y;
+  shiftPlacementVertically(below, 1000, 400);
+  assert.equal(below.rect.y, settled, 'an already-clamped card does not creep');
+  shiftPlacementVertically(below, 0, 400);
+  assert.equal(below.rect.y, settled, 'a zero shift is a no-op');
 });
 
 test('tactical cards retain vertical-only placement and sprite-edge leaders', () => {

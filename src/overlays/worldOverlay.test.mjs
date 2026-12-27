@@ -1157,6 +1157,94 @@ test('route overlay button activation renders the selected route details', async
   env.cleanup();
 });
 
+/** Rows of the docked pinned list, in publication order. */
+function pinnedListRows(env) {
+  const dock = env.document.getElementById('world-overlay-pinned-list');
+  if (!dock || dock.hidden) return [];
+  const rows = dock.children[1];
+  return rows ? rows.children : [];
+}
+
+/** Row text as the operator reads it: title first, then the detail lines. */
+function pinnedRowText(row) {
+  const body = row.children[0].children[1];
+  return body.children.map((child) => child.textContent ?? '').join(' ');
+}
+
+function pinnedRowMatching(env, text) {
+  return pinnedListRows(env).find(
+    (row) =>
+      pinnedRowText(row).includes(text) ||
+      String(pinnedRowButton(row)?.['aria-label'] ?? '').includes(text),
+  );
+}
+
+function pinnedRowButton(row) {
+  return row.children[0];
+}
+
+/** Open the inline form of a form row and return its container. */
+function openPinnedForm(env, text) {
+  let row = pinnedRowMatching(env, text);
+  assert.ok(row, `${text} row is listed`);
+  if (!row.children[1]) {
+    pinnedRowButton(row).click();
+    env.postRender.raise();
+    row = pinnedRowMatching(env, text);
+  }
+  const form = row?.children[1];
+  assert.ok(form, `${text} form opens inside its row`);
+  return form;
+}
+
+test('a listed pinned card is docked instead of painted, and a map-pinned card still paints', async () => {
+  const env = installMockEnvironment();
+  initWorldOverlay(env.viewer);
+  const at = () => position();
+  setOverlayEntries(
+    'docked-fixture',
+    [{ id: 'docked-card', position: at(), variant: 'card', title: 'Docked card', details: ['first line'], pinned: true, protected: true, listCard: true, interactive: true, horizonCull: false, activate: () => true }],
+    { visible: true, collisionCapacity: 1 },
+  );
+  setOverlaySourceVisible('docked-fixture', true);
+  env.postRender.raise();
+  env.postRender.raise();
+
+  assert.equal(getOverlayPaintRect('docked-fixture', 'docked-card'), null, 'a listed card paints nothing on the map');
+  const row = pinnedRowMatching(env, 'Docked card');
+  assert.ok(row, 'the entry appears in the dock instead');
+  assert.match(pinnedRowText(row), /first line/);
+
+  // The CCTV hover card is pinned for stacking, not for listing: it must stay
+  // on the map, or hovering a camera would spill into the dock.
+  setOverlayEntries(
+    'map-pinned-fixture',
+    [{ id: 'hover-card', position: at(), variant: 'card', title: 'Hover card', pinned: true, protected: true, horizonCull: false }],
+    { visible: true, collisionCapacity: 1 },
+  );
+  setOverlaySourceVisible('map-pinned-fixture', true);
+  env.postRender.raise();
+  env.postRender.raise();
+  assert.ok(getOverlayPaintRect('map-pinned-fixture', 'hover-card'), 'an unlisted pinned card still paints on the map');
+  assert.equal(pinnedListRows(env).some((candidate) => pinnedRowText(candidate).includes('Hover card')), false, 'and it does not appear in the dock');
+  env.cleanup();
+});
+
+test('an empty dock is hidden instead of leaving an empty frame', () => {
+  const env = installMockEnvironment();
+  initWorldOverlay(env.viewer);
+  setOverlayEntries('docked-fixture', [{ id: 'docked-card', position: position(), variant: 'card', title: 'Docked card', pinned: true, listCard: true, horizonCull: false }], { visible: true });
+  setOverlaySourceVisible('docked-fixture', true);
+  env.postRender.raise();
+  env.postRender.raise();
+  assert.equal(env.document.getElementById('world-overlay-pinned-list').hidden, false);
+  clearOverlaySource('docked-fixture');
+  env.postRender.raise();
+  env.postRender.raise();
+  assert.equal(env.document.getElementById('world-overlay-pinned-list').hidden, true, 'no rows means no dock');
+  env.cleanup();
+});
+
 test('zone editor exposes rendered create, edit, disable, schedule, and snooze controls', async () => {
   const env = installMockEnvironment();
   env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
@@ -1173,16 +1261,21 @@ test('zone editor exposes rendered create, edit, disable, schedule, and snooze c
   routeLayer.init(env.viewer);
   await routeLayer.enable(env.viewer);
   env.postRender.raise();
-  const actions = env.document.getElementById('world-overlay-action-list');
-  actions.children.find((container) => container.children?.some((child) => child.textContent === 'Create zone')).children.find((child) => child.textContent === 'Create zone').click();
+  const createForm = openPinnedForm(env, 'Create zone');
+  createForm.children.find((child) => child.tagName === 'BUTTON').click();
   env.postRender.raise();
   const panel = env.document.getElementById('world-overlay-route-details');
   assert.match(panel.textContent, /created.*memory only/i);
   for (const verb of ['Edit', 'Disable', 'Schedule', 'Snooze']) {
-    const container = actions.children.find((candidate) => candidate.textContent?.startsWith(`${verb} zone`));
-    const button = container?.tagName === 'BUTTON' ? container : container?.children.find((candidate) => candidate.tagName === 'BUTTON');
-    assert.ok(button, `${verb} is a rendered zone control`);
-    button.click();
+    const row = pinnedRowMatching(env, `${verb} zone`);
+    assert.ok(row, `${verb} is a listed zone control`);
+    if (verb === 'Disable') {
+      pinnedRowButton(row).click();
+    } else {
+      const block = openPinnedForm(env, `${verb} zone`);
+      block.children.find((child) => child.tagName === 'BUTTON').click();
+    }
+    env.postRender.raise();
     assert.match(panel.textContent, new RegExp(`${verb.toLowerCase()}|updated`, 'i'));
   }
   routeLayer.destroy(env.viewer);
@@ -1212,11 +1305,7 @@ test('zone editor submits typed values, stores two distinct zones, and explains 
     field.value = value;
     field.dispatchEvent({ type: 'input' });
   };
-  const submit = (label) => {
-    const container = env.document.getElementById('world-overlay-action-list').children.find((candidate) => candidate.textContent.startsWith(label));
-    assert.ok(container, `${label} form is rendered`);
-    return container;
-  };
+  const submit = (label) => openPinnedForm(env, label);
   let form = submit('Create zone');
   input(form, 'name', 'North valve'); input(form, 'west', '-95.8'); input(form, 'south', '30.2'); input(form, 'east', '-95.7'); input(form, 'north', '30.3');
   form.children.find((child) => child.tagName === 'BUTTON').click();
@@ -1300,12 +1389,11 @@ test('session health renders all five states and exposes each recovery action', 
     if (state === 'paused') routeLayer.disable();
     env.postRender.raise();
     env.postRender.raise();
-    const actions = env.document.getElementById('world-overlay-action-list');
-    const button = actions.children.find((candidate) => candidate.textContent.includes(`Session health: ${state[0].toUpperCase()}${state.slice(1)}`));
-    assert.ok(button, `${state} state is visible in the overlay`);
-    assert.match(button.textContent, new RegExp(action.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    const row = pinnedRowMatching(env, `Session health: ${state[0].toUpperCase()}${state.slice(1)}`);
+    assert.ok(row, `${state} state is listed in the pinned dock`);
+    assert.match(pinnedRowText(row), new RegExp(action.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     const fetchesBeforeAction = fetches;
-    button.click();
+    pinnedRowButton(row).click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.match(env.document.getElementById('world-overlay-status').textContent, new RegExp(action.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.ok(fetches > fetchesBeforeAction, `${state} action performs a real refresh operation`);
@@ -1513,14 +1601,9 @@ test('coverage states render on segments and the camera-gap report opens from a 
     panel.textContent,
     /Readiness: Unavailable: no linked camera readiness score is available/,
   );
-  const reportButton = actions.children.find((button) =>
-    button.textContent.includes('Open camera gap report'),
-  );
-  assert.ok(
-    reportButton,
-    'camera-gap report is a real accessible console control',
-  );
-  reportButton.click();
+  const reportRow = pinnedRowMatching(env, 'Camera gap report');
+  assert.ok(reportRow, 'camera-gap report is a real listed control');
+  pinnedRowButton(reportRow).click();
   assert.match(panel.textContent, /PIPELINE CAMERA GAP REPORT/);
   assert.match(panel.textContent, /Segments reviewed: 1/);
   assert.match(panel.textContent, /New cameras needed: 1/);
@@ -1548,10 +1631,9 @@ test('SCADA alarm control focuses mapped segment and opens real evidence source'
   await routeLayer.enable(env.viewer);
   env.postRender.raise();
   env.postRender.raise();
-  const actions = env.document.getElementById('world-overlay-action-list');
-  const alarmButton = actions.children.find((button) => button.textContent.includes('Focus SCADA alarm scada-alarm-001'));
-  assert.ok(alarmButton, 'real SCADA replay alarm is rendered as a focus control');
-  alarmButton.click();
+  const alarmRow = pinnedRowMatching(env, 'SCADA alarm');
+  assert.ok(alarmRow, 'real SCADA replay alarm is listed as a focus control');
+  pinnedRowButton(alarmRow).click();
   assert.ok(env.viewer.camera.lastFlight, 'alarm selection changed the map camera context');
   const panel = env.document.getElementById('world-overlay-route-details');
   assert.match(panel.textContent, /SCADA ALARM EVIDENCE/);
@@ -1581,8 +1663,8 @@ test('drone mission layer renders every status and updates from the real adapter
   for (const [state, label] of [['requested', 'Requested'], ['launched', 'Active'], ['completed', 'Completed'], ['failed', 'Failed']]) {
     droneSource.update({ state });
     env.postRender.raise();
-    const button = env.document.getElementById('world-overlay-action-list').children.find((entry) => entry.textContent.includes(`Drone mission ${label}`));
-    assert.ok(button, `rendered drone status ${label}; actions=${[...env.document.getElementById('world-overlay-action-list').children].map((entry) => entry.textContent).join('|')}`);
+    const row = pinnedRowMatching(env, `Drone mission · ${label}`);
+    assert.ok(row, `listed drone status ${label}; pinned=${pinnedListRows(env).map((entry) => pinnedRowText(entry)).join('|')}`);
   }
   routeLayer.destroy(env.viewer);
   env.cleanup();
@@ -2650,7 +2732,7 @@ test('protected tracked entry bypasses ambient quota and excludes its paint foot
   env.cleanup();
 });
 
-test('three clustered protected cards fall back to the least-overlapping placement', () => {
+test('clustered protected cards stack clear of each other instead of overlapping', () => {
   const env = installMockEnvironment({ width: 800, height: 600, dpr: 1 });
   initWorldOverlay(env.viewer);
   const anchor = new Cesium.Cartesian3(0, 0, 0);
@@ -2687,7 +2769,49 @@ test('three clustered protected cards fall back to the least-overlapping placeme
   assert.ok(first && second && third);
   assert.equal(overlapArea(first, second), 0, 'the two-entry separation remains intact');
   assert.equal(overlapArea(first, third), 0, 'the third card no longer stacks on placements[0]');
-  assert.ok(overlapArea(second, third) < third.w * third.h, 'fallback minimizes overlap area');
+  assert.equal(
+    overlapArea(second, third),
+    0,
+    'a card that cannot find a free corner steps down until it is clear',
+  );
+  assert.ok(
+    third.y > second.y || second.y > third.y,
+    'the separated cards read as a column rather than one pile',
+  );
+  env.cleanup();
+});
+
+test('a stacked protected card keeps its leader on the anchor it belongs to', () => {
+  const env = installMockEnvironment({ width: 800, height: 600, dpr: 1 });
+  initWorldOverlay(env.viewer);
+  const anchor = new Cesium.Cartesian3(0, 0, 0);
+  setOverlayEntries('stacked-leader', [
+    selectedEntry('tall-first', {
+      position: anchor,
+      title: 'TALL FIRST CARD',
+      priority: 2,
+      collisionGroup: 'stacked-leader',
+      verticalOnly: true,
+    }),
+    selectedEntry('tall-second', {
+      position: anchor,
+      title: 'TALL SECOND CARD',
+      priority: 1,
+      collisionGroup: 'stacked-leader',
+      verticalOnly: true,
+    }),
+  ], { cohortLimit: 2, collisionCapacity: 0 });
+  env.postRender.raise();
+  const first = getOverlayPaintRect('stacked-leader', 'tall-first');
+  const second = getOverlayPaintRect('stacked-leader', 'tall-second');
+  assert.ok(first && second);
+  assert.notEqual(first.y, second.y, 'the second card moved off the first');
+  for (const rect of [first, second]) {
+    assert.ok(
+      rect.y >= 0 && rect.y + rect.h <= 600,
+      'a separated card stays inside the viewport',
+    );
+  }
   env.cleanup();
 });
 

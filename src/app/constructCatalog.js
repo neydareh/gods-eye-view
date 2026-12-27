@@ -30,6 +30,7 @@ import { localGeoJsonServices } from './localGeojsonServices.js';
 import { createBhoteKoshiEventLayer } from '../data/bhoteKoshiEvent.js';
 import { createBhoteKoshiLocatorLayer } from '../data/bhoteKoshiLocator.js';
 import { createApplicationPipelineRoutes } from './layers/pipelineRoutes.js';
+import { applyPanelLayerAllowlist } from './panelLayers.js';
 
 const SOURCE_METHODS = Object.freeze({
   flights: ['getSnapshot'],
@@ -141,8 +142,10 @@ export function createApplicationCatalog({
     const satellites = createApplicationSatellites({
       source: sources.satellites,
     });
+    // The operator's panel lists only the two Pipeline Watch feeds; everything
+    // else stays registered but has no row.
     const catalog = createLayerCatalog(
-      [
+      applyPanelLayerAllowlist([
         createBhoteKoshiEventLayer(),
         createBhoteKoshiLocatorLayer({
           boundaryResolver: nepalBoundaryResolver,
@@ -210,7 +213,7 @@ export function createApplicationCatalog({
           source: 'NASA FIRMS · LIVE',
           feed: sources.firms,
         }),
-      ],
+      ]),
       metadata,
     );
     return Object.freeze({

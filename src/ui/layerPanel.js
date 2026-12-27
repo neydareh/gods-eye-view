@@ -35,6 +35,10 @@ const PANEL_GROUPS = [
     ids: ['cctv', 'recent-imagery'],
   },
   {
+    label: 'Pipeline Watch',
+    ids: ['pipeline-watch-routes'],
+  },
+  {
     label: 'Infrastructure',
     ids: [
       'alpr-cameras',

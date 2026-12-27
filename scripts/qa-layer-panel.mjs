@@ -118,9 +118,14 @@ try {
       await window.__gevQaUnregisterLayer(manager, id);
       presentation.mount(container);
     }
+    const panelIds = [
+      ...container.querySelectorAll('.data-toggle-row'),
+    ].map((row) => row.dataset.layerId);
     result.push([
-      'ordinary layer rows return after reassembly',
-      container.querySelectorAll('.data-toggle-row').length > 10,
+      'ordinary panel rows return after reassembly',
+      panelIds.includes(id) &&
+        panelIds.includes('cctv') &&
+        panelIds.includes('pipeline-watch-routes'),
     ]);
     return result;
   });

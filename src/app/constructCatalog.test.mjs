@@ -84,8 +84,17 @@ test('catalogs construct distinct layers and classification from their supplied 
   }
   assert.equal(
     rows.find((row) => row.id === 'flights')?.showInTogglePanel,
-    true,
-    'ordinary data layer entries remain visible',
+    false,
+    'a layer outside the panel allowlist stays registered but has no row',
+  );
+  assert.deepEqual(
+    rows.filter((row) => row.showInTogglePanel).map((row) => row.id).sort(),
+    ['cctv', 'pipeline-watch-routes'],
+    'the data-layer panel offers the camera and Pipeline Watch feeds only',
+  );
+  assert.ok(
+    first.get('flights'),
+    'hiding a row must not unregister the layer that share links restore',
   );
   assert.deepEqual(
     first.layers.map(({ id }) => id),

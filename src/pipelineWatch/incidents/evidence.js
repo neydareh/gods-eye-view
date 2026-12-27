@@ -1,6 +1,7 @@
 import {
   setOverlayRouteDetails,
 } from '../../overlays/worldOverlay.js';
+import { privacyMaskLine } from '../privacy/masks.js';
 
 // This panel renders provenance text and state only. It does not render camera
 // frames, thermal matrices, drone imagery, or other media pixels.
@@ -67,7 +68,7 @@ function matchesIncident(record, incident) {
     && (record?.segmentId == null || segmentId == null || record.segmentId === segmentId);
 }
 
-export function createEvidencePanel({ overlayHost = { setRouteDetails: setOverlayRouteDetails } } = {}) {
+export function createEvidencePanel({ overlayHost = { setRouteDetails: setOverlayRouteDetails }, masks = [] } = {}) {
   let currentIncidentId = null;
   let currentLines = [];
   function open(incident, records = []) {
@@ -85,7 +86,7 @@ export function createEvidencePanel({ overlayHost = { setRouteDetails: setOverla
     const context = incident.context ?? incident;
     const sources = [...new Set(context.sources ?? incident.sources ?? [])].map(String).sort();
     const conflicts = (context.conflicts ?? incident.conflicts ?? []).map((conflict) => conflict?.kind ?? 'unknown').join(', ') || 'none';
-    currentLines = ['PIPELINE EVIDENCE', `Incident: ${incident.id}`, `Severity: ${incident.severity ?? 'unknown'}`, `Sources: ${sources.join(', ') || 'none'}`, `Conflict: ${conflicts}`, `Evidence basis: ${context.crossSourceBasis ?? 'not reported'}`, ...(all.length ? all.flatMap((record) => evidenceLines(record, incident)) : ['No evidence records supplied.'])];
+    currentLines = ['PIPELINE EVIDENCE', `Incident: ${incident.id}`, `Severity: ${incident.severity ?? 'unknown'}`, `Sources: ${sources.join(', ') || 'none'}`, `Conflict: ${conflicts}`, `Evidence basis: ${context.crossSourceBasis ?? 'not reported'}`, ...(all.length ? all.flatMap((record) => [...evidenceLines(record, incident), privacyMaskLine(record, masks)]) : ['No evidence records supplied.'])];
     overlayHost.setRouteDetails?.({ kind: 'incident-evidence', lines: currentLines });
     return Object.freeze({ incidentId: currentIncidentId, lines: Object.freeze([...currentLines]) });
   }

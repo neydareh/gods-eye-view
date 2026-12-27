@@ -63,3 +63,5 @@ Authorization flags are caller-supplied, not identity verification; no surface i
 ## Pilot checker discovery
 
 Run `node scripts/pipeline-watch-pilot-check.mjs` from the repository root. It needs no arguments. The Node 24 `node --test` gate does not discover this file because it is under `scripts/` and does not end in `.test.mjs`; that is intentional, so the operator runs it explicitly rather than mistaking a discovery pass for a pilot replay.
+
+The checker maps its pilot stages to the repository workstreams as follows: review is W5-010, dispatch is W6-005, closure is W6-007, and monitoring/recovery are W7-006 runbook limits. Its supported deliberate breaks are `missing-fixture`, `wrong-segment`, and `unapproved-dispatch`; an unknown value fails before replay.

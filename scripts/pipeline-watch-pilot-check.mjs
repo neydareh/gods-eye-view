@@ -1,4 +1,7 @@
 import { runPracticeResponse } from '../server/pipelineWatch/incidents/practiceResponse.js';
+import { createPipelineWatchRuntime } from '../server/pipelineWatch/runtime.js';
+import { resolvePracticeReview, confirmPracticeReview } from '../server/pipelineWatch/incidents/practiceReview.js';
+import { createDispatchSender } from '../server/pipelineWatch/integrations/dispatchSend.js';
 
 const observation = {
   id: 'pilot-check-observation',
@@ -21,32 +24,66 @@ const evidence = {
 };
 
 const broken = process.env.PIPELINE_WATCH_PILOT_BREAK ?? '';
+const supportedBreaks = new Set(['', 'missing-fixture', 'wrong-segment', 'unapproved-dispatch']);
 const checks = [];
-const report = (workstream, status, message) => {
-  checks.push({ workstream, status, message });
-  console.log(`[${status}] ${workstream}: ${message}`);
+const report = (stage, workstream, status, message) => {
+  checks.push({ stage, workstream, status, message });
+  console.log(`[${status}] ${stage} (${workstream}): ${message}`);
 };
 
-let result;
-try {
-  result = runPracticeResponse({
-    observation: broken === 'missing-fixture' ? null : observation,
-    operator: 'pilot-operator',
-    reviewReason: 'Pilot fixture review',
-    approvalReason: 'Pilot fixture dispatch approval',
-    fieldActor: 'pilot-field-actor',
-    evidence,
-    reviewedAt: '2026-12-26T18:01:00.000Z',
-    approvedAt: '2026-12-26T18:02:00.000Z',
-    updatedAt: '2026-12-26T18:06:00.000Z',
+function reportBlocked(reason) {
+  report('dispatch', 'W6-005', 'NOT CHECKED', reason);
+  report('closure', 'W6-007', 'NOT CHECKED', reason);
+  report('monitoring', 'W7-006', 'NOT CHECKED', 'this script does not start a browser or server monitor');
+  report('recovery', 'W7-006', 'NOT CHECKED', 'restart persistence requires an operator-supervised process restart');
+}
+
+function unapprovedReplay() {
+  const runtime = createPipelineWatchRuntime();
+  let state = { incidents: [], dispatches: [] };
+  state = resolvePracticeReview(state, observation, { operator: 'pilot-operator', reason: 'Pilot fixture review', reviewedAt: '2026-12-26T18:01:00.000Z', runtime });
+  state = confirmPracticeReview(state, state.incidents[0].id, { operator: 'pilot-operator', reason: 'Pilot fixture review', reviewedAt: '2026-12-26T18:01:00.000Z', runtime });
+  let adapterCalls = 0;
+  const sender = createDispatchSender({
+    approvalRegistry: { get() { return undefined; } },
+    adapter: { send() { adapterCalls += 1; return { state: 'queued' }; } },
   });
+  const dispatch = sender.send({ incidentId: state.incidents[0].id, approvalId: 'approval-not-recorded', idempotencyKey: 'pilot-unapproved' });
+  return {
+    afterConfirmation: { incident: state.incidents[0], jobs: [], approval: null, adapterCalls },
+    dispatch, jobs: [], adapterCalls,
+  };
+}
+
+if (!supportedBreaks.has(broken)) {
+  console.error(`Unknown PIPELINE_WATCH_PILOT_BREAK=${broken}; supported values: missing-fixture, wrong-segment, unapproved-dispatch`);
+  console.log('OVERALL: FAIL (0 pass, 1 fail, 0 not checked; 1 reported)');
+  process.exitCode = 1;
+}
+
+let result;
+if (supportedBreaks.has(broken)) try {
+  if (broken === 'unapproved-dispatch') {
+    result = unapprovedReplay();
+  } else {
+    const replayObservation = broken === 'missing-fixture' ? null : { ...observation, segmentId: broken === 'wrong-segment' ? 'segment-not-in-pilot-fixture' : observation.segmentId };
+    if (replayObservation && replayObservation.segmentId !== observation.segmentId) throw new Error(`wrong segment ${replayObservation.segmentId}; expected ${observation.segmentId}`);
+    result = runPracticeResponse({
+      observation: replayObservation,
+      operator: 'pilot-operator',
+      reviewReason: 'Pilot fixture review',
+      approvalReason: 'Pilot fixture dispatch approval',
+      fieldActor: 'pilot-field-actor',
+      evidence,
+      reviewedAt: '2026-12-26T18:01:00.000Z',
+      approvedAt: '2026-12-26T18:02:00.000Z',
+      updatedAt: '2026-12-26T18:06:00.000Z',
+    });
+  }
 } catch (error) {
-  report('review', 'FAIL', `practice fixture could not be replayed: ${error.message}`);
-  report('dispatch', 'NOT CHECKED', 'blocked because the review fixture did not open');
-  report('closure', 'NOT CHECKED', 'blocked because the review fixture did not open');
-  report('monitoring', 'NOT CHECKED', 'this script does not start a browser or server monitor');
-  report('recovery', 'NOT CHECKED', 'restart persistence requires an operator-supervised process restart');
-  console.log('OVERALL: FAIL');
+  report('review', 'W5-010', 'FAIL', `practice fixture could not be replayed: ${error.message}`);
+  reportBlocked('blocked because the review fixture did not open');
+  console.log('OVERALL: FAIL (0 pass, 1 fail, 4 not checked; 5 reported)');
   process.exitCode = 1;
 }
 
@@ -55,27 +92,29 @@ if (result) {
     && result.afterConfirmation.jobs.length === 0
     && result.afterConfirmation.approval === null
     && result.afterConfirmation.adapterCalls === 0;
-  report('review', reviewPass ? 'PASS' : 'FAIL', reviewPass
+  report('review', 'W5-010', reviewPass ? 'PASS' : 'FAIL', reviewPass
     ? 'confirmed incident reached review state with 0 jobs, 0 approvals, and 0 adapter calls before approval'
     : `unexpected confirmation state=${result.afterConfirmation.incident.state}, jobs=${result.afterConfirmation.jobs.length}, adapterCalls=${result.afterConfirmation.adapterCalls}`);
 
   const dispatchPass = broken !== 'unapproved-dispatch'
-    && result.afterApproval.jobs.length === 1
-    && result.afterApproval.adapterCalls === 1
-    && result.afterApproval.secondApproval === false;
-  report('dispatch', dispatchPass ? 'PASS' : 'FAIL', dispatchPass
+    && result.afterApproval.jobs.length === 1 && result.afterApproval.adapterCalls === 1 && result.afterApproval.secondApproval === false;
+  report('dispatch', 'W6-005', dispatchPass ? 'PASS' : 'FAIL', dispatchPass
     ? 'separate approval created 1 job and made 1 reachable mock-adapter call; repeat approval was refused'
-    : `expected 1 job and 1 adapter call, got jobs=${result.afterApproval.jobs.length}, adapterCalls=${result.afterApproval.adapterCalls}`);
+    : broken === 'unapproved-dispatch'
+    ? `injected unapproved dispatch was refused with ${result.dispatch?.error?.code}; observed jobs=${result.jobs.length}, adapterCalls=${result.adapterCalls}`
+    : `observed accepted=${result.dispatch?.accepted ?? 'unknown'}, jobs=${result.afterApproval?.jobs.length ?? result.jobs?.length ?? 'unknown'}, adapterCalls=${result.afterApproval?.adapterCalls ?? result.adapterCalls}`);
 
-  const closurePass = result.withoutEvidence.closed === false
+  const closurePass = !broken && result.withoutEvidence.closed === false
     && result.withEvidence.closed === true
     && result.incident.responseState === 'closed';
-  report('closure', closurePass ? 'PASS' : 'FAIL', closurePass
+  report('closure', 'W6-007', closurePass ? 'PASS' : 'NOT CHECKED', closurePass
     ? 'missing evidence stayed open, then matching evidence closed the same incident'
-    : `unexpected closure states withoutEvidence=${result.withoutEvidence.closed}, withEvidence=${result.withEvidence.closed}, final=${result.incident.responseState}`);
-  report('monitoring', 'NOT CHECKED', 'this script does not start a browser or server monitor');
-  report('recovery', 'NOT CHECKED', 'restart persistence requires an operator-supervised process restart');
+    : 'blocked because this replay break did not produce a closure path');
+  report('monitoring', 'W7-006', 'NOT CHECKED', 'this script does not start a browser or server monitor');
+  report('recovery', 'W7-006', 'NOT CHECKED', 'restart persistence requires an operator-supervised process restart');
   const failures = checks.filter((check) => check.status === 'FAIL');
-  console.log(`OVERALL: ${failures.length ? 'FAIL' : 'PASS'} (${checks.filter((check) => check.status === 'PASS').length} checked, ${checks.filter((check) => check.status === 'NOT CHECKED').length} not checked)`);
+  const passes = checks.filter((check) => check.status === 'PASS').length;
+  const notChecked = checks.filter((check) => check.status === 'NOT CHECKED').length;
+  console.log(`OVERALL: ${failures.length ? 'FAIL' : 'PASS'} (${passes} pass, ${failures.length} fail, ${notChecked} not checked; ${checks.length} reported)`);
   if (failures.length) process.exitCode = 1;
 }

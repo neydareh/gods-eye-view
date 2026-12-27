@@ -4,6 +4,7 @@ import {
   setOverlaySourceVisible,
 } from '../../overlays/worldOverlay.js';
 import { recordFieldClosure } from '../../../server/pipelineWatch/integrations/fieldClosure.js';
+import { OPERATOR_BOUNDARY, resolveOperatorIdentity } from '../../../server/pipelineWatch/access/operator.js';
 
 export const RESPONSE_LAYER_ID = 'pipeline-watch-incident-response';
 
@@ -41,6 +42,7 @@ export function createResponsePanel({
     history: 'approvals and timeline events are process-lifetime memory',
     approval: 'separate from review; review never creates approval',
     authorization: 'approver identity and authorization are caller-supplied; this panel does not verify identity or permissions',
+    operator: OPERATOR_BOUNDARY,
     trust: 'approval ids are predictable in process memory and unsigned; registry access is not independent authorization',
     closure: 'field closure delegates to W6-007 recordFieldClosure: dispatched incident, matching job, actor, valid timestamp, and evidence are required',
     evidence: 'accepts an evidence object or resolves evidenceId through the caller-supplied evidence registry; it does not invent or verify evidence',
@@ -90,12 +92,17 @@ export function createResponsePanel({
             overlayHost.setRouteDetails?.({ kind: 'incident-response-error', lines: ['Approval refused: approver and reason are required.'] });
             return false;
           }
+          const identity = resolveOperatorIdentity({ operator: approver });
+          if (!identity.ok) {
+            overlayHost.setRouteDetails?.({ kind: 'incident-response-error', lines: [`Approval refused: ${identity.code}: ${identity.message}.`] });
+            return false;
+          }
           if (approvals.has(currentIncident.id)) {
             const existing = approvals.get(currentIncident.id);
             overlayHost.setRouteDetails?.({ kind: 'incident-response-error', lines: [`Approval already exists: ${existing.id} by ${existing.approver}.`] });
             return false;
           }
-          const approval = freeze({ id: `approval-${currentIncident.id}`, incidentId: currentIncident.id, approver, reason, approvedAt: now() });
+          const approval = freeze({ id: `approval-${currentIncident.id}`, incidentId: currentIncident.id, approver: identity.identity.name, approverId: identity.identity.id, reason, approvedAt: now() });
           approvals.set(currentIncident.id, approval);
           events.set(currentIncident.id, [...(events.get(currentIncident.id) ?? []), { type: 'approval', id: approval.id, actor: approver, at: approval.approvedAt }]);
           render();

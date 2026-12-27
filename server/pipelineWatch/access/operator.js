@@ -20,6 +20,7 @@ export function resolveOperatorIdentity(input) {
 
 export const OPERATOR_BOUNDARY = Object.freeze({
   identity: 'each review action carries and stores operator id and name',
+  identifier: 'when no separate operator id is supplied, the claimed name is used as the id; it is not a directory identifier',
   refusal: 'missing, anonymous, or conflicting identities are refused before the action is stored',
   trust: 'the identity is caller-claimed, not authenticated or independently verified; callers can still lie',
   authorization: 'this is not an entitlement check and does not replace W6-010 or W6-012 authorized flags',

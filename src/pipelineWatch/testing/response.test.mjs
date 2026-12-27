@@ -14,6 +14,26 @@ test('review and approval are separate, and approval is idempotent', () => {
   assert.match(details.lines.join('\n'), /Approval already exists: approval-incident-1 by bob/);
 });
 
+test('approval refuses anonymous identities in rendered details, then stores a named identity', () => {
+  let details;
+  const panel = createResponsePanel({ overlayHost: { setEntries() {}, setVisible() {}, setRouteDetails(value) { details = value; } } });
+  const entry = panel.open({ id: 'incident-identity' }).entry.form;
+  assert.equal(entry.submit({ approver: 'anonymous', reason: 'dispatch required' }), false);
+  assert.match(details.lines.join('\n'), /operator_identity_required/);
+  assert.match(details.lines.join('\n'), /named operator identity is required/);
+  assert.match(panel.current().lines.join('\n'), /Approval: none recorded/);
+  assert.equal(panel.approvalStore.values().length, 0);
+  assert.equal(entry.submit({ approver: 'system', reason: 'dispatch required' }), false);
+  assert.match(details.lines.join('\n'), /operator_identity_required/);
+  assert.equal(panel.approvalStore.values().length, 0);
+  assert.equal(entry.submit({ approver: 'Alice', reason: 'dispatch required' }), true);
+  assert.deepEqual(panel.approvalStore.values()[0], {
+    id: 'approval-incident-identity', incidentId: 'incident-identity', approver: 'Alice', approverId: 'Alice',
+    reason: 'dispatch required', approvedAt: panel.approvalStore.values()[0].approvedAt,
+  });
+  assert.match(details.lines.join('\n'), /Approval: approval-incident-identity by Alice/);
+});
+
 test('timeline reads dispatch status fields and requires field evidence for closure', () => {
   let details;
   const panel = createResponsePanel({ overlayHost: { setEntries() {}, setVisible() {}, setRouteDetails(value) { details = value; } } });

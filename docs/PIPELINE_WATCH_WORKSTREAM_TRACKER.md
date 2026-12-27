@@ -47,13 +47,13 @@ If a task grows beyond that size, split it into a new child task before continui
 | Workstream | Scope                                 | Current status | Done   | Ready work                                                  | Primary owner          |
 | ---------- | ------------------------------------- | -------------- | ------ | ----------------------------------------------------------- | ---------------------- |
 | W0         | Domain contracts and validation       | `DONE`         | 8/8    | None                                                        | Coordinator / platform |
-| W1         | Fixtures, simulators, and replay      | `IN_PROGRESS` | 11/12 | `PW-W1-008` is back with the builder | Test infrastructure    |
+| W1         | Fixtures, simulators, and replay      | `IN_PROGRESS` | 11/12 | `PW-W1-008` is back with the builder for a small fix | Test infrastructure    |
 | W2         | Future persistent edge boundary       | `DEFERRED`     | 0/5    | None                                                        | Future platform owner  |
 | W3         | Source adapters                       | `DONE` | 7/7 | None | Integrations           |
 | W4         | Analytics and correlation             | `COMPLETE` | 16/16 | None | Detection / data       |
 | W5         | Operator console and map              | `COMPLETE` | 20/20 | None | Frontend / geospatial  |
 | W6         | SCADA, drone, dispatch, and response  | `COMPLETE` | 12/12 | None | Integrations           |
-| W7         | Security, audit, and pilot operations | `IN_PROGRESS` | 6/7 | `PW-W7-007` is with QA; `PW-W7-001` is `BLOCKED` | Platform / QA          |
+| W7         | Security, audit, and pilot operations | `IN_PROGRESS` | 6/7 | `PW-W7-001` is `BLOCKED`; nothing else is assignable | Platform / QA          |
 
 ### 2a. Recommended pickup order
 
@@ -246,7 +246,7 @@ These tasks are intentionally deferred. They define compatibility boundaries onl
 | PW-W7-004 | Add pilot operator identity boundary.        | W0-005, W5-010         | `server/pipelineWatch/access/operator.js`   | Reviews and dispatch actions use a named operator identity.                         | `DONE` |
 | PW-W7-005 | Add secret/configuration boundary checks.    | W3-001, W6-005         | `server/pipelineWatch/security/secrets.js`  | Camera, SCADA, drone, and dispatch secrets never enter browser payloads.            | `DONE` |
 | PW-W7-006 | Add supervised pilot runbook.                | W5-012, W6-008         | `docs/runbooks/pipeline-watch-pilot.md`     | Runbook covers startup, monitoring state, recovery, review, dispatch, and shutdown. | `DONE` |
-| PW-W7-007 | Add end-to-end pilot verification script.    | W1-007, W5-010, W6-008 | `scripts/pipeline-watch-pilot-check.mjs`    | One command runs the core replay and reports pass/fail by workstream.               | `IN_PROGRESS` |
+| PW-W7-007 | Add end-to-end pilot verification script.    | W1-007, W5-010, W6-008 | `scripts/pipeline-watch-pilot-check.mjs`    | One command runs the core replay and reports pass/fail by workstream.               | `DONE` |
 
 ## 6. Progress update procedure
 

@@ -35,6 +35,15 @@ test('escalation notifies, while acknowledgement and dismissal do not', () => {
   assert.equal(calls[0].decision, 'escalate');
 });
 
+test('resulting confirmed and escalated states map explicitly to notifying actions', () => {
+  const calls = [];
+  const notifier = createResponseLeadNotifier({ send(value) { calls.push(value); } });
+  assert.equal(notifier.notify({ ...incident, id: 'incident-confirmed' }, 'confirmed').sent, true);
+  assert.equal(notifier.notify({ ...incident, id: 'incident-escalated' }, 'escalated').sent, true);
+  assert.deepEqual(calls.map((call) => call.decision), ['confirm', 'escalate']);
+  assert.match(notifier.boundary.integration, /no review path/);
+});
+
 test('missing lead sends nothing and does not invent a recipient', () => {
   const calls = [];
   const notifier = createResponseLeadNotifier({ send(value) { calls.push(value); } });

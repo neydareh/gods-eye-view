@@ -1,8 +1,5 @@
 const NOTIFY_DECISIONS = Object.freeze(['confirm', 'escalate']);
-
-const SECRET_FIELDS = Object.freeze([
-  'apiKey', 'authorization', 'clientSecret', 'credentials', 'password', 'secret', 'token',
-]);
+const DECISION_ALIASES = Object.freeze({ confirmed: 'confirm', escalated: 'escalate' });
 
 function leadIdentity(lead) {
   return String(lead?.id ?? lead?.email ?? lead?.phone ?? lead?.name ?? '').trim();
@@ -20,12 +17,15 @@ export function createResponseLeadNotifier({ send, now = () => new Date().toISOS
     transport: 'injected sender only; no email or SMS leaves this process',
     payload: 'the complete incident record is passed unchanged, including source references and evidence ids',
     decisions: 'confirm and escalate notify; acknowledge and dismiss are deliberately excluded',
+    vocabulary: 'callers may pass review actions confirm/escalate or resulting states confirmed/escalated; acknowledge, dismiss, and more_review do not notify',
+    integration: 'no review path in this repository calls notify yet; the one-send behavior is composed by the caller and covered here',
     idempotency: 'incident id, decision, and response-lead identity form the process-lifetime key; a different lead is a different notification target',
     recipient: 'the assigned response-lead record is used as supplied; no address is invented',
   });
 
   function notify(incident, decision) {
-    const action = String(decision ?? '').trim();
+    const suppliedDecision = String(decision ?? '').trim();
+    const action = DECISION_ALIASES[suppliedDecision] ?? suppliedDecision;
     if (!incident?.id) return Object.freeze({ sent: false, reason: 'incident id is required' });
     if (!NOTIFY_DECISIONS.includes(action)) return Object.freeze({ sent: false, reason: `decision ${action || 'not reported'} does not notify` });
     const lead = incident.responseLead ?? incident.assignedResponseLead ?? incident.response?.lead;
@@ -42,4 +42,4 @@ export function createResponseLeadNotifier({ send, now = () => new Date().toISOS
   return Object.freeze({ boundary, notify, audit: () => Object.freeze([...sent.values()]) });
 }
 
-export { NOTIFY_DECISIONS, SECRET_FIELDS };
+export { NOTIFY_DECISIONS };

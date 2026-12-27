@@ -47,22 +47,24 @@ If a task grows beyond that size, split it into a new child task before continui
 | Workstream | Scope                                 | Current status | Done   | Ready work                                                  | Primary owner          |
 | ---------- | ------------------------------------- | -------------- | ------ | ----------------------------------------------------------- | ---------------------- |
 | W0         | Domain contracts and validation       | `DONE`         | 8/8    | None                                                        | Coordinator / platform |
-| W1         | Fixtures, simulators, and replay      | `IN_PROGRESS` | 11/12 | `PW-W1-008` is back with the builder for a small fix | Test infrastructure    |
+| W1         | Fixtures, simulators, and replay      | `DONE` | 12/12 | None | Test infrastructure    |
 | W2         | Future persistent edge boundary       | `DEFERRED`     | 0/5    | None                                                        | Future platform owner  |
 | W3         | Source adapters                       | `DONE` | 7/7 | None | Integrations           |
 | W4         | Analytics and correlation             | `COMPLETE` | 16/16 | None | Detection / data       |
 | W5         | Operator console and map              | `COMPLETE` | 20/20 | None | Frontend / geospatial  |
 | W6         | SCADA, drone, dispatch, and response  | `COMPLETE` | 12/12 | None | Integrations           |
-| W7         | Security, audit, and pilot operations | `IN_PROGRESS` | 6/7 | `PW-W7-001` is `BLOCKED`; nothing else is assignable | Platform / QA          |
+| W7         | Security, audit, and pilot operations | `BLOCKED` | 6/7 | `PW-W7-001` needs a production consumer of the audit events it records, which is a decision for the project owner | Platform / QA          |
 
-### 2a. Recommended pickup order
+### 2a. What remains
 
-Chosen so the bottleneck clears while something visible keeps landing.
+Every item that can be built has been built, verified, and marked `DONE`. No item is `READY` or assignable, so there is no pickup order to follow.
 
-1. `PW-W4-008` liquid area and spread tracking. The single item that unblocks the most: `PW-W4-009` to `PW-W4-013`, then the alert queue, evidence panel, review actions and dispatch timeline. Nothing downstream of it can start.
-2. `PW-W5-015` drone mission layer. Visible, and its dependencies are complete.
-3. `PW-W6-010` SCADA operator acknowledgement, `PW-W6-006` response callbacks and `PW-W6-012` dispatch idempotency. Unblocked, but each is wiring for a flow with no screen until the review chain exists.
-4. `PW-W1-011` practice-run closure. Unblocked and independent, useful whenever a proof run is needed.
+| Remaining row | Status | What would change it |
+| ------------- | ------ | -------------------- |
+| `PW-W7-001` append-only audit event writer | `BLOCKED` | A production review or dispatch path that consumes the events. Until one exists, the row records a boundary nothing can test. |
+| `PW-W2-001` to `PW-W2-005` | `DEFERRED` | A decision to build the persistent edge platform. |
+
+The audit writer is a decision for the project owner, not a task for an agent: accept the audit boundary as it stands, or commission the consumer that would make it testable. Do not pick it up on the assumption that it is merely unfinished.
 
 `READY` means unblocked, not assigned. Only the coordinator assigns an item, and an item becomes `DONE` only after independent verification of its acceptance criteria.
 
@@ -136,7 +138,7 @@ For parallel agent work, use one branch/worktree per task or per disjoint task g
 | PW-W1-005 | Add drone mission and media replay fixture.    | W0-003, W0-004, W1-001        | `data/pipeline-fixtures/drones/`        | Fixture covers requested, accepted, launched, failed, completed, and callback-duplicate states.            | `DONE`    |
 | PW-W1-006 | Add local mock dispatch adapter.                | W0-006                        | `data/pipeline-fixtures/dispatch/`      | Mock accepts one idempotency key, returns a stable job ID and simulated field update, and makes no external calls. | `DONE`   |
 | PW-W1-007 | Build deterministic replay runner.             | W0-008                        | `src/pipelineWatch/testing/replay.js`   | Replays supplied inputs in stable timestamp order using the fixture clock, without requiring every source; add replay test. | `DONE`    |
-| PW-W1-008 | Add failure switches to replay scenarios.      | W1-007, W1-012                | `src/pipelineWatch/testing/failures.js` | Simulate latency, disconnects, duplicate callbacks, stale/unavailable sources, and additional dispatch outcomes and retryable failures. | `IN_PROGRESS` |
+| PW-W1-008 | Add failure switches to replay scenarios.      | W1-007, W1-012                | `src/pipelineWatch/testing/failures.js` | Simulate latency, disconnects, duplicate callbacks, stale/unavailable sources, and additional dispatch outcomes and retryable failures. | `DONE` |
 | PW-W1-009 | Add one possible-spill observation fixture.    | W0-003, W0-004, W1-001        | `data/pipeline-fixtures/cameras/practice-spill.json` | One pre-labeled camera observation links the synthetic segment and evidence with fixed IDs and timestamps. | `DONE`    |
 | PW-W1-010 | Add practice-run incident and review steps.    | W0-005, W1-009                | `server/pipelineWatch/incidents/practiceReview.js` | Repeated input resolves to one incident; confirmation records the operator, reason, and time once.         | `DONE`    |
 | PW-W1-011 | Add practice-run response and closure steps.  | W1-006, W1-010                | `server/pipelineWatch/incidents/practiceResponse.js` | Confirmation sends no dispatch. Separate recorded approval allows one mock dispatch. A field update with closure evidence closes the incident. | `DONE` |

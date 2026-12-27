@@ -4,7 +4,6 @@ import { FAILURE_SWITCHES, runFailureScenario } from './failures.js';
 
 test('named source faults expose observable codes, states, and retryability', () => {
   const expected = {
-    latency: 'source_latency',
     disconnect: 'source_disconnected',
     'stale-source': 'source_stale',
     'unavailable-source': 'source_unavailable',
@@ -13,9 +12,16 @@ test('named source faults expose observable codes, states, and retryability', ()
     const result = runFailureScenario(failure);
     assert.equal(result.code, code);
     assert.equal(result.observed, true);
-    assert.equal(result.retryable, true);
+    assert.equal(result.retryable, failure !== 'unavailable-source');
   }
-  assert.equal(runFailureScenario('latency').latencyMs, 250);
+  let now = 1000;
+  const observedLatency = runFailureScenario('latency', { clock: () => now, wait: (ms) => { now += ms; } });
+  assert.equal(observedLatency.code, 'source_latency');
+  assert.equal(observedLatency.observed, true);
+  assert.equal(observedLatency.elapsedMs, 250);
+  const unobservedLatency = runFailureScenario('latency', { clock: () => 1000, wait: () => {} });
+  assert.equal(unobservedLatency.code, 'latency_not_observed');
+  assert.equal(unobservedLatency.observed, false);
 });
 
 test('duplicate callback reuses the existing idempotent status path', () => {

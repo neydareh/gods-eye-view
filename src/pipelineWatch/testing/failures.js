@@ -12,19 +12,26 @@ export const FAILURE_SWITCHES = Object.freeze([
   'retryable-failure',
 ]);
 
-function sourceFailure(failure, health, code, retryable) {
-  return Object.freeze({ failure, code, retryable, state: health.state, reason: health.reason, observed: true });
+function sourceFailure(failure, health, code, retryable, reason = health.reason) {
+  return Object.freeze({ failure, code, retryable, state: health.state, reason, observed: true });
 }
 
-export function runFailureScenario(failure) {
+export function runFailureScenario(failure, { clock, wait } = {}) {
   if (!FAILURE_SWITCHES.includes(failure)) throw new RangeError(`unknown failure switch ${failure}; expected ${FAILURE_SWITCHES.join(', ')}`);
   if (failure === 'latency') {
-    const latencyMs = 250;
-    return Object.freeze({ failure, code: 'source_latency', retryable: true, state: 'delayed', latencyMs, observed: latencyMs > 0, message: `source response delayed by ${latencyMs}ms` });
+    const requestedLatencyMs = 250;
+    let virtualTime = 0;
+    const readClock = clock ?? (() => virtualTime);
+    const applyWait = wait ?? ((ms) => { virtualTime += ms; });
+    const startedAt = readClock();
+    applyWait(requestedLatencyMs);
+    const elapsedMs = Math.max(0, readClock() - startedAt);
+    const observed = elapsedMs >= requestedLatencyMs;
+    return Object.freeze({ failure, code: observed ? 'source_latency' : 'latency_not_observed', retryable: true, state: observed ? 'delayed' : 'instant', requestedLatencyMs, elapsedMs, observed, message: observed ? `source response delayed by ${elapsedMs}ms` : `latency switch requested ${requestedLatencyMs}ms but caller observed only ${elapsedMs}ms` });
   }
   if (failure === 'disconnect') return sourceFailure(failure, normalizeSourceHealth({ sourceId: 'camera-1', connected: false, lastValidAt: '2026-12-26T18:00:00Z', now: '2026-12-26T18:00:01Z' }), 'source_disconnected', true);
   if (failure === 'stale-source') return sourceFailure(failure, normalizeSourceHealth({ sourceId: 'camera-1', lastValidAt: '2026-12-26T17:58:00Z', now: '2026-12-26T18:00:00Z', staleAfterMs: 60_000 }), 'source_stale', true);
-  if (failure === 'unavailable-source') return sourceFailure(failure, normalizeSourceHealth({ sourceId: 'camera-1', enabled: false, lastValidAt: '2026-12-26T18:00:00Z', now: '2026-12-26T18:00:01Z' }), 'source_unavailable', true);
+  if (failure === 'unavailable-source') return sourceFailure(failure, normalizeSourceHealth({ sourceId: 'camera-1', enabled: false, lastValidAt: '2026-12-26T18:00:00Z', now: '2026-12-26T18:00:01Z' }), 'source_unavailable', false, 'source is disabled; configuration change is required before retry');
   if (failure === 'duplicate-callback') {
     const processor = createDispatchStatusProcessor();
     const state = { jobs: [{ id: 'job-1', incidentId: 'incident-1', state: 'sent' }], incidents: [{ id: 'incident-1', state: 'new' }] };
@@ -48,7 +55,8 @@ export function runFailureScenario(failure) {
 
 export const FAILURE_BOUNDARY = Object.freeze({
   latency: 'latency returns a visible delay marker; this helper does not sleep the process',
-  retryable: 'retryable is true only for a transient source/transport condition and a retry changes failed to sent',
+  retryable: 'retryable is true only for a transient source/transport condition; a disabled source is configuration-required and not retryable; a transport retry changes failed to sent',
+  latency: 'latency uses an injected clock and wait function; observed is true only when measured elapsed time reaches the requested delay',
   duplicate: 'duplicate callback identity is delegated to the existing dispatch-status processor and leaves state unchanged',
   limit: 'these are deterministic fixture switches; they do not test provider timing, network loss, or live control systems',
 });

@@ -19,6 +19,9 @@ function sourceFailure(failure, health, code, retryable, reason = health.reason)
 export function runFailureScenario(failure, { clock, wait } = {}) {
   if (!FAILURE_SWITCHES.includes(failure)) throw new RangeError(`unknown failure switch ${failure}; expected ${FAILURE_SWITCHES.join(', ')}`);
   if (failure === 'latency') {
+    if ((clock === undefined) !== (wait === undefined)) {
+      throw new TypeError('latency_seams_required: clock and wait must be supplied together');
+    }
     const requestedLatencyMs = 250;
     let virtualTime = 0;
     const readClock = clock ?? (() => virtualTime);
@@ -54,9 +57,8 @@ export function runFailureScenario(failure, { clock, wait } = {}) {
 }
 
 export const FAILURE_BOUNDARY = Object.freeze({
-  latency: 'latency returns a visible delay marker; this helper does not sleep the process',
+  latency: 'latency returns a visible delay marker without claiming provider timing; default virtual time or injected clock and wait are measured together, and a lone seam is refused',
   retryable: 'retryable is true only for a transient source/transport condition; a disabled source is configuration-required and not retryable; a transport retry changes failed to sent',
-  latency: 'latency uses an injected clock and wait function; observed is true only when measured elapsed time reaches the requested delay',
   duplicate: 'duplicate callback identity is delegated to the existing dispatch-status processor and leaves state unchanged',
   limit: 'these are deterministic fixture switches; they do not test provider timing, network loss, or live control systems',
 });

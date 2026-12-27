@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FAILURE_SWITCHES, runFailureScenario } from './failures.js';
+import { FAILURE_BOUNDARY, FAILURE_SWITCHES, runFailureScenario } from './failures.js';
 
 test('named source faults expose observable codes, states, and retryability', () => {
   const expected = {
@@ -14,14 +14,16 @@ test('named source faults expose observable codes, states, and retryability', ()
     assert.equal(result.observed, true);
     assert.equal(result.retryable, failure !== 'unavailable-source');
   }
+  const defaultLatency = runFailureScenario('latency');
+  assert.equal(defaultLatency.code, 'source_latency');
+  assert.equal(defaultLatency.elapsedMs, 250);
   let now = 1000;
   const observedLatency = runFailureScenario('latency', { clock: () => now, wait: (ms) => { now += ms; } });
   assert.equal(observedLatency.code, 'source_latency');
   assert.equal(observedLatency.observed, true);
   assert.equal(observedLatency.elapsedMs, 250);
-  const unobservedLatency = runFailureScenario('latency', { clock: () => 1000, wait: () => {} });
-  assert.equal(unobservedLatency.code, 'latency_not_observed');
-  assert.equal(unobservedLatency.observed, false);
+  assert.throws(() => runFailureScenario('latency', { wait: (ms) => { const end = Date.now() + ms; while (Date.now() < end) {} } }), /latency_seams_required/);
+  assert.throws(() => runFailureScenario('latency', { clock: () => 1000 }), /latency_seams_required/);
 });
 
 test('duplicate callback reuses the existing idempotent status path', () => {
@@ -45,4 +47,8 @@ test('dispatch outcomes and retryable transport failure are observable', () => {
 test('unknown fault switches fail closed', () => {
   assert.deepEqual(FAILURE_SWITCHES.length, 7);
   assert.throws(() => runFailureScenario('instant-success'), /unknown failure switch/);
+});
+
+test('failure boundary has one entry per documented fact', () => {
+  assert.deepEqual(Object.keys(FAILURE_BOUNDARY), ['latency', 'retryable', 'duplicate', 'limit']);
 });

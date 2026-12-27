@@ -31,8 +31,9 @@ export function browserPayloadForSource(kind, sourceRecord) {
 export function secretBoundary() {
   return Object.freeze({
     fields: SOURCE_SECRET_FIELDS,
-    currentRecords: 'the pipeline fixtures currently carry identifiers and public status, not provider credentials; these conventional nested fields are still stripped if a caller supplies them',
-    behavior: 'secret-bearing fields are omitted recursively from the browser payload; this boundary does not protect other paths',
+    currentRecords: 'the pipeline fixtures currently carry identifiers and public status, not provider credentials; no camera, SCADA, drone, or dispatch source configuration is currently sent to the browser, so this is a preventive boundary',
+    behavior: 'secret-bearing fields are omitted recursively by field name, not by scanning values; a secret under an unexpected field name can pass through, and this boundary does not protect other paths',
+    browserDefine: 'the build browser payload contains only the three existing define names: GOOGLE_MAPS_API_KEY, CESIUM_ION_TOKEN, and PIPELINE_WATCH_AUTHORIZED; source secrets are not added',
     evidence: 'the returned object is the payload to serialize, not a boolean cleanliness guess',
   });
 }

@@ -368,7 +368,7 @@ figure .cctv-watch-report { overflow-wrap: anywhere; }
 svg .outcome { stroke: #60b985; fill: #132c27; }
 svg .skipped { stroke: #b59b56; fill: #29251d; }
 svg .branch { fill: #85eaff; font-size: 12px; }
-</style></head><body><main data-work-item="PW-W6-014" data-stage="4" data-basis="67c374e739ea9dbb"><header><a href="index.html#stage-4">All plans</a><p class="meta">PW-W6-014 · Stage 4 · <span data-status>REVIEW</span></p><h1>Send one response-lead notification from the review path</h1></header>
+</style></head><body><main data-work-item="PW-W6-014" data-stage="4" data-basis="67c374e739ea9dbb"><header><a href="index.html#stage-4">All plans</a><p class="meta">PW-W6-014 · Stage 4 · <span data-status>IN_PROGRESS</span></p><h1>Send one response-lead notification from the review path</h1></header>
 <section data-section="description"><h2>Work-item description</h2>
 <p>Connect the practice incident review workflow to the existing response-lead notifier. After an operator successfully confirms or escalates an incident, pass the complete reviewed incident and its recorded lead to an injected sender. Return a notification outcome alongside the review so callers can distinguish a successful handoff, a missing recipient and a suppressed replay.</p>
 <p>PW-INC-07 requires the configured adapter to receive the incident payload. The existing notifier already implements recipient selection and duplicate suppression. This item connects it to the audited practice review path while keeping dispatch approval separate. Practice runs use an in-memory sender and make no external calls.</p>

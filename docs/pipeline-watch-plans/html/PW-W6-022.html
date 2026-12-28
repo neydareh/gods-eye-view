@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Send the gate only the bound proof fields</title><style>:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.cctv-watch-module {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.14), transparent 30%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    #06080d;
+  background-size:
+    auto,
+    36px 36px,
+    36px 36px,
+    auto;
+}
+
+.cctv-watch-header,
+.cctv-watch-detail,
+.cctv-watch-list-panel {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--panel-radius);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.36),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.cctv-watch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-header span,
+.cctv-watch-kicker,
+.cctv-watch-list-status {
+  color: var(--accent);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-header h2,
+.cctv-watch-detail h3 {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  letter-spacing: 1px;
+}
+
+.cctv-watch-header h2 {
+  font-size: 18px;
+}
+
+.cctv-watch-header button,
+.cctv-watch-detail button {
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  border-radius: var(--btn-radius);
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--text-primary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.2px;
+  padding: 9px 12px;
+}
+
+.cctv-watch-header button:disabled,
+.cctv-watch-detail button:disabled {
+  opacity: 0.45;
+}
+
+.cctv-watch-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.5fr);
+  gap: 12px;
+}
+
+.cctv-watch-list-panel {
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.cctv-watch-selector {
+  position: relative;
+  display: grid;
+  gap: 7px;
+}
+
+.cctv-watch-selector span {
+  color: var(--text-secondary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.4px;
+}
+
+.cctv-watch-selector input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font: 600 12px var(--font-sans);
+  padding: 10px;
+}
+
+.cctv-watch-selector input::placeholder {
+  color: var(--text-dim);
+}
+
+.cctv-watch-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: min(340px, 46vh);
+  overflow: auto;
+  border: 1px solid rgba(0, 212, 255, 0.24);
+  border-radius: 12px;
+  background: rgba(10, 12, 18, 0.96);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
+  padding: 6px;
+}
+
+.cctv-watch-option,
+.cctv-watch-option-empty {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  display: grid;
+  gap: 3px;
+  padding: 9px;
+  text-align: left;
+}
+
+.cctv-watch-option:hover,
+.cctv-watch-option[aria-selected='true'] {
+  background: rgba(0, 212, 255, 0.12);
+}
+
+.cctv-watch-option strong,
+.cctv-watch-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-option strong {
+  font-size: 12px;
+}
+
+.cctv-watch-option span,
+.cctv-watch-option-empty {
+  color: var(--text-secondary);
+  font: 600 10px var(--font-mono);
+}
+
+.cctv-watch-detail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap {
+  position: relative;
+  min-height: 0;
+  background: #020408;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 4px;
+  opacity: 0.24;
+}
+
+#cctv-watch-frame,
+#cctv-watch-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cctv-watch-empty {
+  color: var(--text-dim);
+  font: 700 12px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-detail-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.cctv-watch-detail-body > div {
+  min-width: 0;
+}
+
+.cctv-watch-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.cctv-watch-detail h3,
+.cctv-watch-detail p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-detail h3 {
+  font-size: 15px;
+}
+
+.cctv-watch-detail p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cctv-watch-report {
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  color: #b7f4ff;
+  background: rgba(0, 0, 0, 0.28);
+  font: 500 11px/1.45 var(--font-mono);
+  white-space: pre-wrap;
+}
+
+.cctv-watch-analysis {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cctv-watch-summary strong,
+.cctv-watch-summary span,
+#cctv-watch-assessment,
+#cctv-watch-events,
+#cctv-watch-history {
+  font: 600 11px/1.45 var(--font-mono);
+}
+
+.cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
+.cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
+.cctv-watch-summary strong[data-level='elevated'],
+.cctv-watch-summary strong[data-level='critical_review'] { color: #ff927e; }
+.cctv-watch-summary span,
+#cctv-watch-assessment { color: var(--text-secondary); }
+#cctv-watch-assessment { margin: 0; }
+
+#cctv-watch-events,
+#cctv-watch-detections,
+#cctv-watch-evidence,
+#cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
+
+.cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cctv-watch-review-actions button { padding: 7px 9px; }
+.cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
+.cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
+
+@media (max-width: 720px) {
+  .cctv-watch-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(160px, 0.7fr) minmax(0, 1fr);
+  }
+
+  .cctv-watch-detail {
+    grid-template-rows: minmax(180px, 1fr) auto minmax(0, 0.8fr);
+  }
+}
+</style></head><body><main data-work-item="PW-W6-022" data-stage="4" data-basis="f44e5e04b9153636"><header><a href="index.html#stage-4">All plans</a><p class="meta">PW-W6-022 · Stage 4 · <span data-status>PLANNED</span></p><h1>Send the gate only the bound proof fields</h1></header><section data-section="description"><h2>Work-item description</h2><p>Limit the SCADA safety gate’s authorization proof to the three fields that the command boundary validates. PW-W6-017 checks the actor, alarm ID and requested value, but the current implementation forwards the caller’s entire proof object. Construct a fresh proof from the checked values so additional caller-supplied claims cannot influence the gate’s decision.</p><p>Under requirement <code>PW-SCADA-06</code>, every matching request still needs explicit approval from the separately configured safety gate. Preserve the read-only default, segment visibility checks and existing refusal behavior. No plant control integration or operator interface change is required.</p><p><strong>Acceptance</strong> The safety gate receives a proof containing only the actor, alarm ID and value the module checked, and a test pairs a matching proof with a denying gate to pin that the gate is still asked: <code>writes: 0</code> and one gate call.</p><p><strong>Depends on</strong> <a href="PW-W6-017.html">PW-W6-017</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li><strong>Capture and validate the bound values.</strong> Refactor <code>matchingProof</code> to return a fresh proof object on success and a failure sentinel on mismatch. Capture the request actor, alarm ID and command value once. Retain the existing proof shape checks, nonblank identifiers, own <code>value</code> requirement and exact <code>Object.is</code> comparisons. Build the result explicitly as <code>{ actor, alarmId, value }</code> from those checked values.</li><li><strong>Restrict the authorization input.</strong> In <code>createScadaCommandGate().write</code>, pass the fresh proof to <code>safetyGate.authorize</code>. Supply a separate command copy whose <code>authorizationProof</code> references the same restricted proof, so the original proof cannot reach the gate through the nested command. Preserve the alarm, mapping, actor and other command fields. Leave the caller’s objects untouched and retain the existing writer contract.</li><li><strong>Preserve refusal paths.</strong> Keep disabled configurations, unmapped targets, absent proofs and mismatched proofs from reaching the authorizer. Continue to accept matching values such as <code>0</code> and <code>false</code> while refusing missing or null command values. Require an exact <code>true</code> authorization result, treat exceptions as denial and check segment visibility before calling the writer.</li><li><strong>Test the restricted proof.</strong> Extend the existing command-gate tests with the mapped practice alarm and a matching proof containing extra fields such as <code>authorized: true</code> and <code>role: 'admin'</code>. Capture the authorizer input and assert that both proof references contain exactly <code>{ actor: 'operator-1', alarmId: 'scada-alarm-001', value: 'close' }</code>. Check that the original proof retains its extra fields and that an approving gate with a visible target still produces one write.</li><li><strong>Test independent denial.</strong> Configure a valid boundary with a visible segment, a counting authorizer that returns <code>false</code> and a counting fake writer. Submit a matching three-field proof with <code>authorized: true</code> on the caller context. Assert one authorizer call, <code>written: false</code>, <code>writes: 0</code>, zero writer calls and the separate safety authorization refusal reason. Extend the existing mismatch cases to assert zero additional authorizer calls.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/testing/scadaCommandGate.test.mjs</code>. Confirm the existing disabled, unmapped, mismatched, hidden-target and authorized cases remain green alongside the new proof and denial assertions.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="cctv-watch-module"><header class="cctv-watch-header">
+        <div>
+          <span>CCTV WATCH</span>
+          <h2>Camera Intelligence</h2>
+        </div>
+        <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
+      </header><div class="cctv-watch-detail"><div class="proposed"><strong>Downstream example · SCADA command refused</strong><br>The alarm remains available for review. The separate safety gate denied the request, so no control write occurred.</div><div class="cctv-watch-analysis"><div class="cctv-watch-summary">
+              <strong id="cctv-watch-threat" data-level="watch"
+                >WATCH</strong
+              >
+              <span id="cctv-watch-review-state"
+                >Monitoring continues · 0 control writes</span
+              >
+            </div><h4>RELATED SCADA ALARM</h4><ul id="cctv-watch-events"><li>scada-alarm-001 · Pressure alarm</li><li>seg-practice-001-a · Operator review available</li></ul></div></div></div><figcaption>Illustrative downstream state using the CCTV Watch markup from <code>index.html</code> and styles from <code>src/ui/styles/cctv-watch.css</code>. This server-side change leaves the monitoring interface unchanged. The example describes the outcome of a denied practice command without exposing authorization evidence or adding control actions.</figcaption></figure><aside><strong>Internal test example</strong> A caller supplies a matching proof with an extra authorization claim. The gate receives only the three checked fields shown below.</aside><table><thead><tr><th scope="col">Proof field</th><th scope="col">Value received by the gate</th></tr></thead><tbody><tr><td><code>actor</code></td><td><code>operator-1</code></td></tr><tr><td><code>alarmId</code></td><td><code>scada-alarm-001</code></td></tr><tr><td><code>value</code></td><td><code>close</code></td></tr></tbody></table><p><small>Expected denial result · 1 authorization call · 0 writer calls · writes: 0</small></p></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 460 496" role="img" aria-label="A configured boundary receives a mapped command. Missing or mismatched proof causes zero gate calls and zero writes. A matching proof is reduced to actor, alarmId and value. Ask the safety gate once. Denial or an exception causes zero writes. Approval requires a visible segment before one write is allowed."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M144 48V76"/><path d="M253 103H286"/><path d="M144 130V164"/><path d="M144 220V250"/><path d="M253 277H286"/><path d="M144 304V338"/><path d="M253 365H286"/><path d="M144 392V430"/></g><text x="269" y="94">No</text><text x="165" y="150">Yes</text><text x="269" y="268">No</text><text x="165" y="324">Yes</text><text x="269" y="356">No</text><text x="165" y="414">Yes</text><g><title>Configured boundary and mapped command</title><rect x="35" y="2" width="218" height="46" rx="9"/><text x="144" y="21"><tspan x="144">Configured boundary</tspan><tspan x="144" dy="17">Mapped command</tspan></text></g><g><title>Does the proof match the actor, alarm ID and value?</title><rect x="35" y="77" width="218" height="53" rx="9"/><text x="144" y="99"><tspan x="144">Proof matches all</tspan><tspan x="144" dy="17">three request fields?</tspan></text></g><g><title>Refuse before authorization</title><rect x="287" y="77" width="170" height="53" rx="9"/><text x="372" y="99"><tspan x="372">Refuse request</tspan><tspan x="372" dy="17">0 gate calls · 0 writes</tspan></text></g><g><title>Construct a fresh proof from the checked fields</title><rect x="35" y="165" width="218" height="55" rx="9"/><text x="144" y="187"><tspan x="144">Build fresh proof</tspan><tspan x="144" dy="18">actor · alarmId · value</tspan></text></g><g><title>Call safetyGate.authorize exactly once and require true</title><rect x="35" y="251" width="218" height="53" rx="9"/><text x="144" y="273"><tspan x="144">Ask safety gate once</tspan><tspan x="144" dy="17">Returns true?</tspan></text></g><g><title>Denial or exception prevents the write</title><rect x="287" y="251" width="170" height="53" rx="9" style="stroke:#f0d36d;fill:#29251d"/><text x="372" y="273"><tspan x="372">Denied or threw</tspan><tspan x="372" dy="17">1 gate call · 0 writes</tspan></text></g><g><title>Check target segment visibility using the safety gate</title><rect x="35" y="339" width="218" height="53" rx="9"/><text x="144" y="361"><tspan x="144">Target segment</tspan><tspan x="144" dy="17">visible to actor?</tspan></text></g><g><title>A hidden target prevents the write</title><rect x="287" y="339" width="170" height="53" rx="9"/><text x="372" y="361"><tspan x="372">Hidden target</tspan><tspan x="372" dy="17">0 writes</tspan></text></g><g><title>Invoke the configured command writer once</title><rect x="35" y="431" width="218" height="53" rx="9" style="stroke:#91d7a3"/><text x="144" y="453"><tspan x="144">Call configured writer</tspan><tspan x="144" dy="17">1 write</tspan></text></g></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>server/pipelineWatch/integrations/scadaCommandGate.js</code></td><td>Return a fresh three-field proof from validation and use it consistently in the authorization payload. Preserve the separate approval requirement, visibility checks, refusal reasons and read-only default.</td></tr><tr><td><code>src/pipelineWatch/testing/scadaCommandGate.test.mjs</code></td><td>Add regression coverage for extra proof fields, the nested command proof, caller input preservation and a matching proof denied by the safety gate. Count authorization and writer calls independently.</td></tr></tbody></table></section></main></body></html>

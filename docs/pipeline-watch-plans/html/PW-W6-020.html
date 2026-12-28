@@ -342,7 +342,7 @@ figure .cctv-watch-report { overflow-wrap: anywhere; }
 .pass { color: #91d7a3; }
 .fail { color: #ff927e; }
 </style></head><body><main data-work-item="PW-W6-020" data-stage="5" data-basis="f1275cb1ed37251e">
-<header><a href="index.html#stage-5">All plans</a><p class="meta">PW-W6-020 · Stage 5 · <span data-status>REVIEW</span></p><h1>Make the pilot notification count its own observation</h1></header>
+<header><a href="index.html#stage-5">All plans</a><p class="meta">PW-W6-020 · Stage 5 · <span data-status>DONE</span></p><h1>Make the pilot notification count its own observation</h1></header>
 <section data-section="description"><h2>Work-item description</h2>
 <p>Make the pilot independently verify the response-lead notification required by PW-INC-07. The College Station practice fixture assigns a response lead and confirms an incident. Its injected sender must receive exactly one call. The pilot already captures those calls, but its review line currently counts successful receipts returned by the same module under test. A missing or duplicate send can therefore escape detection.</p>
 <p><strong>Acceptance</strong> The pilot prints the number of send calls its injected sender actually received, not the number of <code>sent: true</code> receipts the module returns, so the count can disagree with the module and fail the line.</p>

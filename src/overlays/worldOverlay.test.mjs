@@ -1409,6 +1409,52 @@ test('a zone drawn on the map waits in the dock for a name and saves the drawn b
   env.cleanup();
 });
 
+test('a drawn zone is painted on the map as a faint yellow wash with a dotted edge', async () => {
+  const env = installMockEnvironment();
+  env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
+  env.viewer.container.ownerDocument = env.document;
+  initWorldOverlay(env.viewer);
+  const source = { label: 'zone-paint-fixture', getSnapshot: async () => ({
+    pipelines: [{ ...practiceRoute.pipeline }],
+    segments: practiceRoute.segments.map((segment) => ({ ...segment })),
+  }) };
+  const routeLayer = createApplicationPipelineRoutes({ callerContext: { authorization: true }, source, overlayHost: {
+    ...applicationOverlayHost,
+    setEntries(sourceId, entries, options) { applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({ ...entry, position: position(), horizonCull: false, edgeFade: 'none' })), options); },
+  } });
+  routeLayer.init(env.viewer);
+  await routeLayer.enable(env.viewer);
+  env.postRender.raise();
+
+  routeLayer.beginZoneDraw();
+  routeLayer.zoneDrawClick([-96.705, 30.445]);
+  routeLayer.zoneDrawClick([-96.695, 30.455]);
+  env.postRender.raise();
+
+  const svg = env.viewer.container.children.find((child) => child.tagName === 'SVG');
+  assert.ok(svg, 'the map gets its own shape layer instead of a Cesium entity');
+  assert.equal(svg.style.pointerEvents, 'none', 'the shape layer never eats a map click');
+  const polygons = svg.children.filter((child) => child.tagName === 'POLYGON');
+  assert.equal(polygons.length, 1, 'the pending rectangle is painted before it is saved');
+  const painted = polygons[0];
+  assert.equal(painted.fill, 'rgba(255, 214, 10, 0.14)', 'the zone is washed with a faint yellow');
+  assert.equal(painted.stroke, 'rgba(255, 214, 10, 0.95)', 'the edge is the same yellow, nearly opaque');
+  assert.match(String(painted['stroke-dasharray']), /^\d+ \d+$/, 'the edge is dotted, not solid');
+  assert.equal(painted['stroke-linecap'], 'round', 'dashes are drawn as dots');
+
+  const form = openPinnedForm(env, 'Save drawn zone');
+  form.children.find((child) => child.tagName === 'BUTTON').click();
+  env.postRender.raise();
+
+  const afterSave = svg.children.filter((child) => child.tagName === 'POLYGON');
+  assert.equal(afterSave.length, 1, 'the pending rectangle gives way to the saved zone rather than doubling up');
+  assert.equal(afterSave[0].fill, 'rgba(255, 214, 10, 0.14)');
+
+  routeLayer.destroy(env.viewer);
+  assert.equal(env.viewer.container.children.some((child) => child.tagName === 'SVG'), false, 'the layer is removed with its viewer');
+  env.cleanup();
+});
+
 test('a drawn zone too small to cover anything is refused with the reason on screen', async () => {
   const env = installMockEnvironment();
   env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };

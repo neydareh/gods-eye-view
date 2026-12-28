@@ -13,6 +13,8 @@ import {
   describeZoneDraw,
   zoneNameForExisting,
 } from '../../pipelineWatch/zones/drawing.js';
+import { zoneShapeDescriptor } from '../../pipelineWatch/zones/shape.js';
+import { createZoneShapeOverlay } from '../../pipelineWatch/zones/mapShapeOverlay.js';
 import { claimPointer, releasePointer } from '../../data/inputOwnership.js';
 import { createScadaFocus } from '../../pipelineWatch/integrations/scadaFocus.js';
 import { createDroneMissionLayer, DRONE_MISSIONS_LAYER_ID } from '../../pipelineWatch/map/droneMissions.js';
@@ -45,6 +47,16 @@ function practiceRouteSource() {
 function positionsForGeometry(geometry) {
   const lines = geometry.type === 'MultiLineString' ? geometry.coordinates : [geometry.coordinates];
   return lines.flatMap((line) => Cesium.Cartesian3.fromDegreesArray(line.flat()));
+}
+
+/** The four corners of a bounds box as a closed ring for painting. */
+function boundsRing(bounds) {
+  return [
+    [bounds.west, bounds.south],
+    [bounds.east, bounds.south],
+    [bounds.east, bounds.north],
+    [bounds.west, bounds.north],
+  ];
 }
 
 function firstCoordinate(geometry) {
@@ -86,9 +98,13 @@ export function createApplicationPipelineRoutes({
   // for a name in the dock.
   let zoneDrawBinding = null;
   let pendingZoneBounds = null;
-  let pendingZoneEntity = null;
-  // Saved zones drawn onto the viewer, kept in step with the zone editor.
-  let zonePolygons = null;
+  // Painted zone shapes on the viewer, kept in step with the zone editor. The
+  // preview and the pending rectangle are their own ids so a finished drawing
+  // hands over to the saved zone without a gap.
+  let zoneShapeOverlay = null;
+  const ZONE_PREVIEW_ID = 'pipeline-zone-preview';
+  const ZONE_PENDING_ID = 'pipeline-zone-pending';
+
   const detailsPanel = routeDetails ?? createRouteDetailsPanel({
     onSelect: (details) => overlayHost.setRouteDetails?.(details),
   });
@@ -151,8 +167,6 @@ export function createApplicationPipelineRoutes({
     const camera = viewer?.camera;
     const scene = viewer?.scene;
     if (!position) return null;
-    // The rendered surface first: with Google photoreal tiles on, the globe
-    // pick answers on the tiles and the ellipsoid pick answers at sea level.
     let cartesian = null;
     if (typeof camera?.getPickRay === 'function' && typeof scene?.globe?.pick === 'function') {
       try {
@@ -172,6 +186,76 @@ export function createApplicationPipelineRoutes({
       Cesium.Math.toDegrees(cartographic.longitude),
       Cesium.Math.toDegrees(cartographic.latitude),
     ];
+  }
+
+  const requestRender = () => viewer?.scene?.requestRender?.();
+
+  function ensureZoneOverlay() {
+    if (zoneShapeOverlay) return zoneShapeOverlay;
+    const scene = viewer?.scene;
+    const container = viewer?.container;
+    if (!scene || !container) return null;
+    zoneShapeOverlay = createZoneShapeOverlay({
+      scene,
+      container,
+      project: (longitude, latitude, height) => {
+        try {
+          const cartesian = Cesium.Cartesian3.fromDegrees(longitude, latitude, height);
+          const window = Cesium.SceneTransforms?.worldToWindowCoordinates?.(scene, cartesian);
+          return window ? { x: window.x, y: window.y } : null;
+        } catch {
+          return null;
+        }
+      },
+    });
+    return zoneShapeOverlay;
+  }
+
+  function removeZoneShape(id) {
+    return zoneShapeOverlay?.remove(id) ?? false;
+  }
+
+  function removeZoneShapes() {
+    zoneShapeOverlay?.clear();
+  }
+
+  /**
+   * Paint one zone over the map: a faint yellow wash and a dotted edge, on the
+   * height the tiles actually sit at. The app draws every map graphic as DOM,
+   * because entities never reach the screen while the globe is hidden.
+   */
+  function paintZoneShape(id, geometryOrRing, { enabled = true } = {}) {
+    const descriptor = zoneShapeDescriptor(geometryOrRing, { enabled });
+    if (!descriptor) return null;
+    const overlay = ensureZoneOverlay();
+    if (!overlay) return null;
+    // The corners come from the same surface the clicks were measured on
+    // (the ellipsoid reference, because this camera is positioned above it
+    // rather than above the tiles), so the shape lands on the clicks.
+    return overlay.upsert(id, descriptor.outline, { height: 0, enabled });
+  }
+
+  /** Keep the map in step with the zone editor: one shape per saved zone. */
+  function syncZoneShapes(zones = zoneEditor.list()) {
+    const live = new Set();
+    if (!zones.length) {
+      for (const id of zoneShapeOverlay?.ids?.() ?? []) {
+        if (id === ZONE_PREVIEW_ID || id === ZONE_PENDING_ID) continue;
+        removeZoneShape(id);
+      }
+      return;
+    }
+    for (const zone of zones) {
+      const ring = zone.geometry?.coordinates?.[0] ?? [];
+      if (ring.length < 3) continue;
+      const id = `pipeline-zone-${zone.id}`;
+      live.add(id);
+      paintZoneShape(id, ring, { enabled: zone.enabled !== false });
+    }
+    for (const id of zoneShapeOverlay?.ids?.() ?? []) {
+      if (id === ZONE_PREVIEW_ID || id === ZONE_PENDING_ID) continue;
+      if (!live.has(id)) removeZoneShape(id);
+    }
   }
 
   function publishZoneDrawState(lines) {
@@ -195,93 +279,18 @@ export function createApplicationPipelineRoutes({
         // The entity collection may already be gone with its viewer.
       }
     }
-    if (cancelled) binding.session.cancel();
+    if (cancelled) {
+      binding.session.cancel();
+      removeZoneShape(ZONE_PREVIEW_ID);
+    }
     return true;
-  }
-
-  /** The rectangle preview, drawn as an entity while the second corner moves. */
-  function zoneDrawPreview(snapshot) {
-    if (!zoneDrawBinding || !snapshot?.bounds) return;
-    const ring = [
-      [snapshot.bounds.west, snapshot.bounds.south],
-      [snapshot.bounds.east, snapshot.bounds.south],
-      [snapshot.bounds.east, snapshot.bounds.north],
-      [snapshot.bounds.west, snapshot.bounds.north],
-    ];
-    const closed = [...ring, ring[0]];
-    const positions = Cesium.Cartesian3.fromDegreesArray(closed.flat());
-    const entity = zoneDrawBinding.entity;
-    if (entity?.polygon) {
-      entity.polygon.hierarchy = new Cesium.PolygonHierarchy(positions);
-      entity.polyline.positions = positions;
-    } else if (typeof viewer?.entities?.add === 'function') {
-      zoneDrawBinding.entity = viewer.entities.add({
-        id: 'pipeline-zone-draw-preview',
-        polygon: {
-          hierarchy: new Cesium.PolygonHierarchy(positions),
-          material: Cesium.Color.CYAN.withAlpha(0.18),
-          classificationType: Cesium.ClassificationType.TERRAIN,
-        },
-        // Photoreal 3D tiles hide a surface polygon, so the ring is clamped to
-        // the ground the same way the route polylines are.
-        polyline: {
-          positions,
-          width: 2,
-          clampToGround: true,
-          material: Cesium.Color.CYAN,
-        },
-      });
-    }
-    viewer?.scene?.requestRender?.();
-  }
-
-  function zoneRingPositions(bounds) {
-    const ring = [
-      [bounds.west, bounds.south],
-      [bounds.east, bounds.south],
-      [bounds.east, bounds.north],
-      [bounds.west, bounds.north],
-      [bounds.west, bounds.south],
-    ];
-    return Cesium.Cartesian3.fromDegreesArray(ring.flat());
-  }
-
-  function removePendingZoneEntity() {
-    if (!pendingZoneEntity) return;
-    try {
-      viewer?.entities?.remove?.(pendingZoneEntity);
-    } catch {
-      // The collection may already be gone with its viewer.
-    }
-    pendingZoneEntity = null;
-  }
-
-  /** A completed rectangle stays on the map while it waits for a name. */
-  function renderPendingZoneBounds(bounds) {
-    removePendingZoneEntity();
-    if (!bounds || typeof viewer?.entities?.add !== 'function') return;
-    const positions = zoneRingPositions(bounds);
-    pendingZoneEntity = viewer.entities.add({
-      id: 'pipeline-zone-pending',
-      polygon: {
-        hierarchy: new Cesium.PolygonHierarchy(positions),
-        material: Cesium.Color.ORANGE.withAlpha(0.22),
-        classificationType: Cesium.ClassificationType.TERRAIN,
-      },
-      polyline: {
-        positions,
-        width: 2,
-        clampToGround: true,
-        material: Cesium.Color.ORANGE,
-      },
-    });
-    viewer?.scene?.requestRender?.();
   }
 
   function completeZoneDraw(result) {
     pendingZoneBounds = { bounds: result.bounds, geometry: result.geometry };
+    removeZoneShape(ZONE_PREVIEW_ID);
+    paintZoneShape(ZONE_PENDING_ID, result.geometry);
     stopZoneDraw();
-    renderPendingZoneBounds(result.bounds);
     publishZoneDrawState([
       `Drawn: ${describeBounds(result.bounds)}.`,
       'Name it in the dock and save, or adjust the bounds first.',
@@ -333,8 +342,9 @@ export function createApplicationPipelineRoutes({
       ]);
       return { armed: false, reason: 'layer-off' };
     }
-    removePendingZoneEntity();
     pendingZoneBounds = null;
+    removeZoneShape(ZONE_PREVIEW_ID);
+    removeZoneShape(ZONE_PENDING_ID);
     const session = createZoneDrawSession();
     session.arm();
     const canvas = viewer.scene?.canvas;
@@ -358,14 +368,16 @@ export function createApplicationPipelineRoutes({
         handler.setInputAction((movement) => {
           const point = pointFromScreen(movement?.endPosition);
           if (!point) return;
-          zoneDrawPreview(session.move(point));
+          const snapshot = session.move(point);
+          // The rectangle follows the cursor, from the first corner to here.
+          if (snapshot.bounds) paintZoneShape(ZONE_PREVIEW_ID, boundsRing(snapshot.bounds));
         }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
         handler.setInputAction((movement) => {
           const point = pointFromScreen(movement?.position);
           if (!point) {
             publishZoneDrawState([
-              'That click did not land on the globe, so no corner was taken.',
-              'Click on the ground, not the sky or the horizon.',
+              'That click did not land on the ground, so no corner was taken.',
+              'Click on the map surface, not the sky or the horizon.',
             ]);
             return;
           }
@@ -394,68 +406,6 @@ export function createApplicationPipelineRoutes({
     return { armed: true, canTakeClicks };
   }
 
-  /**
-   * Keep the map's zone polygons in step with the editor. A zone was only ever
-   * a row before, so a rectangle drawn on the map would vanish the moment it
-   * was saved; this is what makes the drawing visible after the fact.
-   */
-  function syncZonePolygons() {
-    const collection = viewer?.entities;
-    if (!collection || typeof collection.add !== 'function') return;
-    if (!zonePolygons) zonePolygons = new Map();
-    const zones = zoneEditor.list();
-    const live = new Set(zones.map((zone) => zone.id));
-    for (const [id, entity] of zonePolygons) {
-      if (live.has(id)) continue;
-      try {
-        collection.remove(entity);
-      } catch {
-        // The collection may already be gone with its viewer.
-      }
-      zonePolygons.delete(id);
-    }
-    for (const zone of zones) {
-      const ring = zone.geometry?.coordinates?.[0] ?? [];
-      if (ring.length < 4) continue;
-      const closed = [...ring, ring[0]];
-      const positions = Cesium.Cartesian3.fromDegreesArray(closed.flat());
-      const disabled = zone.enabled === false;
-      const material = disabled
-        ? Cesium.Color.GRAY.withAlpha(0.16)
-        : Cesium.Color.CYAN.withAlpha(0.2);
-      const outlineColor = disabled
-        ? Cesium.Color.GRAY.withAlpha(0.6)
-        : Cesium.Color.CYAN.withAlpha(0.85);
-      const existing = zonePolygons.get(zone.id);
-      if (existing?.polygon) {
-        existing.polygon.hierarchy = new Cesium.PolygonHierarchy(positions);
-        existing.polygon.material = material;
-        existing.polyline.positions = positions;
-        existing.polyline.material = outlineColor;
-        continue;
-      }
-      zonePolygons.set(
-        zone.id,
-        collection.add({
-          id: `pipeline-zone-${zone.id}`,
-          zoneId: zone.id,
-          polygon: {
-            hierarchy: new Cesium.PolygonHierarchy(positions),
-            material,
-            classificationType: Cesium.ClassificationType.TERRAIN,
-          },
-          polyline: {
-            positions,
-            width: 2,
-            clampToGround: true,
-            material: outlineColor,
-          },
-        }),
-      );
-    }
-    viewer?.scene?.requestRender?.();
-  }
-
   const publishZoneEditor = (segments, pipelines) => {
     const anchor = pipelines[0]?.route?.coordinates?.[0];
     if (!anchor) {
@@ -481,7 +431,7 @@ export function createApplicationPipelineRoutes({
       { id: 'pipeline-zone-create', position, variant: 'card', title: 'Create zone', details: [zones.length ? 'Create another zone on the visible segment.' : 'No zones configured for visible segments.', 'Enter a name and polygon bounds, or draw the zone on the map.', 'Storage: memory-only; changes will not survive a reload.'], accessibilityLabel: 'Create zone', interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, form: addForm('Create zone', { name: 'New zone' }, (values) => { const created = zoneEditor.create({ id: `zone-${Date.now()}-${zones.length}`, name: values.name, segmentId: visibleSegment.id, geometry: geometryFrom(values) }); publishDetails(['ZONE EDITOR', created.message]); publishZoneEditor(segments, pipelines); }) }];
     if (pendingZoneBounds) {
       const drawn = pendingZoneBounds.bounds;
-      controls.push({ id: 'pipeline-zone-drawn-save', position, variant: 'card', title: 'Save drawn zone', details: [`Drawn: ${describeBounds(drawn)}`, 'Name it and save, or adjust the bounds first.'], accessibilityLabel: 'Save drawn zone', interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, form: addForm('Save drawn zone', { name: zoneNameForExisting(zones.map((zone) => zone.name)), west: drawn.west, south: drawn.south, east: drawn.east, north: drawn.north }, (values) => { const created = zoneEditor.create({ id: `zone-${Date.now()}-${zones.length}`, name: values.name, segmentId: visibleSegment.id, geometry: geometryFrom(values) }); pendingZoneBounds = null; publishDetails(['ZONE EDITOR', created.message]); publishZoneEditor(segments, pipelines); }) });
+      controls.push({ id: 'pipeline-zone-drawn-save', position, variant: 'card', title: 'Save drawn zone', details: [`Drawn: ${describeBounds(drawn)}`, 'Name it and save, or adjust the bounds first.'], accessibilityLabel: 'Save drawn zone', interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, form: addForm('Save drawn zone', { name: zoneNameForExisting(zones.map((zone) => zone.name)), west: drawn.west, south: drawn.south, east: drawn.east, north: drawn.north }, (values) => { const created = zoneEditor.create({ id: `zone-${Date.now()}-${zones.length}`, name: values.name, segmentId: visibleSegment.id, geometry: geometryFrom(values) }); pendingZoneBounds = null; removeZoneShape(ZONE_PENDING_ID); publishDetails(['ZONE EDITOR', created.message]); publishZoneEditor(segments, pipelines); }) });
     }
     for (const zone of zones) {
       const currentRing = zone.geometry?.coordinates?.[0] ?? [];
@@ -491,9 +441,9 @@ export function createApplicationPipelineRoutes({
       controls.push({ id: `pipeline-zone-${zone.id}-schedule`, position, variant: 'card', title: 'Schedule zone', details: ['Enter the schedule window.'], accessibilityLabel: `Schedule zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, form: { fields: [{ name: 'days', label: 'Days', value: 'Mon,Tue,Wed,Thu,Fri' }, { name: 'start', label: 'Start', value: '08:00' }, { name: 'end', label: 'End', value: '18:00' }, { name: 'timezone', label: 'Timezone', value: 'UTC' }], submitLabel: 'Save schedule', submit: (values) => { const changed = zoneEditor.schedule(zone.id, { days: values.days.split(',').map((day) => day.trim()), start: values.start, end: values.end, timezone: values.timezone }); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); } } });
       controls.push({ id: `pipeline-zone-${zone.id}-snooze`, position, variant: 'card', title: 'Snooze zone', details: ['Enter when the snooze ends.'], accessibilityLabel: `Snooze zone ${zone.name ?? zone.id}`, interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, form: { fields: [{ name: 'until', label: 'Snooze until', value: new Date(Date.now() + 3_600_000).toISOString().slice(0, 16), type: 'datetime-local' }], submitLabel: 'Save snooze', submit: (values) => { const changed = zoneEditor.snooze(zone.id, new Date(values.until).toISOString()); publishDetails(['ZONE EDITOR', changed.message]); publishZoneEditor(segments, pipelines); } } });
     }
+    syncZoneShapes(zones);
     overlayHost.setEntries(PIPELINE_ZONES_LAYER_ID, controls, { visible: enabled, collisionCapacity: 8 });
     overlayHost.setVisible(PIPELINE_ZONES_LAYER_ID, enabled);
-    syncZonePolygons();
   };
 
   const publishScadaFocus = (segments, pipelines) => {
@@ -639,16 +589,8 @@ export function createApplicationPipelineRoutes({
     disable() {
       enabled = false;
       stopZoneDraw({ cancelled: true });
-      removePendingZoneEntity();
       pendingZoneBounds = null;
-      for (const entity of zonePolygons?.values() ?? []) {
-        try {
-          viewer?.entities?.remove?.(entity);
-        } catch {
-          // Ignore a collection that went away with its viewer.
-        }
-      }
-      zonePolygons?.clear();
+      removeZoneShapes();
       if (dataSource) dataSource.show = false;
       overlayHost.clearSource(PIPELINE_ROUTES_LAYER_ID);
       overlayHost.clearSource(PIPELINE_COVERAGE_LAYER_ID);
@@ -748,6 +690,8 @@ export function createApplicationPipelineRoutes({
 
     destroy(nextViewer = viewer) {
       this.disable();
+      zoneShapeOverlay?.destroy();
+      zoneShapeOverlay = null;
       if (dataSource) nextViewer?.dataSources?.remove(dataSource, true);
       dataSource = null;
       routeLayer = null;

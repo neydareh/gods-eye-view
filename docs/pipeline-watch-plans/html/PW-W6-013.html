@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Correct the dispatch fallback boundary claim</title><style>:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.cctv-watch-module {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.14), transparent 30%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    #06080d;
+  background-size:
+    auto,
+    36px 36px,
+    36px 36px,
+    auto;
+}
+.cctv-watch-header,
+.cctv-watch-detail,
+.cctv-watch-list-panel {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--panel-radius);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.36),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+.cctv-watch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.cctv-watch-header span,
+.cctv-watch-kicker,
+.cctv-watch-list-status {
+  color: var(--accent);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+.cctv-watch-header h2,
+.cctv-watch-detail h3 {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  letter-spacing: 1px;
+}
+.cctv-watch-header h2 { font-size: 18px; }
+.cctv-watch-header button,
+.cctv-watch-detail button {
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  border-radius: var(--btn-radius);
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--text-primary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.2px;
+  padding: 9px 12px;
+}
+.cctv-watch-header button:disabled,
+.cctv-watch-detail button:disabled { opacity: 0.45; }
+.cctv-watch-detail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
+  overflow: hidden;
+}
+.cctv-watch-detail h3,
+.cctv-watch-detail p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cctv-watch-detail h3 { font-size: 15px; }
+.cctv-watch-detail p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.cctv-watch-report {
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  color: #b7f4ff;
+  background: rgba(0, 0, 0, 0.28);
+  font: 500 11px/1.45 var(--font-mono);
+  white-space: pre-wrap;
+}
+.cctv-watch-analysis {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.cctv-watch-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cctv-watch-summary strong,
+.cctv-watch-summary span,
+#cctv-watch-assessment,
+#cctv-watch-events,
+#cctv-watch-history {
+  font: 600 11px/1.45 var(--font-mono);
+}
+.cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
+.cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
+.cctv-watch-summary strong[data-level='elevated'],
+.cctv-watch-summary strong[data-level='critical_review'] { color: #ff927e; }
+.cctv-watch-summary span,
+#cctv-watch-assessment { color: var(--text-secondary); }
+#cctv-watch-assessment { margin: 0; }
+#cctv-watch-events,
+#cctv-watch-detections,
+#cctv-watch-evidence,
+#cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
+.cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cctv-watch-review-actions button { padding: 7px 9px; }
+.cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
+.cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
+figure .cctv-watch-detail .proposed { white-space: normal; color: #f0d36d; }
+figure .cctv-watch-report { overflow-wrap: anywhere; }
+figure .cctv-watch-header h2 { margin-bottom: 0; }
+.audit-code { font-family: var(--font-mono); font-size: 12px; }
+.audit-label { fill: #85eaff; font-weight: 700; }
+</style></head><body><main data-work-item="PW-W6-013" data-stage="4" data-basis="3b314e5daf09a779"><header><a href="index.html#stage-4">All plans</a><p class="meta">PW-W6-013 · Stage 4 · <span data-status>IN_PROGRESS</span></p><h1>Correct the dispatch fallback boundary claim</h1></header><section data-section="description"><h2>Work-item description</h2><p>Correct <code>boundary.failedWebhook</code> in the dispatch fallback so it accurately describes what happens when an approved webhook adapter throws. The W6-005 sender records the refusal before returning control to the fallback. The failed adapter creates no queued job. Once the injected fallback transport returns, the fallback stores a separate attempt record under the same idempotency key.</p><p>Pin that sequence with a regression test using the real in-process sender and injected transports. Preserve the existing approval checks, retry behavior and delivery guarantees required by PW-DISP-01, PW-DISP-03 and PW-DISP-04. The two records describe one approved dispatch attempt.</p><p><strong>Acceptance</strong> The boundary stops claiming an adapter failure may leave no sender audit row: the W6-005 sender already records a <code>dispatch_refused</code> row with code <code>transport_unavailable</code> before the fallback runs. A test pins both records for one key and shows they are distinguishable.</p><p><strong>Depends on</strong> <a href="PW-W6-005.html">PW-W6-005</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li><strong>Correct the exposed boundary text.</strong> Replace only the value of <code>boundary.failedWebhook</code> in <code>createDispatchFallback</code>. Use the wording “When the webhook adapter throws, W6-005 records dispatch_refused with code transport_unavailable before fallback and creates no job. The fallback records its attempt separately after its transport returns.” Keep the frozen boundary object, sender implementation and audit schemas unchanged.</li><li><strong>Exercise the approved failure path.</strong> Add a focused test alongside the existing <code>makeFallback</code> fixture. Send <code>incident-1</code> with <code>approval-1</code>, key <code>dispatch-1</code> and a fixed <code>requestedAt</code>. Use the fixture’s throwing webhook adapter. Inside the injected <code>fallbackSend</code> callback, capture snapshots of <code>setup.sender.audit()</code> and <code>setup.fallback.audit()</code> before returning the mock transport result. Assert that the sender already has one refusal and the fallback has no stored attempt at that point. This establishes ordering even when both timestamps are identical.</li><li><strong>Distinguish both audit records.</strong> After <code>setup.fallback.send(input)</code> returns, assert exactly one row in each audit. Match the incident, approval and idempotency key on both rows. Check the sender’s <code>action === 'dispatch_refused'</code>, <code>code === 'transport_unavailable'</code> and <code>occurredAt</code>. Check the fallback’s <code>route === 'fallback'</code>, <code>fallbackAttempted === true</code>, <code>webhook.failed === true</code>, <code>delivered === false</code> and <code>attemptedAt</code>. Verify that the sender row has no <code>jobId</code> or fallback route and that the fallback row has no sender refusal action. Assert the corrected boundary names the refusal and its code and excludes the obsolete missing-audit claim.</li><li><strong>Protect retry and refusal behavior.</strong> Repeat the identical request and assert <code>reused === true</code>, one invocation per transport and unchanged audit snapshots. Retain the existing tests for missing approval, registry failures and conflicting incident keys. Preserve the early return for successful webhooks and errors other than <code>transport_unavailable</code>. Scope the two-record assertion to a fallback transport that returns successfully, since a thrown fallback exception occurs before the record is stored.</li><li>Verify the proposed implementation with <code>node --test server/pipelineWatch/integrations/dispatchFallback.test.mjs server/pipelineWatch/integrations/dispatchSend.test.mjs</code>. Inspect <code>git diff -- server/pipelineWatch/integrations/dispatchFallback.js server/pipelineWatch/integrations/dispatchFallback.test.mjs</code> to confirm that the production change is confined to the boundary text.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="cctv-watch-module"><header class="cctv-watch-header">
+        <div>
+          <span>CCTV WATCH</span>
+          <h2>Camera Intelligence</h2>
+        </div>
+        <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
+      </header><div class="cctv-watch-detail"><p class="proposed"><strong>Downstream audit example · dispatch-1</strong><br>One recorded approval links the webhook refusal and the subsequent fallback attempt. Delivery remains unconfirmed.</p><div class="cctv-watch-analysis"><div class="cctv-watch-summary">
+              <strong id="cctv-watch-threat" data-level="normal"
+                >NO ASSESSMENT</strong
+              >
+              <span id="cctv-watch-review-state"
+                >Select a camera to begin.</span
+              >
+            </div><p id="cctv-watch-assessment">Analysis is advisory. A human operator makes final decisions.</p><h4>DISPATCH AUDIT · INCIDENT-1 · APPROVAL-1</h4><pre class="cctv-watch-report">01  WEBHOOK SENDER
+    idempotencyKey   dispatch-1
+    action           dispatch_refused
+    code             transport_unavailable
+    occurredAt       2026-12-26T20:00:00.000Z</pre><pre class="cctv-watch-report">02  FALLBACK ATTEMPT
+    idempotencyKey   dispatch-1
+    route            fallback
+    fallbackAttempted true
+    webhook.failed   true
+    delivered        false
+    attemptedAt      2026-12-26T20:00:00.000Z</pre></div></div></div><figcaption>Illustrative downstream rendering of the two in-memory audit records. The CCTV Watch header, analysis summary and advisory text come from <code>index.html</code>. Panel and report styles come from <code>src/ui/styles/cctv-watch.css</code>. The numbered reports illustrate the existing server data for a single test request. This work item adds no operator controls, UI integration or delivery confirmation.</figcaption></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 460 480" role="img" aria-label="An approved dispatch reaches the webhook adapter. If the adapter throws, the sender records dispatch_refused with code transport_unavailable before invoking the fallback. When the fallback transport returns, its separate attempt record retains the same key and delivered remains false. A successful webhook bypasses fallback."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M230 56V82"/><path d="M230 136V158H133V184"/><path d="M230 136V158H365V184"/><path d="M133 266V295"/><path d="M133 353V382"/></g><text x="111" y="176">Yes</text><text x="383" y="176">No</text><g><title>Approved request with one idempotency key</title><rect x="74" y="2" width="312" height="54" rx="9"/><text x="230" y="24"><tspan x="230">Approved webhook request</tspan><tspan x="230" dy="19" class="audit-code">dispatch-1 · approval-1</tspan></text></g><g><title>Does the injected webhook adapter throw?</title><rect x="91" y="83" width="278" height="53" rx="9"/><text x="230" y="114">Does the webhook adapter throw?</text></g><g><title>Sender records the refusal before fallback</title><rect x="3" y="185" width="260" height="81" rx="9"/><text x="133" y="205"><tspan x="133" class="audit-label">1 · Sender audit</tspan><tspan x="133" dy="18" class="audit-code">dispatch_refused</tspan><tspan x="133" dy="17" class="audit-code">transport_unavailable</tspan><tspan x="133" dy="17">No job created</tspan></text></g><g><title>Webhook succeeds without a fallback attempt</title><rect x="275" y="185" width="180" height="81" rx="9"/><text x="365" y="207"><tspan x="365">Create webhook job</tspan><tspan x="365" dy="19" class="audit-code">dispatch_requested</tspan><tspan x="365" dy="19">Skip fallback</tspan></text></g><g><title>Injected fallback transport returns for the same approved request</title><rect x="3" y="296" width="260" height="57" rx="9"/><text x="133" y="319"><tspan x="133">Fallback transport returns</tspan><tspan x="133" dy="19" class="audit-code">dispatch-1 · approval-1</tspan></text></g><g><title>Fallback stores its separate attempt record</title><rect x="3" y="383" width="260" height="92" rx="9"/><text x="133" y="405"><tspan x="133" class="audit-label">2 · Fallback audit</tspan><tspan x="133" dy="19" class="audit-code">route = fallback</tspan><tspan x="133" dy="18" class="audit-code">fallbackAttempted = true</tspan><tspan x="133" dy="18" class="audit-code">delivered = false</tspan></text></g><g><title>Identical retries reuse the stored fallback result</title><rect x="275" y="383" width="180" height="92" rx="9"/><text x="365" y="405"><tspan x="365">Same-key retry</tspan><tspan x="365" dy="19">Reuse stored result</tspan><tspan x="365" dy="18">No extra calls</tspan><tspan x="365" dy="18">No extra rows</tspan></text></g><path class="edges" d="M263 429H274" marker-end="url(#tip)"/></svg><aside>The sender and fallback maintain separate process-lifetime audit collections. The test observes the sender audit during fallback invocation to establish the sequence independently of timestamps.</aside></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>server/pipelineWatch/integrations/dispatchFallback.js</code></td><td>Correct the frozen <code>failedWebhook</code> description to identify the existing sender refusal and subsequent fallback attempt. Preserve transport invocation, approval validation, caching and return values.</td></tr><tr><td><code>server/pipelineWatch/integrations/dispatchFallback.test.mjs</code></td><td>Add the regression test for the corrected boundary, audit ordering, shared identifiers, distinct record fields and duplicate-free replay using the existing <code>makeFallback</code> fixture.</td></tr><tr><td><code>server/pipelineWatch/integrations/dispatchSend.js</code></td><td>Read-only dependency. Its adapter exception handler and rejection helper establish the refusal record that the fallback description must acknowledge.</td></tr><tr><td><code>server/pipelineWatch/integrations/dispatchSend.test.mjs</code></td><td>Run the existing sender suite alongside the fallback tests to verify the approval, refusal and idempotency contracts remain intact. No edits planned.</td></tr></tbody></table></section></main></body></html>

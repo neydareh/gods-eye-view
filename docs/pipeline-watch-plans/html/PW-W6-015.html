@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Make SCADA alarm acknowledgement fail closed</title><style>:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.cctv-watch-module {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.14), transparent 30%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    #06080d;
+  background-size:
+    auto,
+    36px 36px,
+    36px 36px,
+    auto;
+}
+
+.cctv-watch-header,
+.cctv-watch-detail,
+.cctv-watch-list-panel {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--panel-radius);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.36),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.cctv-watch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-header span,
+.cctv-watch-kicker,
+.cctv-watch-list-status {
+  color: var(--accent);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-header h2,
+.cctv-watch-detail h3 {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  letter-spacing: 1px;
+}
+
+.cctv-watch-header h2 {
+  font-size: 18px;
+}
+
+.cctv-watch-header button,
+.cctv-watch-detail button {
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  border-radius: var(--btn-radius);
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--text-primary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.2px;
+  padding: 9px 12px;
+}
+
+.cctv-watch-header button:disabled,
+.cctv-watch-detail button:disabled {
+  opacity: 0.45;
+}
+
+.cctv-watch-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.5fr);
+  gap: 12px;
+}
+
+.cctv-watch-list-panel {
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.cctv-watch-selector {
+  position: relative;
+  display: grid;
+  gap: 7px;
+}
+
+.cctv-watch-selector span {
+  color: var(--text-secondary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.4px;
+}
+
+.cctv-watch-selector input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font: 600 12px var(--font-sans);
+  padding: 10px;
+}
+
+.cctv-watch-selector input::placeholder {
+  color: var(--text-dim);
+}
+
+.cctv-watch-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: min(340px, 46vh);
+  overflow: auto;
+  border: 1px solid rgba(0, 212, 255, 0.24);
+  border-radius: 12px;
+  background: rgba(10, 12, 18, 0.96);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
+  padding: 6px;
+}
+
+.cctv-watch-option,
+.cctv-watch-option-empty {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  display: grid;
+  gap: 3px;
+  padding: 9px;
+  text-align: left;
+}
+
+.cctv-watch-option:hover,
+.cctv-watch-option[aria-selected='true'] {
+  background: rgba(0, 212, 255, 0.12);
+}
+
+.cctv-watch-option strong,
+.cctv-watch-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-option strong {
+  font-size: 12px;
+}
+
+.cctv-watch-option span,
+.cctv-watch-option-empty {
+  color: var(--text-secondary);
+  font: 600 10px var(--font-mono);
+}
+
+.cctv-watch-detail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap {
+  position: relative;
+  min-height: 0;
+  background: #020408;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 4px;
+  opacity: 0.24;
+}
+
+#cctv-watch-frame,
+#cctv-watch-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cctv-watch-empty {
+  color: var(--text-dim);
+  font: 700 12px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-detail-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.cctv-watch-detail-body > div {
+  min-width: 0;
+}
+
+.cctv-watch-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.cctv-watch-detail h3,
+.cctv-watch-detail p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-detail h3 {
+  font-size: 15px;
+}
+
+.cctv-watch-detail p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cctv-watch-report {
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  color: #b7f4ff;
+  background: rgba(0, 0, 0, 0.28);
+  font: 500 11px/1.45 var(--font-mono);
+  white-space: pre-wrap;
+}
+
+.cctv-watch-analysis {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cctv-watch-summary strong,
+.cctv-watch-summary span,
+#cctv-watch-assessment,
+#cctv-watch-events,
+#cctv-watch-history {
+  font: 600 11px/1.45 var(--font-mono);
+}
+
+.cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
+.cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
+.cctv-watch-summary strong[data-level='elevated'],
+.cctv-watch-summary strong[data-level='critical_review'] { color: #ff927e; }
+.cctv-watch-summary span,
+#cctv-watch-assessment { color: var(--text-secondary); }
+#cctv-watch-assessment { margin: 0; }
+
+#cctv-watch-events,
+#cctv-watch-detections,
+#cctv-watch-evidence,
+#cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
+
+.cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cctv-watch-review-actions button { padding: 7px 9px; }
+.cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
+.cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
+
+@media (max-width: 720px) {
+  .cctv-watch-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(160px, 0.7fr) minmax(0, 1fr);
+  }
+
+  .cctv-watch-detail {
+    grid-template-rows: minmax(180px, 1fr) auto minmax(0, 0.8fr);
+  }
+}
+figure .cctv-watch-detail .proposed {
+  white-space: normal;
+  color: #f0d36d;
+  line-height: 1.65;
+}
+figure .cctv-watch-analysis { overflow-wrap: anywhere; }
+figure .cctv-watch-header h2 { margin-bottom: 0; }
+figure .cctv-watch-header { flex-wrap: wrap; }
+svg .refusal rect { fill: #29251d; stroke: #f0d36d; }
+svg .success rect { fill: #142b25; stroke: #91d7a3; }
+svg .branch { fill: #85eaff; font-size: 12px; }
+svg .footnote { fill: #bfccd8; font-size: 12px; }
+</style></head><body><main data-work-item="PW-W6-015" data-stage="4" data-basis="92e6c43615856e1a"><header><a href="index.html#stage-4">All plans</a><p class="meta">PW-W6-015 · Stage 4 · <span data-status>IN_PROGRESS</span></p><h1>Make SCADA alarm acknowledgement fail closed</h1></header>
+
+<section data-section="description"><h2>Work-item description</h2>
+<p>The current acknowledgement boundary accepts <code>authorized: true</code> from the caller. Move that decision into an authorization source configured when <code>createScadaAcknowledgement()</code> is constructed. An operator may acknowledge a mapped alarm only when that source explicitly permits the alarm and its segment is visible to the operator.</p>
+<p>Preserve the approved tag mapping so a refusal can explain which alarm was evaluated and why it remains unacknowledged. A successful acknowledgement records the operator and timestamp in the Pipeline Watch audit trail. Plant control state remains unchanged on every path.</p>
+<p><strong>Acceptance</strong> Acknowledgement no longer trusts a caller-supplied <code>authorized</code> boolean: it requires an explicit authorization source supplied when the boundary is built, and refuses when that source is missing, does not permit the alarm, or the segment is not visible. Refusals keep the mapped segment and a reason, and no path performs a control write.</p>
+<p><strong>Depends on</strong> <a href="PW-W6-001.html">PW-W6-001</a>, <a href="PW-W6-002.html">PW-W6-002</a></p>
+<p><strong>Requirements</strong> PW-SCADA-02 supplies the approved segment mapping. PW-SCADA-05 requires an audited acknowledgement without control writes. PW-SCADA-06 keeps future control actions behind a separate authorization boundary.</p>
+</section>
+
+<section data-section="steps"><h2>Proposed execution steps</h2>
+<ol>
+<li><strong>Bind authorization at construction.</strong> Add an optional synchronous <code>authorize</code> function to the existing factory dependencies alongside <code>mapper</code>, <code>audit</code> and <code>controlWriter</code>. Capture it in the factory closure. Remove <code>authorized</code> from the options read by <code>acknowledge()</code>. Ignore any permission flag or replacement policy supplied with an individual request.</li>
+<li><strong>Resolve the alarm before checking permission.</strong> Continue calling <code>mapper.resolve(alarm)</code> first. Preserve the existing frozen refusal and mapper reason for unapproved tags, missing mappings, route mismatches and segment mismatches. Do not invoke the authorization source for an unresolved alarm.</li>
+<li><strong>Require an explicit permit.</strong> For a mapped alarm, call <code>authorize({ actor, alarm, mapping })</code> using the configured source and the approved mapping. The source must evaluate the operator against trusted identity context and the specific alarm. Accept only the literal result <code>true</code>. A missing or non-callable source, a thrown error, or any other result produces a frozen refusal with <code>acknowledged: false</code>, the original <code>mapping</code> and a clear reason. Keep internal exception details out of the returned reason.</li>
+<li><strong>Enforce segment visibility independently.</strong> Require a matching <code>segment.id === mapping.segmentId</code> in the operator's visible segments, following the existing SCADA focus behavior. Treat absent, empty or malformed visibility data as no access. Preserve the mapped segment and the existing visibility refusal reason even when the authorization source permits the alarm.</li>
+<li><strong>Audit only a permitted acknowledgement.</strong> After both checks pass, append exactly one <code>scada_alarm_acknowledged</code> event with the existing actor, occurrence time, alarm ID and incident ID. Preserve the frozen success result, <code>controlWrites: 0</code> and <code>alarm_acknowledged_without_scada_control_write</code>. Keep <code>controlBoundary.used</code> false and never invoke the control writer. An audit failure must never produce a successful acknowledgement.</li>
+<li><strong>Expand the existing fixture tests.</strong> Replace the successful caller flag with a constructor-injected policy that permits <code>operator-7</code> for <code>scada-alarm-001</code>. Confirm the policy receives the resolved segment. Exercise a different alarm on the same segment, a forged <code>authorized: true</code> with no policy, an explicit denial, a throwing policy, a truthy non-boolean result and a permitted alarm outside the visible segment list. Retain the unknown-tag case. Assert that each mapped refusal preserves <code>seg-practice-001-a</code> and a useful reason, appends no acknowledgement event and performs zero control writes. Check that the successful case still records exactly one event with the expected actor and timestamp.</li>
+<li>Verify the proposed implementation with <code>node --test src/pipelineWatch/testing/scadaAcknowledgement.test.mjs</code>. Use the fixture audit store and control-writer spy without connecting to a live SCADA system.</li>
+</ol>
+</section>
+
+<section data-section="wireframe"><h2>Application wireframe</h2>
+<figure><div class="cctv-watch-module"><header class="cctv-watch-header">
+        <div>
+          <span>CCTV WATCH</span>
+          <h2>Camera Intelligence</h2>
+        </div>
+        <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
+      </header><div class="cctv-watch-detail">
+        <p class="proposed"><strong>SCADA acknowledgement refused</strong><br>You can view this segment, but you do not have permission to acknowledge this alarm. The alarm remains unacknowledged.</p>
+        <div class="cctv-watch-analysis"><div class="cctv-watch-summary">
+              <strong id="cctv-watch-threat" data-level="normal"
+                >NO ASSESSMENT</strong
+              >
+              <span id="cctv-watch-review-state"
+                >Camera evidence available for review.</span
+              >
+            </div>
+            <h4>SCADA ALARM CONTEXT</h4>
+            <ul id="cctv-watch-evidence">
+              <li>Alarm · <code>scada-alarm-001</code></li>
+              <li>Pressure tag · <code>scada-practice-pressure-001</code></li>
+              <li>Visible segment · <code>seg-practice-001-a</code></li>
+              <li>Source · <code>scada-fixture-001</code></li>
+            </ul>
+            <div class="cctv-watch-review-actions">
+              <button type="button" disabled>ACKNOWLEDGE ALARM</button>
+            </div>
+            <p id="cctv-watch-assessment">No acknowledgement recorded. No SCADA control command sent.</p>
+        </div></div></div>
+<figcaption>Downstream example of a permission refusal for an already visible segment. The CCTV Watch header, detail panel, summary and review actions use markup from <code>index.html</code> and styles from <code>src/ui/styles/foundation.css</code> and <code>src/ui/styles/cctv-watch.css</code>. The alarm message and action illustrate a future consumer of the server result. This work item requires no UI changes.</figcaption>
+</figure>
+<aside>When the segment is outside the operator's visibility, retain its mapping inside the server result. A downstream display must respect the existing visibility restriction and withhold protected map context and evidence.</aside>
+</section>
+
+<section data-section="flow"><h2>Feature flowchart</h2>
+<svg viewBox="0 0 460 478" role="img" aria-label="Resolve the SCADA alarm through the approved tag map. Refuse unresolved alarms with the mapping reason. Require an explicit permit from the configured authorization source and a visible mapped segment. If either check fails, retain the mapping and refusal reason. Otherwise append one acknowledgement audit event. Every path performs zero control writes.">
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs>
+<g class="edges" marker-end="url(#tip)">
+<path d="M126 48V78"/>
+<path d="M126 132V171"/>
+<path d="M126 231V270"/>
+<path d="M126 324V365"/>
+<path d="M232 105H263"/>
+<path d="M232 201H263"/>
+<path d="M232 297H263"/>
+</g>
+<g>
+<title>Receive the SCADA alarm and operator context</title>
+<rect x="20" y="2" width="212" height="46" rx="9"/>
+<text x="126" y="21"><tspan x="126">SCADA alarm</tspan><tspan x="126" dy="17">and operator context</tspan></text>
+</g>
+<g>
+<title>Resolve the approved tag mapping</title>
+<rect x="20" y="78" width="212" height="54" rx="9"/>
+<text x="126" y="101"><tspan x="126">Approved segment</tspan><tspan x="126" dy="17">mapping found?</tspan></text>
+</g>
+<g class="refusal">
+<title>Refuse unresolved alarms with the mapper reason</title>
+<rect x="264" y="78" width="190" height="54" rx="9"/>
+<text x="359" y="101"><tspan x="359">Refuse with</tspan><tspan x="359" dy="17">mapping reason</tspan></text>
+</g>
+<g>
+<title>The configured authorization source explicitly permits this operator and alarm</title>
+<rect x="20" y="171" width="212" height="60" rx="9"/>
+<text x="126" y="189"><tspan x="126">Configured policy</tspan><tspan x="126" dy="17">explicitly permits</tspan><tspan x="126" dy="17">this alarm?</tspan></text>
+</g>
+<g class="refusal">
+<title>Refuse absent, unavailable or denying authorization sources</title>
+<rect x="264" y="171" width="190" height="60" rx="9"/>
+<text x="359" y="189"><tspan x="359">Refuse and retain</tspan><tspan x="359" dy="17">mapped segment</tspan><tspan x="359" dy="17">and policy reason</tspan></text>
+</g>
+<g>
+<title>Confirm that the mapped segment is visible to the operator</title>
+<rect x="20" y="270" width="212" height="54" rx="9"/>
+<text x="126" y="293"><tspan x="126">Mapped segment</tspan><tspan x="126" dy="17">visible to operator?</tspan></text>
+</g>
+<g class="refusal">
+<title>Refuse a hidden segment without recording an acknowledgement</title>
+<rect x="264" y="267" width="190" height="60" rx="9"/>
+<text x="359" y="285"><tspan x="359">Refuse and retain</tspan><tspan x="359" dy="17">mapped segment</tspan><tspan x="359" dy="17">and visibility reason</tspan></text>
+</g>
+<g class="success">
+<title>Append one audit event and return the acknowledged result</title>
+<rect x="20" y="365" width="212" height="60" rx="9"/>
+<text x="126" y="389"><tspan x="126">Append one audit event</tspan><tspan x="126" dy="18">Return acknowledged</tspan></text>
+</g>
+<g>
+<text class="branch" x="143" y="154">Yes</text>
+<text class="branch" x="143" y="253">Yes</text>
+<text class="branch" x="143" y="347">Yes</text>
+<text class="branch" x="248" y="96">No</text>
+<text class="branch" x="248" y="192">No</text>
+<text class="branch" x="248" y="288">No</text>
+<text class="footnote" x="359" y="386"><tspan x="359">All refusals leave the</tspan><tspan x="359" dy="16">acknowledgement audit</tspan><tspan x="359" dy="16">trail unchanged.</tspan></text>
+</g>
+<path d="M20 445H454" stroke="#38424d"/>
+<text x="237" y="467" style="fill:#91d7a3">Every outcome · zero SCADA control writes</text>
+</svg>
+</section>
+
+<section data-section="blast-radius"><h2>Blast radius</h2>
+<table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody>
+<tr><td><code>server/pipelineWatch/integrations/scadaAcknowledgement.js</code></td><td>Modify the factory to capture the authorization source, remove authority from request flags, enforce explicit permission and visibility, and preserve the mapped refusal and audited success contracts.</td></tr>
+<tr><td><code>src/pipelineWatch/testing/scadaAcknowledgement.test.mjs</code></td><td>Update the successful fixture to inject authorization. Add regression cases for forged flags, absent or failing policies, alarm-specific denial and hidden segments. Assert audit counts and zero control writes across all outcomes.</td></tr>
+<tr><td><code>server/pipelineWatch/integrations/scadaMapping.js</code></td><td>Read-only dependency from PW-W6-001. Reuse the approved mapping and its existing failure reasons without changing tag resolution.</td></tr>
+<tr><td><code>src/pipelineWatch/integrations/scadaFocus.js</code></td><td>Read-only dependency from PW-W6-002. Keep acknowledgement visibility consistent with alarm focus while preserving the separate permission decision.</td></tr>
+<tr><td><code>server/pipelineWatch/audit/events.js</code></td><td>Read-only dependency. Reuse the existing audit writer and fixture store to verify one successful acknowledgement event and no event on refusal.</td></tr>
+</tbody></table>
+</section></main></body></html>

@@ -39,3 +39,27 @@ test('practice review notifies a recorded lead once for confirmation and escalat
   assert.deepEqual(calls.map((call) => call.decision), ['confirm', 'escalate']);
   assert.equal(escalation.incidents[0].state, 'escalated');
 });
+
+test('a throwing confirmation sender returns the applied review and refusal receipt', () => {
+  const runtime = createPipelineWatchRuntime();
+  const withLead = { ...observation, responseLead: { id: 'lead-throwing-1', name: 'Lead One' } };
+  const notifier = createResponseLeadNotifier({ send() { throw new Error('sender unavailable'); } });
+  const initial = resolvePracticeReview({ incidents: [], dispatches: [] }, withLead, { operator: 'operator-1', reason: 'Review', reviewedAt: '2026-11-23T18:01:00.000Z', runtime, notifier });
+  const result = confirmPracticeReview(initial, initial.incidents[0].id, { operator: 'operator-1', reason: 'Confirm', reviewedAt: '2026-11-23T18:02:00.000Z', runtime, notifier });
+  assert.equal(result.incidents[0].state, 'confirmed');
+  assert.equal(result.notificationReceipts.at(-1).sent, false);
+  assert.equal(result.notificationReceipts.at(-1).reason, 'sender unavailable');
+  assert.equal(runtime.auditStore.list().filter((event) => event.action === 'review_applied').length, 2);
+});
+
+test('a throwing escalation sender returns the applied review and refusal receipt', () => {
+  const runtime = createPipelineWatchRuntime();
+  const withLead = { ...observation, id: 'obs-throwing-escalation', responseLead: { id: 'lead-throwing-2', name: 'Lead Two' } };
+  const notifier = { notify() { throw 'escalation unavailable'; } };
+  const initial = resolvePracticeReview({ incidents: [], dispatches: [] }, withLead, { operator: 'operator-1', reason: 'Review', reviewedAt: '2026-11-23T18:01:00.000Z', runtime, notifier });
+  const result = escalatePracticeReview(initial, initial.incidents[0].id, { operator: 'operator-1', reason: 'Escalate', reviewedAt: '2026-11-23T18:02:00.000Z', runtime, notifier });
+  assert.equal(result.incidents[0].state, 'escalated');
+  assert.equal(result.notificationReceipts.at(-1).sent, false);
+  assert.equal(result.notificationReceipts.at(-1).reason, 'escalation unavailable');
+  assert.equal(runtime.auditStore.list().filter((event) => event.action === 'review_applied').length, 2);
+});

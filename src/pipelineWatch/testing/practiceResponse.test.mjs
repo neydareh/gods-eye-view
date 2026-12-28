@@ -83,14 +83,14 @@ test('full practice response reports one lead notification and no duplicate on r
   const first = run(inputs);
   const replay = run({ ...inputs, state: first.state });
   assert.deepEqual(calls.map((call) => call.decision), ['confirm']);
-  assert.deepEqual(first.notifications.map((receipt) => receipt.sent), [false, true]);
-  assert.equal(replay.notifications.length, first.notifications.length);
+  assert.deepEqual(first.notificationReceipts.map((receipt) => receipt.sent), [false, true]);
+  assert.equal(replay.notificationReceipts.length, first.notificationReceipts.length);
   assert.equal(replay.afterApproval.reusedDispatch, true);
 });
 
 test('full practice response reports why no lead was notified', () => {
   const result = run({ notificationSender() { throw new Error('no notification should be sent'); } });
-  assert.equal(result.notifications.length, 2);
-  assert.equal(result.notifications.at(-1).reason, 'no assigned response lead is recorded');
+  assert.equal(result.notificationReceipts.length, 2);
+  assert.equal(result.notificationReceipts.at(-1).reason, 'no assigned response lead is recorded');
   assert.equal(result.notifier.audit().length, 0);
 });

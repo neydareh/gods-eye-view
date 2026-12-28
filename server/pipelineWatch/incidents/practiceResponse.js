@@ -130,7 +130,7 @@ export function runPracticeResponse({
     withEvidence,
     incident: closedIncident,
     adapterCalls,
-    notifications: Object.freeze([...(runState.notifications ?? [])]),
+    notificationReceipts: Object.freeze([...(runState.notificationReceipts ?? [])]),
     state: runState,
     sender,
     response,

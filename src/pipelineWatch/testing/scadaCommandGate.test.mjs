@@ -20,7 +20,7 @@ test('refuses control writes by default through the gate entry point', () => {
 
 test('each missing gate requirement keeps the boundary disabled', () => {
   const writer = { write() { throw new Error('must not write'); } };
-  const complete = { enabled: true, authorizedBy: 'separately-authorized-command-boundary', authorize: () => true };
+  const complete = { enabled: true, authorizedBy: 'separately-authorized-command-boundary', authorize: () => true, canViewSegment: () => true };
   for (const [label, safetyGate, commandWriter] of [
     ['enabled', { ...complete, enabled: false }, writer],
     ['marker', { ...complete, authorizedBy: 'wrong-boundary' }, writer],
@@ -28,7 +28,7 @@ test('each missing gate requirement keeps the boundary disabled', () => {
     ['writer', complete, null],
   ]) {
     const gate = createScadaCommandGate({ safetyGate, commandWriter });
-    const result = gate.write(alarm, { value: 'close', authorizationProof: 'permit-1' }, { actor: 'operator-1', visibleSegments: [segment] });
+    const result = gate.write(alarm, { value: 'close', authorizationProof: { actor: 'operator-1', alarmId: alarm.id, value: 'close' } }, { actor: 'operator-1', visibleSegments: [segment] });
     assert.equal(gate.enabled, false, `${label} requirement must disable the gate`);
     assert.equal(result.writes, 0);
   }
@@ -38,10 +38,10 @@ test('requires the deliberate safety configuration before a command can cross th
   let writes = 0;
   const gate = createScadaCommandGate({
     mapper: createScadaMapper(),
-    safetyGate: { enabled: true, authorizedBy: 'separately-authorized-command-boundary', authorize: ({ proof }) => proof === 'permit-1' },
+    safetyGate: { enabled: true, authorizedBy: 'separately-authorized-command-boundary', authorize: ({ proof }) => proof.actor === 'operator-1', canViewSegment: () => true },
     commandWriter: { write(command) { writes++; return { accepted: true, tag: command.mapping.tagId }; } },
   });
-  const result = gate.write(alarm, { value: 'close', authorizationProof: 'permit-1' }, { actor: 'operator-1', authorized: false, visibleSegments: [segment] });
+  const result = gate.write(alarm, { value: 'close', authorizationProof: { actor: 'operator-1', alarmId: alarm.id, value: 'close' } }, { actor: 'operator-1', authorized: false, visibleSegments: [segment] });
   assert.equal(gate.enabled, true);
   assert.equal(result.written, true);
   assert.equal(writes, 1);
@@ -51,11 +51,12 @@ test('requires the deliberate safety configuration before a command can cross th
 test('configured boundary still refuses unmapped or hidden targets', () => {
   let writes = 0;
   const gate = createScadaCommandGate({
-    safetyGate: { enabled: true, authorizedBy: 'separately-authorized-command-boundary', authorize: ({ proof }) => proof === 'permit-1' },
+    safetyGate: { enabled: true, authorizedBy: 'separately-authorized-command-boundary', authorize: () => true, canViewSegment: () => false },
     commandWriter: { write() { writes += 1; throw new Error('must not write'); } },
   });
-  const unmapped = gate.write({ ...alarm, tagId: 'unknown-tag' }, { value: 'close', authorizationProof: 'permit-1' }, { actor: 'operator-1', authorized: true, visibleSegments: [segment] });
-  const hidden = gate.write(alarm, { value: 'close', authorizationProof: 'permit-1' }, { actor: 'operator-1', authorized: true, visibleSegments: [] });
+  const proof = { actor: 'operator-1', alarmId: alarm.id, value: 'close' };
+  const unmapped = gate.write({ ...alarm, tagId: 'unknown-tag' }, { value: 'close', authorizationProof: proof }, { actor: 'operator-1', authorized: true, visibleSegments: [segment] });
+  const hidden = gate.write(alarm, { value: 'close', authorizationProof: proof }, { actor: 'operator-1', authorized: true, visibleSegments: [] });
   assert.equal(unmapped.written, false);
   assert.equal(hidden.written, false);
   assert.match(unmapped.reason, /Cannot locate/);
@@ -68,7 +69,7 @@ test('configured boundary still refuses unmapped or hidden targets', () => {
 test('caller boolean alone is refused without a write', () => {
   let writes = 0;
   const gate = createScadaCommandGate({
-    safetyGate: { enabled: true, authorizedBy: 'separately-authorized-command-boundary', authorize: () => true },
+    safetyGate: { enabled: true, authorizedBy: 'separately-authorized-command-boundary', authorize: () => true, canViewSegment: () => true },
     commandWriter: { write() { writes += 1; } },
   });
   const result = gate.write(alarm, { value: 'close' }, { actor: 'operator-1', authorized: true, visibleSegments: [segment] });
@@ -76,4 +77,31 @@ test('caller boolean alone is refused without a write', () => {
   assert.equal(result.writes, 0);
   assert.match(result.reason, /explicit authorization proof/);
   assert.equal(writes, 0);
+});
+
+test('proof is bound to actor, alarm, and command value', () => {
+  let writes = 0;
+  const proof = { actor: 'operator-1', alarmId: alarm.id, value: 'close' };
+  const gate = createScadaCommandGate({ safetyGate: { enabled: true, authorizedBy: 'separately-authorized-command-boundary', authorize: () => true, canViewSegment: () => true }, commandWriter: { write() { writes += 1; } } });
+  assert.equal(gate.write(alarm, { value: 'close', authorizationProof: proof }, { actor: 'operator-1' }).written, true);
+  for (const request of [
+    [alarm, { value: 'close', authorizationProof: proof }, { actor: 'operator-2' }],
+    [{ ...alarm, id: 'scada-alarm-002' }, { value: 'close', authorizationProof: proof }, { actor: 'operator-1' }],
+    [alarm, { value: 'open', authorizationProof: proof }, { actor: 'operator-1' }],
+  ]) {
+    const result = gate.write(...request);
+    assert.equal(result.written, false);
+    assert.equal(result.writes, 0);
+  }
+  assert.equal(writes, 1);
+});
+
+test('caller visibility claims do not grant commands, while safety gate visibility does', () => {
+  let writes = 0;
+  const safetyGate = { enabled: true, authorizedBy: 'separately-authorized-command-boundary', authorize: () => true, canViewSegment: ({ actor }) => actor === 'operator-1' };
+  const gate = createScadaCommandGate({ safetyGate, commandWriter: { write() { writes += 1; } } });
+  const proof = { actor: 'operator-1', alarmId: alarm.id, value: 'close' };
+  assert.equal(gate.write(alarm, { value: 'close', authorizationProof: proof }, { actor: 'operator-2', visibleSegments: [segment] }).writes, 0);
+  assert.equal(gate.write(alarm, { value: 'close', authorizationProof: proof }, { actor: 'operator-1', visibleSegments: [] }).written, true);
+  assert.equal(writes, 1);
 });

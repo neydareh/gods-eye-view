@@ -25,12 +25,13 @@ test('confirm sends one complete incident notification and repeats are idempoten
   assert.match(notifier.boundary.idempotency, /incident id, decision, and response-lead identity/);
 });
 
-test('escalation notifies, while acknowledgement and dismissal do not', () => {
+test('escalation notifies, while acknowledgement, dismissal, and more-review do not', () => {
   const calls = [];
   const notifier = createResponseLeadNotifier({ send(value) { calls.push(value); } });
   assert.equal(notifier.notify(incident, 'escalate').sent, true);
   assert.equal(notifier.notify(incident, 'acknowledge').sent, false);
   assert.equal(notifier.notify(incident, 'dismiss').sent, false);
+  assert.equal(notifier.notify(incident, 'more_review').sent, false);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].decision, 'escalate');
 });

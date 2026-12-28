@@ -1347,6 +1347,99 @@ test('zone editor submits typed values, stores two distinct zones, and explains 
   env.cleanup();
 });
 
+test('a zone drawn on the map waits in the dock for a name and saves the drawn bounds', async () => {
+  const env = installMockEnvironment();
+  env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
+  initWorldOverlay(env.viewer);
+  const currentSegments = practiceRoute.segments.map((segment) => ({ ...segment }));
+  const source = { label: 'zone-draw-fixture', getSnapshot: async () => ({
+    pipelines: [{ ...practiceRoute.pipeline }],
+    segments: currentSegments,
+  }) };
+  const routeLayer = createApplicationPipelineRoutes({ callerContext: { authorization: true }, source, overlayHost: {
+    ...applicationOverlayHost,
+    setEntries(sourceId, entries, options) { applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({ ...entry, position: position(), horizonCull: false, edgeFade: 'none' })), options); },
+  } });
+  routeLayer.init(env.viewer);
+  await routeLayer.enable(env.viewer);
+  env.postRender.raise();
+
+  // This viewer has no canvas, so arming cannot take clicks; the session still
+  // exists and says so, which is the difference between refusing and no-op.
+  const armed = routeLayer.beginZoneDraw();
+  assert.equal(armed.armed, true);
+  assert.equal(armed.canTakeClicks, false);
+
+  const firstCorner = routeLayer.zoneDrawClick([-96.705, 30.445]);
+  assert.equal(firstCorner.accepted, true);
+  assert.equal(firstCorner.step, 'first-corner');
+  env.postRender.raise();
+
+  const opposite = routeLayer.zoneDrawClick([-96.695, 30.455]);
+  assert.equal(opposite.accepted, true);
+  assert.equal(opposite.step, 'rectangle');
+  env.postRender.raise();
+
+  const drawn = routeLayer.getZoneDrawState();
+  assert.equal(drawn.armed, false, 'the session ends when the rectangle is complete');
+  assert.deepEqual({ ...drawn.pending.bounds }, { west: -96.705, south: 30.445, east: -96.695, north: 30.455 });
+
+  const row = pinnedRowMatching(env, 'Save drawn zone');
+  assert.ok(row, 'the drawn rectangle waits in the dock');
+  const form = openPinnedForm(env, 'Save drawn zone');
+  const fieldValue = (name) => form.children.find((child) => child.children?.[0]?.name === name)?.children[0]?.value;
+  assert.equal(fieldValue('west'), '-96.705', 'the drawn bounds are the form defaults');
+  assert.equal(fieldValue('north'), '30.455');
+  assert.equal(fieldValue('name'), 'Zone 1');
+
+  const nameField = form.children.find((child) => child.children?.[0]?.name === 'name').children[0];
+  nameField.value = 'North valve';
+  nameField.dispatchEvent({ type: 'input' });
+  form.children.find((child) => child.tagName === 'BUTTON').click();
+  env.postRender.raise();
+
+  const zones = routeLayer.getZoneSnapshot();
+  assert.equal(zones.length, 1);
+  assert.equal(zones[0].name, 'North valve');
+  assert.equal(zones[0].geometry.coordinates[0][0][0], -96.705, 'the saved ring is the one drawn on the map');
+  assert.equal(zones[0].geometry.coordinates[0][2][1], 30.455);
+  assert.equal(pinnedRowMatching(env, 'Save drawn zone'), undefined, 'the save row is used up');
+  assert.ok(pinnedRowMatching(env, 'Edit zone North valve'), 'the drawn zone joins the normal zone rows');
+  routeLayer.destroy(env.viewer);
+  env.cleanup();
+});
+
+test('a drawn zone too small to cover anything is refused with the reason on screen', async () => {
+  const env = installMockEnvironment();
+  env.viewer.dataSources = { add(source) { return Promise.resolve(source); }, remove() { return true; } };
+  initWorldOverlay(env.viewer);
+  const source = { label: 'zone-draw-refusal-fixture', getSnapshot: async () => ({
+    pipelines: [{ ...practiceRoute.pipeline }],
+    segments: practiceRoute.segments.map((segment) => ({ ...segment })),
+  }) };
+  const routeLayer = createApplicationPipelineRoutes({ callerContext: { authorization: true }, source, overlayHost: {
+    ...applicationOverlayHost,
+    setEntries(sourceId, entries, options) { applicationOverlayHost.setEntries(sourceId, entries.map((entry) => ({ ...entry, position: position(), horizonCull: false, edgeFade: 'none' })), options); },
+  } });
+  routeLayer.init(env.viewer);
+  await routeLayer.enable(env.viewer);
+  env.postRender.raise();
+
+  routeLayer.beginZoneDraw();
+  routeLayer.zoneDrawClick([-96.7, 30.45]);
+  const tiny = routeLayer.zoneDrawClick([-96.7, 30.45]);
+  assert.equal(tiny.accepted, false);
+  env.postRender.raise();
+
+  const panel = env.document.getElementById('world-overlay-route-details');
+  assert.match(panel.textContent, /cover nothing/i, 'the refusal is on screen, not just in the return value');
+  assert.equal(routeLayer.getZoneDrawState().armed, true, 'the session stays armed so the operator can click again');
+  assert.equal(pinnedRowMatching(env, 'Save drawn zone'), undefined, 'nothing was saved');
+  assert.equal(routeLayer.getZoneSnapshot().length, 0);
+  routeLayer.destroy(env.viewer);
+  env.cleanup();
+});
+
 test('session health renders all five states and exposes each recovery action', async () => {
   const cases = [
     ['active', { updatedAt: '2026-11-23T18:30:00Z' }, 'Refresh health'],

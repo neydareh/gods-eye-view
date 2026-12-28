@@ -23,6 +23,7 @@ export function runPracticeResponse({
   runtime = createPipelineWatchRuntime(),
   mockAdapter = createMockDispatchAdapter({ runtime, now: () => approvedAt }),
   overlayHost = { setEntries() {}, setVisible() {}, setRouteDetails() {} },
+  state = { incidents: [], dispatches: [] },
 } = {}) {
   if (!observation?.id) throw new TypeError('practice response requires an observation');
   if (!operator) throw new TypeError('practice response requires an operator');
@@ -32,18 +33,19 @@ export function runPracticeResponse({
   const adapter = {
     send(payload) {
       adapterCalls += 1;
-      const result = mockAdapter.dispatch(payload);
+      const result = mockAdapter.dispatch({ ...payload, operator, reason: approvalReason });
       return { state: 'queued', mockJob: result.job, fieldUpdate: result.fieldUpdate };
     },
   };
-  const state = { incidents: [], dispatches: [] };
-  const reviewed = resolvePracticeReview(state, observation, {
+  let runState = resolvePracticeReview(state, observation, {
     operator, reason: reviewReason, reviewedAt, runtime,
   });
-  const confirmed = confirmPracticeReview(reviewed, reviewed.incidents[0].id, {
+  const reviewed = runState;
+  const target = reviewed.incidents.find((incident) => incident.idempotencyKey === observation.id) ?? reviewed.incidents[0];
+  runState = confirmPracticeReview(reviewed, target.id, {
     operator, reason: reviewReason, reviewedAt, runtime,
   });
-  const reviewedIncident = confirmed.incidents[0];
+  const reviewedIncident = runState.incidents.find((incident) => incident.id === target.id);
 
   const response = createResponsePanel({ overlayHost, now: () => approvedAt, evidenceRegistry: new Map([[evidence.id, evidence]]) });
   response.open(reviewedIncident, { reviews: reviewedIncident.reviews, jobs: [] });
@@ -65,19 +67,29 @@ export function runPracticeResponse({
     adapterCalls,
   });
 
-  const approvalEntry = response.current().incidentId ? response.open(reviewedIncident, { reviews: reviewedIncident.reviews, jobs: [] }).entry : null;
-  const approvalRecorded = approvalEntry?.form?.submit({ approver: operator, reason: approvalReason });
-  if (!approvalRecorded) throw new Error('practice approval was not recorded');
-  const approval = response.approvalStore.get(reviewedIncident.id);
-  const dispatched = sender.send({
-    incidentId: reviewedIncident.id,
-    approvalId: approval.id,
-    idempotencyKey,
-    requestedAt: approvedAt,
-  });
-  if (!dispatched.accepted) throw new Error(dispatched.error?.message ?? 'practice dispatch was refused');
-  const secondApproval = approvalEntry.form.submit({ approver: operator, reason: approvalReason });
-  const dispatchJob = dispatched.job;
+  const priorDispatch = (runState.dispatches ?? []).find((job) => job.idempotencyKey === idempotencyKey);
+  let approvalEntry = null;
+  let approval = null;
+  let secondApproval = false;
+  let dispatchJob = priorDispatch ?? null;
+
+  if (!priorDispatch) {
+    approvalEntry = response.current().incidentId ? response.open(reviewedIncident, { reviews: reviewedIncident.reviews, jobs: [] }).entry : null;
+    const approvalRecorded = approvalEntry?.form?.submit({ approver: operator, reason: approvalReason });
+    if (!approvalRecorded) throw new Error('practice approval was not recorded');
+    approval = response.approvalStore.get(reviewedIncident.id);
+    const dispatched = sender.send({
+      incidentId: reviewedIncident.id,
+      approvalId: approval.id,
+      idempotencyKey,
+      requestedAt: approvedAt,
+    });
+    if (!dispatched.accepted) throw new Error(dispatched.error?.message ?? 'practice dispatch was refused');
+    secondApproval = approvalEntry.form.submit({ approver: operator, reason: approvalReason });
+    dispatchJob = dispatched.job;
+    runState = { ...runState, dispatches: [...(runState.dispatches ?? []), dispatchJob] };
+  }
+
   const dispatchedIncident = Object.freeze({ ...reviewedIncident, responseState: 'dispatched' });
   response.open(dispatchedIncident, { reviews: dispatchedIncident.reviews, jobs: [dispatchJob] });
   const afterApproval = Object.freeze({
@@ -86,6 +98,7 @@ export function runPracticeResponse({
     jobs: Object.freeze([dispatchJob]),
     secondApproval,
     adapterCalls,
+    reusedDispatch: Boolean(priorDispatch),
   });
 
   const withoutEvidence = response.recordFieldUpdate({
@@ -114,6 +127,7 @@ export function runPracticeResponse({
     withEvidence,
     incident: closedIncident,
     adapterCalls,
+    state: runState,
     sender,
     response,
   });

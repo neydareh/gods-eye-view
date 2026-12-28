@@ -6,6 +6,14 @@ import { createRouteDetailsPanel } from '../../pipelineWatch/map/routeDetails.js
 import { createSegmentDetailsPanel } from '../../pipelineWatch/map/segmentDetails.js';
 import { createCoverageLayer, PIPELINE_COVERAGE_LAYER_ID } from '../../pipelineWatch/map/coverage.js';
 import { createZoneEditor, ZONE_EDITOR_STORAGE } from '../../pipelineWatch/zones/editor.js';
+import {
+  ZONE_DRAW_OWNER,
+  createZoneDrawSession,
+  describeBounds,
+  describeZoneDraw,
+  zoneNameForExisting,
+} from '../../pipelineWatch/zones/drawing.js';
+import { claimPointer, releasePointer } from '../../data/inputOwnership.js';
 import { createScadaFocus } from '../../pipelineWatch/integrations/scadaFocus.js';
 import { createDroneMissionLayer, DRONE_MISSIONS_LAYER_ID } from '../../pipelineWatch/map/droneMissions.js';
 import { createScadaAdapter } from '../../../server/pipelineWatch/adapters/scada.js';
@@ -73,6 +81,14 @@ export function createApplicationPipelineRoutes({
   let selectedId = null;
   let selectedPipelineId = null;
   let lastOverlaySignature = null;
+  // Drawing a zone on the map: the session holds the two corners, the binding
+  // holds the canvas handler and the pointer lease, and the pending bounds wait
+  // for a name in the dock.
+  let zoneDrawBinding = null;
+  let pendingZoneBounds = null;
+  let pendingZoneEntity = null;
+  // Saved zones drawn onto the viewer, kept in step with the zone editor.
+  let zonePolygons = null;
   const detailsPanel = routeDetails ?? createRouteDetailsPanel({
     onSelect: (details) => overlayHost.setRouteDetails?.(details),
   });
@@ -126,6 +142,320 @@ export function createApplicationPipelineRoutes({
     overlayHost.setVisible(PIPELINE_SESSION_HEALTH_LAYER_ID, true);
   };
 
+  /**
+   * Screen position to a geographic point on the globe under the cursor. The
+   * ellipsoid pick answers on the rendered surface even when Google 3D tiles
+   * cover the globe, and says nothing at all when the click missed the earth.
+   */
+  function pointFromScreen(position) {
+    const camera = viewer?.camera;
+    const scene = viewer?.scene;
+    if (!position) return null;
+    // The rendered surface first: with Google photoreal tiles on, the globe
+    // pick answers on the tiles and the ellipsoid pick answers at sea level.
+    let cartesian = null;
+    if (typeof camera?.getPickRay === 'function' && typeof scene?.globe?.pick === 'function') {
+      try {
+        const ray = camera.getPickRay(position);
+        cartesian = ray ? scene.globe.pick(ray, scene) : null;
+      } catch {
+        cartesian = null;
+      }
+    }
+    if (!cartesian && typeof camera?.pickEllipsoid === 'function') {
+      cartesian = camera.pickEllipsoid(position, Cesium.Ellipsoid.WGS84);
+    }
+    if (!cartesian) return null;
+    const cartographic = Cesium.Cartographic.fromCartesian(cartesian);
+    if (!cartographic) return null;
+    return [
+      Cesium.Math.toDegrees(cartographic.longitude),
+      Cesium.Math.toDegrees(cartographic.latitude),
+    ];
+  }
+
+  function publishZoneDrawState(lines) {
+    overlayHost.setRouteDetails?.({ kind: 'zone-editor', lines: ['ZONE EDITOR', ...lines] });
+  }
+
+  function stopZoneDraw({ cancelled = false } = {}) {
+    const binding = zoneDrawBinding;
+    if (!binding) return false;
+    zoneDrawBinding = null;
+    try {
+      binding.handler?.destroy?.();
+    } catch {
+      // A destroyed handler must not keep the pointer or the lease alive.
+    }
+    releasePointer(binding.lease);
+    if (binding.entity && typeof viewer?.entities?.remove === 'function') {
+      try {
+        viewer.entities.remove(binding.entity);
+      } catch {
+        // The entity collection may already be gone with its viewer.
+      }
+    }
+    if (cancelled) binding.session.cancel();
+    return true;
+  }
+
+  /** The rectangle preview, drawn as an entity while the second corner moves. */
+  function zoneDrawPreview(snapshot) {
+    if (!zoneDrawBinding || !snapshot?.bounds) return;
+    const ring = [
+      [snapshot.bounds.west, snapshot.bounds.south],
+      [snapshot.bounds.east, snapshot.bounds.south],
+      [snapshot.bounds.east, snapshot.bounds.north],
+      [snapshot.bounds.west, snapshot.bounds.north],
+    ];
+    const closed = [...ring, ring[0]];
+    const positions = Cesium.Cartesian3.fromDegreesArray(closed.flat());
+    const entity = zoneDrawBinding.entity;
+    if (entity?.polygon) {
+      entity.polygon.hierarchy = new Cesium.PolygonHierarchy(positions);
+      entity.polyline.positions = positions;
+    } else if (typeof viewer?.entities?.add === 'function') {
+      zoneDrawBinding.entity = viewer.entities.add({
+        id: 'pipeline-zone-draw-preview',
+        polygon: {
+          hierarchy: new Cesium.PolygonHierarchy(positions),
+          material: Cesium.Color.CYAN.withAlpha(0.18),
+          classificationType: Cesium.ClassificationType.TERRAIN,
+        },
+        // Photoreal 3D tiles hide a surface polygon, so the ring is clamped to
+        // the ground the same way the route polylines are.
+        polyline: {
+          positions,
+          width: 2,
+          clampToGround: true,
+          material: Cesium.Color.CYAN,
+        },
+      });
+    }
+    viewer?.scene?.requestRender?.();
+  }
+
+  function zoneRingPositions(bounds) {
+    const ring = [
+      [bounds.west, bounds.south],
+      [bounds.east, bounds.south],
+      [bounds.east, bounds.north],
+      [bounds.west, bounds.north],
+      [bounds.west, bounds.south],
+    ];
+    return Cesium.Cartesian3.fromDegreesArray(ring.flat());
+  }
+
+  function removePendingZoneEntity() {
+    if (!pendingZoneEntity) return;
+    try {
+      viewer?.entities?.remove?.(pendingZoneEntity);
+    } catch {
+      // The collection may already be gone with its viewer.
+    }
+    pendingZoneEntity = null;
+  }
+
+  /** A completed rectangle stays on the map while it waits for a name. */
+  function renderPendingZoneBounds(bounds) {
+    removePendingZoneEntity();
+    if (!bounds || typeof viewer?.entities?.add !== 'function') return;
+    const positions = zoneRingPositions(bounds);
+    pendingZoneEntity = viewer.entities.add({
+      id: 'pipeline-zone-pending',
+      polygon: {
+        hierarchy: new Cesium.PolygonHierarchy(positions),
+        material: Cesium.Color.ORANGE.withAlpha(0.22),
+        classificationType: Cesium.ClassificationType.TERRAIN,
+      },
+      polyline: {
+        positions,
+        width: 2,
+        clampToGround: true,
+        material: Cesium.Color.ORANGE,
+      },
+    });
+    viewer?.scene?.requestRender?.();
+  }
+
+  function completeZoneDraw(result) {
+    pendingZoneBounds = { bounds: result.bounds, geometry: result.geometry };
+    stopZoneDraw();
+    renderPendingZoneBounds(result.bounds);
+    publishZoneDrawState([
+      `Drawn: ${describeBounds(result.bounds)}.`,
+      'Name it in the dock and save, or adjust the bounds first.',
+    ]);
+    publishZoneEditor(lastVisibleSegments, lastVisiblePipelines);
+  }
+
+  /** Take one geographic corner. Shared by the map handler and by callers. */
+  function zoneDrawClick(point) {
+    if (!zoneDrawBinding) {
+      const result = {
+        status: 'idle',
+        accepted: false,
+        reason: 'The draw tool is not armed. Start it, then click two corners.',
+      };
+      publishZoneDrawState([result.reason]);
+      return result;
+    }
+    const result = zoneDrawBinding.session.click(point);
+    if (!result.accepted) {
+      if (result.reason) publishZoneDrawState([result.reason]);
+      // The row says where the drawing stands, so a refused corner has to
+      // refresh it as well as the details panel.
+      publishZoneEditor(lastVisibleSegments, lastVisiblePipelines);
+      return result;
+    }
+    if (result.step === 'rectangle') completeZoneDraw(result);
+    else {
+      publishZoneDrawState([
+        'First corner set.',
+        'Click the opposite corner on the map. Right-click cancels.',
+      ]);
+      publishZoneEditor(lastVisibleSegments, lastVisiblePipelines);
+    }
+    return result;
+  }
+
+  /** Arm the draw tool, or cancel it when it is already armed. */
+  function startZoneDraw() {
+    if (zoneDrawBinding) {
+      stopZoneDraw({ cancelled: true });
+      publishZoneDrawState(['Drawing cancelled.']);
+      publishZoneEditor(lastVisibleSegments, lastVisiblePipelines);
+      return { armed: false, cancelled: true };
+    }
+    if (!viewer || !enabled) {
+      publishZoneDrawState([
+        'Switch the Pipeline Watch layer on before drawing a zone.',
+      ]);
+      return { armed: false, reason: 'layer-off' };
+    }
+    removePendingZoneEntity();
+    pendingZoneBounds = null;
+    const session = createZoneDrawSession();
+    session.arm();
+    const canvas = viewer.scene?.canvas;
+    const Handler = Cesium.ScreenSpaceEventHandler;
+    const canTakeClicks = Boolean(canvas) && typeof Handler === 'function';
+    let lease = null;
+    if (canTakeClicks) {
+      lease = claimPointer(ZONE_DRAW_OWNER);
+      if (!lease) {
+        publishZoneDrawState([
+          'Another tool is holding the pointer right now.',
+          'Finish or cancel it, then draw the zone.',
+        ]);
+        return { armed: false, reason: 'pointer-held' };
+      }
+    }
+    zoneDrawBinding = { session, handler: null, lease, entity: null };
+    if (canTakeClicks) {
+      try {
+        const handler = new Handler(canvas);
+        handler.setInputAction((movement) => {
+          const point = pointFromScreen(movement?.endPosition);
+          if (!point) return;
+          zoneDrawPreview(session.move(point));
+        }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+        handler.setInputAction((movement) => {
+          const point = pointFromScreen(movement?.position);
+          if (!point) {
+            publishZoneDrawState([
+              'That click did not land on the globe, so no corner was taken.',
+              'Click on the ground, not the sky or the horizon.',
+            ]);
+            return;
+          }
+          zoneDrawClick(point);
+        }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+        handler.setInputAction(() => {
+          stopZoneDraw({ cancelled: true });
+          publishZoneDrawState(['Drawing cancelled.']);
+          publishZoneEditor(lastVisibleSegments, lastVisiblePipelines);
+        }, Cesium.ScreenSpaceEventType.RIGHT_CLICK);
+        zoneDrawBinding.handler = handler;
+      } catch {
+        stopZoneDraw({ cancelled: true });
+        publishZoneDrawState([
+          'This viewer would not take map clicks, so enter the bounds numerically.',
+        ]);
+        publishZoneEditor(lastVisibleSegments, lastVisiblePipelines);
+        return { armed: false, reason: 'no-canvas' };
+      }
+    }
+    publishZoneDrawState([
+      'Click the first corner on the map.',
+      'Click the opposite corner to finish. Right-click cancels.',
+    ]);
+    publishZoneEditor(lastVisibleSegments, lastVisiblePipelines);
+    return { armed: true, canTakeClicks };
+  }
+
+  /**
+   * Keep the map's zone polygons in step with the editor. A zone was only ever
+   * a row before, so a rectangle drawn on the map would vanish the moment it
+   * was saved; this is what makes the drawing visible after the fact.
+   */
+  function syncZonePolygons() {
+    const collection = viewer?.entities;
+    if (!collection || typeof collection.add !== 'function') return;
+    if (!zonePolygons) zonePolygons = new Map();
+    const zones = zoneEditor.list();
+    const live = new Set(zones.map((zone) => zone.id));
+    for (const [id, entity] of zonePolygons) {
+      if (live.has(id)) continue;
+      try {
+        collection.remove(entity);
+      } catch {
+        // The collection may already be gone with its viewer.
+      }
+      zonePolygons.delete(id);
+    }
+    for (const zone of zones) {
+      const ring = zone.geometry?.coordinates?.[0] ?? [];
+      if (ring.length < 4) continue;
+      const closed = [...ring, ring[0]];
+      const positions = Cesium.Cartesian3.fromDegreesArray(closed.flat());
+      const disabled = zone.enabled === false;
+      const material = disabled
+        ? Cesium.Color.GRAY.withAlpha(0.16)
+        : Cesium.Color.CYAN.withAlpha(0.2);
+      const outlineColor = disabled
+        ? Cesium.Color.GRAY.withAlpha(0.6)
+        : Cesium.Color.CYAN.withAlpha(0.85);
+      const existing = zonePolygons.get(zone.id);
+      if (existing?.polygon) {
+        existing.polygon.hierarchy = new Cesium.PolygonHierarchy(positions);
+        existing.polygon.material = material;
+        existing.polyline.positions = positions;
+        existing.polyline.material = outlineColor;
+        continue;
+      }
+      zonePolygons.set(
+        zone.id,
+        collection.add({
+          id: `pipeline-zone-${zone.id}`,
+          zoneId: zone.id,
+          polygon: {
+            hierarchy: new Cesium.PolygonHierarchy(positions),
+            material,
+            classificationType: Cesium.ClassificationType.TERRAIN,
+          },
+          polyline: {
+            positions,
+            width: 2,
+            clampToGround: true,
+            material: outlineColor,
+          },
+        }),
+      );
+    }
+    viewer?.scene?.requestRender?.();
+  }
+
   const publishZoneEditor = (segments, pipelines) => {
     const anchor = pipelines[0]?.route?.coordinates?.[0];
     if (!anchor) {
@@ -146,7 +476,13 @@ export function createApplicationPipelineRoutes({
     const addForm = (label, value, submit) => ({ fields: fields(value), submitLabel: label, submit });
     const zones = zoneEditor.list();
     const publishDetails = (lines) => overlayHost.setRouteDetails?.({ kind: 'zone-editor', lines });
-    const controls = [{ id: 'pipeline-zone-create', position, variant: 'card', title: 'Create zone', details: [zones.length ? 'Create another zone on the visible segment.' : 'No zones configured for visible segments.', 'Enter a name and polygon bounds.', 'Storage: memory-only; changes will not survive a reload.'], accessibilityLabel: 'Create zone', interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, form: addForm('Create zone', { name: 'New zone' }, (values) => { const created = zoneEditor.create({ id: `zone-${Date.now()}-${zones.length}`, name: values.name, segmentId: visibleSegment.id, geometry: geometryFrom(values) }); publishDetails(['ZONE EDITOR', created.message]); publishZoneEditor(segments, pipelines); }) }];
+    const controls = [
+      { id: 'pipeline-zone-draw', position, variant: 'card', title: 'Draw zone on map', details: [describeZoneDraw(zoneDrawBinding ? zoneDrawBinding.session.snapshot() : null), 'Right-click on the map cancels.'], accessibilityLabel: 'Draw zone on map', interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, activate: () => { startZoneDraw(); return true; } },
+      { id: 'pipeline-zone-create', position, variant: 'card', title: 'Create zone', details: [zones.length ? 'Create another zone on the visible segment.' : 'No zones configured for visible segments.', 'Enter a name and polygon bounds, or draw the zone on the map.', 'Storage: memory-only; changes will not survive a reload.'], accessibilityLabel: 'Create zone', interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, form: addForm('Create zone', { name: 'New zone' }, (values) => { const created = zoneEditor.create({ id: `zone-${Date.now()}-${zones.length}`, name: values.name, segmentId: visibleSegment.id, geometry: geometryFrom(values) }); publishDetails(['ZONE EDITOR', created.message]); publishZoneEditor(segments, pipelines); }) }];
+    if (pendingZoneBounds) {
+      const drawn = pendingZoneBounds.bounds;
+      controls.push({ id: 'pipeline-zone-drawn-save', position, variant: 'card', title: 'Save drawn zone', details: [`Drawn: ${describeBounds(drawn)}`, 'Name it and save, or adjust the bounds first.'], accessibilityLabel: 'Save drawn zone', interactive: true, pinned: true, protected: true, listCard: true, collisionGroup: PIPELINE_WATCH_COLLISION_GROUP, form: addForm('Save drawn zone', { name: zoneNameForExisting(zones.map((zone) => zone.name)), west: drawn.west, south: drawn.south, east: drawn.east, north: drawn.north }, (values) => { const created = zoneEditor.create({ id: `zone-${Date.now()}-${zones.length}`, name: values.name, segmentId: visibleSegment.id, geometry: geometryFrom(values) }); pendingZoneBounds = null; publishDetails(['ZONE EDITOR', created.message]); publishZoneEditor(segments, pipelines); }) });
+    }
     for (const zone of zones) {
       const currentRing = zone.geometry?.coordinates?.[0] ?? [];
       const current = { name: zone.name, west: currentRing[0]?.[0] ?? bounds.west, south: currentRing[0]?.[1] ?? bounds.south, east: currentRing[2]?.[0] ?? bounds.east, north: currentRing[2]?.[1] ?? bounds.north };
@@ -157,6 +493,7 @@ export function createApplicationPipelineRoutes({
     }
     overlayHost.setEntries(PIPELINE_ZONES_LAYER_ID, controls, { visible: enabled, collisionCapacity: 8 });
     overlayHost.setVisible(PIPELINE_ZONES_LAYER_ID, enabled);
+    syncZonePolygons();
   };
 
   const publishScadaFocus = (segments, pipelines) => {
@@ -301,6 +638,17 @@ export function createApplicationPipelineRoutes({
 
     disable() {
       enabled = false;
+      stopZoneDraw({ cancelled: true });
+      removePendingZoneEntity();
+      pendingZoneBounds = null;
+      for (const entity of zonePolygons?.values() ?? []) {
+        try {
+          viewer?.entities?.remove?.(entity);
+        } catch {
+          // Ignore a collection that went away with its viewer.
+        }
+      }
+      zonePolygons?.clear();
       if (dataSource) dataSource.show = false;
       overlayHost.clearSource(PIPELINE_ROUTES_LAYER_ID);
       overlayHost.clearSource(PIPELINE_COVERAGE_LAYER_ID);
@@ -424,6 +772,23 @@ export function createApplicationPipelineRoutes({
       return { count, lastUpdate, error, lodLevel };
     },
     getZoneSnapshot() { return zoneEditor.list(); },
+    beginZoneDraw() { return startZoneDraw(); },
+    zoneDrawClick(point) { return zoneDrawClick(point); },
+    cancelZoneDraw() {
+      const stopped = stopZoneDraw({ cancelled: true });
+      if (stopped) {
+        publishZoneDrawState(['Drawing cancelled.']);
+        publishZoneEditor(lastVisibleSegments, lastVisiblePipelines);
+      }
+      return stopped;
+    },
+    getZoneDrawState() {
+      return {
+        armed: Boolean(zoneDrawBinding),
+        pending: pendingZoneBounds ? { ...pendingZoneBounds } : null,
+        session: zoneDrawBinding ? zoneDrawBinding.session.snapshot() : null,
+      };
+    },
     getSelectedRouteDetails() { return detailsPanel.getSelected(); },
   };
   return layer;

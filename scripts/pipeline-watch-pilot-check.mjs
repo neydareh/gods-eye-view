@@ -11,6 +11,7 @@ const observation = {
   severity: 'high',
   confidence: 0.91,
   evidenceIds: ['pilot-check-evidence'],
+  responseLead: { id: 'pilot-response-lead', name: 'Pilot Response Lead' },
   observedAt: '2026-12-26T18:00:10.000Z',
 };
 const evidence = {
@@ -68,6 +69,7 @@ if (supportedBreaks.has(broken)) try {
   } else {
     const replayObservation = broken === 'missing-fixture' ? null : { ...observation, segmentId: broken === 'wrong-segment' ? 'segment-not-in-pilot-fixture' : observation.segmentId };
     if (replayObservation && replayObservation.segmentId !== observation.segmentId) throw new Error(`wrong segment ${replayObservation.segmentId}; expected ${observation.segmentId}`);
+    const notifications = [];
     result = runPracticeResponse({
       observation: replayObservation,
       operator: 'pilot-operator',
@@ -78,6 +80,7 @@ if (supportedBreaks.has(broken)) try {
       reviewedAt: '2026-12-26T18:01:00.000Z',
       approvedAt: '2026-12-26T18:02:00.000Z',
       updatedAt: '2026-12-26T18:06:00.000Z',
+      notificationSender: (notification) => notifications.push(notification),
     });
   }
 } catch (error) {
@@ -93,7 +96,7 @@ if (result) {
     && result.afterConfirmation.approval === null
     && result.afterConfirmation.adapterCalls === 0;
   report('review', 'W5-010', reviewPass ? 'PASS' : 'FAIL', reviewPass
-    ? 'confirmed incident reached review state with 0 jobs, 0 approvals, and 0 adapter calls before approval'
+    ? `confirmed incident reached review state with 0 jobs, 0 approvals, 0 adapter calls, notifications=${result.notifications?.filter((receipt) => receipt.sent).length ?? 0}`
     : `unexpected confirmation state=${result.afterConfirmation.incident.state}, jobs=${result.afterConfirmation.jobs.length}, adapterCalls=${result.afterConfirmation.adapterCalls}`);
 
   const dispatchPass = broken !== 'unapproved-dispatch'

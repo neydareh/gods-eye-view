@@ -22,9 +22,9 @@ const evidence = {
   provenance: { sourceId: 'field-practice-001', sourceTimestamp: '2026-12-26T18:05:00.000Z' },
 };
 
-function run() {
+function run({ responseLead, notificationSender, state } = {}) {
   return runPracticeResponse({
-    observation,
+    observation: responseLead ? { ...observation, responseLead } : observation,
     operator: 'operator-practice-1',
     reviewReason: 'Confirmed fixture evidence',
     approvalReason: 'Approved practice dispatch',
@@ -33,6 +33,8 @@ function run() {
     reviewedAt: '2026-12-26T18:01:00.000Z',
     approvedAt: '2026-12-26T18:02:00.000Z',
     updatedAt: '2026-12-26T18:06:00.000Z',
+    notificationSender,
+    state,
   });
 }
 
@@ -72,4 +74,23 @@ test('practice response is headless and the W1-006 adapter makes no external cal
   assert.equal(result.boundary.mode, 'headless');
   assert.match(result.boundary.fixture, /College Station/);
   assert.match(result.boundary.transport, /no external dispatch/);
+});
+
+test('full practice response reports one lead notification and no duplicate on replay', () => {
+  const calls = [];
+  const responseLead = { id: 'lead-practice-response-1', name: 'Lead One' };
+  const inputs = { responseLead, notificationSender: (notification) => calls.push(notification) };
+  const first = run(inputs);
+  const replay = run({ ...inputs, state: first.state });
+  assert.deepEqual(calls.map((call) => call.decision), ['confirm']);
+  assert.deepEqual(first.notifications.map((receipt) => receipt.sent), [false, true]);
+  assert.equal(replay.notifications.length, first.notifications.length);
+  assert.equal(replay.afterApproval.reusedDispatch, true);
+});
+
+test('full practice response reports why no lead was notified', () => {
+  const result = run({ notificationSender() { throw new Error('no notification should be sent'); } });
+  assert.equal(result.notifications.length, 2);
+  assert.equal(result.notifications.at(-1).reason, 'no assigned response lead is recorded');
+  assert.equal(result.notifier.audit().length, 0);
 });

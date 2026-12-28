@@ -5,10 +5,14 @@ function notifyReview(notifier, incident, decision) {
   return notifier.notify(incident, decision);
 }
 
+function appendNotification(state, receipt) {
+  return receipt ? [...(state.notifications ?? []), receipt] : (state.notifications ?? []);
+}
+
 export function resolvePracticeReview(state, observation, { operator, reason, reviewedAt, runtime, notifier } = {}) {
   const incidents = state.incidents ?? [];
   const existing = incidents.find((incident) => incident.idempotencyKey === observation.id);
-  if (existing) return { ...state, incidents };
+  if (existing) return { ...state, incidents, notifications: state.notifications ?? [] };
   const incident = createIncident({
     schemaVersion: 1, id: `incident-${observation.id}`, idempotencyKey: observation.id,
     pipelineId: observation.pipelineId, segmentId: observation.segmentId, type: observation.label,
@@ -21,21 +25,28 @@ export function resolvePracticeReview(state, observation, { operator, reason, re
   const review = createReview({ schemaVersion: 1, id: `review-${observation.id}`, incidentId: incident.id, reviewer: operator, decision: 'acknowledge', reason, reviewedAt });
   if (!runtime?.applyReview) throw new TypeError('resolvePracticeReview requires a Pipeline Watch runtime');
   const reviewed = runtime.applyReview(incident, review);
-  notifyReview(notifier, reviewed, 'acknowledge');
-  return { ...state, incidents: [...incidents, reviewed], dispatches: state.dispatches ?? [] };
+  const notification = notifyReview(notifier, reviewed, 'acknowledge');
+  return {
+    ...state,
+    incidents: [...incidents, reviewed],
+    dispatches: state.dispatches ?? [],
+    notifications: appendNotification(state, notification),
+  };
 }
 
 export function applyPracticeReviewDecision(state, incidentId, decision, { operator, reason, reviewedAt, runtime, notifier } = {}) {
   const index = (state.incidents ?? []).findIndex((incident) => incident.id === incidentId);
   if (index < 0) throw new Error(`incident not found: ${incidentId}`);
   const incident = state.incidents[index];
-  if (incident.reviews?.some((review) => review.decision === decision)) return { ...state, incidents: state.incidents };
+  if (incident.reviews?.some((review) => review.decision === decision)) {
+    return { ...state, incidents: state.incidents, notifications: state.notifications ?? [] };
+  }
   const review = createReview({ schemaVersion: 1, id: `review-${decision}-${incidentId}`, incidentId, reviewer: operator, decision, reason, reviewedAt });
   if (!runtime?.applyReview) throw new TypeError('applyPracticeReviewDecision requires a Pipeline Watch runtime');
   const updated = runtime.applyReview(incident, review);
-  notifyReview(notifier, updated, decision);
+  const notification = notifyReview(notifier, updated, decision);
   const incidents = state.incidents.slice(); incidents[index] = updated;
-  return { ...state, incidents, dispatches: state.dispatches ?? [] };
+  return { ...state, incidents, dispatches: state.dispatches ?? [], notifications: appendNotification(state, notification) };
 }
 
 export function confirmPracticeReview(state, incidentId, options = {}) {

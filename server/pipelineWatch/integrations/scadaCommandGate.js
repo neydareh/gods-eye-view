@@ -21,7 +21,7 @@ export function createScadaCommandGate({ mapper = createScadaMapper(), safetyGat
     boundary: Object.freeze({
       name: 'SCADA command boundary',
       enabled: configured,
-      authorization: 'separate safety gate must explicitly authorize each command',
+      authorization: 'separate safety gate must explicitly authorize each command and the request must carry its authorizationProof',
       command: 'mapped SCADA tag, route, segment, command value, actor, and authorization evidence',
       disabledReason: configured ? null : DEFAULT_REASON,
     }),
@@ -29,7 +29,11 @@ export function createScadaCommandGate({ mapper = createScadaMapper(), safetyGat
       if (!configured) return Object.freeze({ written: false, writes: 0, reason: DEFAULT_REASON });
       const mapping = mapper.resolve(alarm);
       if (!mapping.mapped) return Object.freeze({ written: false, writes: 0, mapping, reason: `Cannot locate command target: ${mapping.reason}` });
-      if (!authorized || !safetyGate.authorize({ alarm, command, mapping, actor }))
+      const proof = command?.authorizationProof;
+      if (!proof) return Object.freeze({ written: false, writes: 0, mapping, reason: 'SCADA command refused: an explicit authorization proof is required' });
+      let permitted = false;
+      try { permitted = safetyGate.authorize({ alarm, command, mapping, actor, proof }) === true; } catch { permitted = false; }
+      if (!permitted)
         return Object.freeze({ written: false, writes: 0, mapping, reason: 'SCADA command refused: separate safety authorization is required' });
       if (!visibleSegments.some((segment) => segment.id === mapping.segmentId))
         return Object.freeze({ written: false, writes: 0, mapping, reason: 'SCADA command refused: target segment is not visible to this caller' });

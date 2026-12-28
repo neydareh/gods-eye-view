@@ -27,6 +27,7 @@ const evidence = {
 const broken = process.env.PIPELINE_WATCH_PILOT_BREAK ?? '';
 const supportedBreaks = new Set(['', 'missing-fixture', 'wrong-segment', 'unapproved-dispatch']);
 const checks = [];
+let observedNotificationCount = 0;
 const report = (stage, workstream, status, message) => {
   checks.push({ stage, workstream, status, message });
   console.log(`[${status}] ${stage} (${workstream}): ${message}`);
@@ -70,6 +71,7 @@ if (supportedBreaks.has(broken)) try {
     const replayObservation = broken === 'missing-fixture' ? null : { ...observation, segmentId: broken === 'wrong-segment' ? 'segment-not-in-pilot-fixture' : observation.segmentId };
     if (replayObservation && replayObservation.segmentId !== observation.segmentId) throw new Error(`wrong segment ${replayObservation.segmentId}; expected ${observation.segmentId}`);
     const notifications = [];
+    observedNotificationCount = 0;
     result = runPracticeResponse({
       observation: replayObservation,
       operator: 'pilot-operator',
@@ -80,7 +82,7 @@ if (supportedBreaks.has(broken)) try {
       reviewedAt: '2026-12-26T18:01:00.000Z',
       approvedAt: '2026-12-26T18:02:00.000Z',
       updatedAt: '2026-12-26T18:06:00.000Z',
-      notificationSender: (notification) => notifications.push(notification),
+      notificationSender: (notification) => { notifications.push(notification); observedNotificationCount += 1; },
     });
   }
 } catch (error) {
@@ -91,13 +93,16 @@ if (supportedBreaks.has(broken)) try {
 }
 
 if (result) {
+  const successfulReceipts = result.notificationReceipts?.filter((receipt) => receipt.sent).length ?? 0;
+  const notificationCountMatches = observedNotificationCount === successfulReceipts;
   const reviewPass = result.afterConfirmation.incident.state === 'confirmed'
     && result.afterConfirmation.jobs.length === 0
     && result.afterConfirmation.approval === null
-    && result.afterConfirmation.adapterCalls === 0;
+    && result.afterConfirmation.adapterCalls === 0
+    && notificationCountMatches;
   report('review', 'W5-010', reviewPass ? 'PASS' : 'FAIL', reviewPass
-    ? `confirmed incident reached review state with 0 jobs, 0 approvals, 0 adapter calls, notifications=${result.notifications?.filter((receipt) => receipt.sent).length ?? 0}`
-    : `unexpected confirmation state=${result.afterConfirmation.incident.state}, jobs=${result.afterConfirmation.jobs.length}, adapterCalls=${result.afterConfirmation.adapterCalls}`);
+    ? `confirmed incident reached review state with 0 jobs, 0 approvals, 0 adapter calls, notifications=${observedNotificationCount}`
+    : `unexpected confirmation state=${result.afterConfirmation.incident.state}, jobs=${result.afterConfirmation.jobs.length}, adapterCalls=${result.afterConfirmation.adapterCalls}, notifications=${observedNotificationCount}, successfulReceipts=${successfulReceipts}`);
 
   const dispatchPass = broken !== 'unapproved-dispatch'
     && result.afterApproval.jobs.length === 1 && result.afterApproval.adapterCalls === 1 && result.afterApproval.secondApproval === false;

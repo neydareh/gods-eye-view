@@ -98,10 +98,12 @@ test('proof is bound to actor, alarm, and command value', () => {
 
 test('caller visibility claims do not grant commands, while safety gate visibility does', () => {
   let writes = 0;
-  const safetyGate = { enabled: true, authorizedBy: 'separately-authorized-command-boundary', authorize: () => true, canViewSegment: ({ actor }) => actor === 'operator-1' };
+  let visible = false;
+  const safetyGate = { enabled: true, authorizedBy: 'separately-authorized-command-boundary', authorize: () => true, canViewSegment: () => visible };
   const gate = createScadaCommandGate({ safetyGate, commandWriter: { write() { writes += 1; } } });
   const proof = { actor: 'operator-1', alarmId: alarm.id, value: 'close' };
-  assert.equal(gate.write(alarm, { value: 'close', authorizationProof: proof }, { actor: 'operator-2', visibleSegments: [segment] }).writes, 0);
+  assert.equal(gate.write(alarm, { value: 'close', authorizationProof: proof }, { actor: 'operator-1', visibleSegments: [segment] }).writes, 0);
+  visible = true;
   assert.equal(gate.write(alarm, { value: 'close', authorizationProof: proof }, { actor: 'operator-1', visibleSegments: [] }).written, true);
   assert.equal(writes, 1);
 });

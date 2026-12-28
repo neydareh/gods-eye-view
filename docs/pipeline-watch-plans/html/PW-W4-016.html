@@ -10,7 +10,6 @@
   --text-primary: #e8eaed;
   --text-secondary: rgba(232, 234, 237, 0.5);
   --text-dim: rgba(232, 234, 237, 0.3);
-  /* Opaque surface for browser-painted menus, which cannot use --glass-bg. */
   --menu-bg: #12121c;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -62,13 +61,8 @@ figure .cctv-watch-detail { display: block; }
     linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     #06080d;
-  background-size:
-    auto,
-    36px 36px,
-    36px 36px,
-    auto;
+  background-size: auto, 36px 36px, 36px 36px, auto;
 }
-
 .cctv-watch-header,
 .cctv-watch-detail,
 .cctv-watch-list-panel {
@@ -80,7 +74,6 @@ figure .cctv-watch-detail { display: block; }
     0 18px 48px rgba(0, 0, 0, 0.36),
     0 1px 0 rgba(255, 255, 255, 0.06) inset;
 }
-
 .cctv-watch-header {
   display: flex;
   align-items: center;
@@ -88,7 +81,6 @@ figure .cctv-watch-detail { display: block; }
   gap: 12px;
   padding: 12px 14px;
 }
-
 .cctv-watch-header span,
 .cctv-watch-kicker,
 .cctv-watch-list-status {
@@ -96,18 +88,13 @@ figure .cctv-watch-detail { display: block; }
   font: 700 10px var(--font-mono);
   letter-spacing: 1.8px;
 }
-
 .cctv-watch-header h2,
 .cctv-watch-detail h3 {
   margin-top: 4px;
   font-family: var(--font-mono);
   letter-spacing: 1px;
 }
-
-.cctv-watch-header h2 {
-  font-size: 18px;
-}
-
+.cctv-watch-header h2 { font-size: 18px; }
 .cctv-watch-header button,
 .cctv-watch-detail button {
   border: 1px solid rgba(0, 212, 255, 0.34);
@@ -118,19 +105,14 @@ figure .cctv-watch-detail { display: block; }
   letter-spacing: 1.2px;
   padding: 9px 12px;
 }
-
 .cctv-watch-header button:disabled,
-.cctv-watch-detail button:disabled {
-  opacity: 0.45;
-}
-
+.cctv-watch-detail button:disabled { opacity: 0.45; }
 .cctv-watch-grid {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.5fr);
   gap: 12px;
 }
-
 .cctv-watch-list-panel {
   min-width: 0;
   padding: 12px;
@@ -138,19 +120,12 @@ figure .cctv-watch-detail { display: block; }
   align-content: start;
   gap: 10px;
 }
-
-.cctv-watch-selector {
-  position: relative;
-  display: grid;
-  gap: 7px;
-}
-
+.cctv-watch-selector { position: relative; display: grid; gap: 7px; }
 .cctv-watch-selector span {
   color: var(--text-secondary);
   font: 700 10px var(--font-mono);
   letter-spacing: 1.4px;
 }
-
 .cctv-watch-selector input {
   width: 100%;
   min-width: 0;
@@ -161,11 +136,7 @@ figure .cctv-watch-detail { display: block; }
   font: 600 12px var(--font-sans);
   padding: 10px;
 }
-
-.cctv-watch-selector input::placeholder {
-  color: var(--text-dim);
-}
-
+.cctv-watch-selector input::placeholder { color: var(--text-dim); }
 .cctv-watch-options {
   position: absolute;
   top: calc(100% + 6px);
@@ -180,7 +151,6 @@ figure .cctv-watch-detail { display: block; }
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
   padding: 6px;
 }
-
 .cctv-watch-option,
 .cctv-watch-option-empty {
   width: 100%;
@@ -194,29 +164,20 @@ figure .cctv-watch-detail { display: block; }
   padding: 9px;
   text-align: left;
 }
-
 .cctv-watch-option:hover,
-.cctv-watch-option[aria-selected='true'] {
-  background: rgba(0, 212, 255, 0.12);
-}
-
+.cctv-watch-option[aria-selected='true'] { background: rgba(0, 212, 255, 0.12); }
 .cctv-watch-option strong,
 .cctv-watch-option span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.cctv-watch-option strong {
-  font-size: 12px;
-}
-
+.cctv-watch-option strong { font-size: 12px; }
 .cctv-watch-option span,
 .cctv-watch-option-empty {
   color: var(--text-secondary);
   font: 600 10px var(--font-mono);
 }
-
 .cctv-watch-detail {
   min-width: 0;
   min-height: 0;
@@ -224,7 +185,6 @@ figure .cctv-watch-detail { display: block; }
   grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
   overflow: hidden;
 }
-
 .cctv-watch-frame-wrap {
   position: relative;
   min-height: 0;
@@ -233,7 +193,6 @@ figure .cctv-watch-detail { display: block; }
   place-items: center;
   overflow: hidden;
 }
-
 .cctv-watch-frame-wrap::after {
   content: '';
   position: absolute;
@@ -243,20 +202,13 @@ figure .cctv-watch-detail { display: block; }
   background-size: 100% 4px;
   opacity: 0.24;
 }
-
 #cctv-watch-frame,
-#cctv-watch-video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
+#cctv-watch-video { width: 100%; height: 100%; object-fit: cover; }
 .cctv-watch-empty {
   color: var(--text-dim);
   font: 700 12px var(--font-mono);
   letter-spacing: 1.8px;
 }
-
 .cctv-watch-detail-body {
   display: flex;
   align-items: center;
@@ -266,35 +218,20 @@ figure .cctv-watch-detail { display: block; }
   border-top: 1px solid var(--glass-border);
   border-bottom: 1px solid var(--glass-border);
 }
-
-.cctv-watch-detail-body > div {
-  min-width: 0;
-}
-
-.cctv-watch-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-
+.cctv-watch-detail-body > div { min-width: 0; }
+.cctv-watch-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .cctv-watch-detail h3,
 .cctv-watch-detail p {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.cctv-watch-detail h3 {
-  font-size: 15px;
-}
-
+.cctv-watch-detail h3 { font-size: 15px; }
 .cctv-watch-detail p {
   margin-top: 4px;
   color: var(--text-secondary);
   font-size: 12px;
 }
-
 .cctv-watch-report {
   min-height: 0;
   overflow: auto;
@@ -305,7 +242,6 @@ figure .cctv-watch-detail { display: block; }
   font: 500 11px/1.45 var(--font-mono);
   white-space: pre-wrap;
 }
-
 .cctv-watch-analysis {
   min-height: 0;
   overflow: auto;
@@ -314,22 +250,17 @@ figure .cctv-watch-detail { display: block; }
   gap: 10px;
   padding: 12px 14px;
 }
-
 .cctv-watch-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-
 .cctv-watch-summary strong,
 .cctv-watch-summary span,
 #cctv-watch-assessment,
 #cctv-watch-events,
-#cctv-watch-history {
-  font: 600 11px/1.45 var(--font-mono);
-}
-
+#cctv-watch-history { font: 600 11px/1.45 var(--font-mono); }
 .cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
 .cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
 .cctv-watch-summary strong[data-level='elevated'],
@@ -337,31 +268,45 @@ figure .cctv-watch-detail { display: block; }
 .cctv-watch-summary span,
 #cctv-watch-assessment { color: var(--text-secondary); }
 #cctv-watch-assessment { margin: 0; }
-
 #cctv-watch-events,
 #cctv-watch-detections,
 #cctv-watch-evidence,
 #cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
-
 .cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .cctv-watch-review-actions button { padding: 7px 9px; }
 .cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
 .cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
-
+figure .cctv-watch-detail .proposed {
+  white-space: normal;
+  color: #e8eaed;
+  margin: 12px 14px 0;
+  font-size: 14px;
+}
+figure .cctv-watch-report { overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .cctv-watch-grid {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(160px, 0.7fr) minmax(0, 1fr);
   }
-
   .cctv-watch-detail {
     grid-template-rows: minmax(180px, 1fr) auto minmax(0, 0.8fr);
   }
 }
-</style></head>
-<body><main><header><nav><a href="../../PIPELINE_WATCH_WORKSTREAM_TRACKER.md">Workstream tracker</a> <a href="./index.html">All plans</a></nav>
-<p class="meta">PW-W4-016 &middot; W4 area · depends on W0-002, W4-015 · server/pipelineWatch/analytics/coverage.js</p><h1>Implement segment coverage state and camera-gap report</h1></header>
-<section><h2>Work-item description</h2><p>Give each segment a coverage state built from the readiness scores of the cameras that can see it and the geometry of what they can see, then report the gaps in two separate buckets: a camera that exists but is misconfigured, offline or aimed away is a configuration fix, while a stretch of pipeline with no camera that can see it needs a new camera.</p><p><strong>Acceptance</strong> Segments compute coverage state from camera readiness and geometry, and the gap report distinguishes configuration fixes from new-camera needs; add unit tests.</p></section>
-<section><h2>Proposed execution steps</h2><ol><li>Consume the readiness scores from PW-W4-015 rather than rescoring cameras; one scoring rule, not two.</li><li>Compute per-segment coverage from camera readiness and the geometry each camera can actually observe.</li><li>Classify each gap as a configuration fix or a new-camera need, with the reason stated in plain words.</li><li>Verify with <code>node --test src/pipelineWatch/testing/coverage.test.mjs</code>.</li></ol></section>
-<section><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>server/pipelineWatch/analytics/coverage.js</code></td><td>Create. Coverage state and gap classification.</td></tr><tr><td><code>src/pipelineWatch/testing/coverage.test.mjs</code></td><td>Create. Verify coverage states, geometry handling and both gap classes.</td></tr><tr><td><code>server/pipelineWatch/analytics/readiness.js</code></td><td>Read-only dependency owned by PW-W4-015.</td></tr></tbody></table></section>
-</main></body></html>
+</style></head><body><main data-work-item="PW-W4-016" data-stage="2" data-basis="39ae5a70ddc3b6f4"><header><a href="index.html#stage-2">All plans</a><p class="meta">PW-W4-016 · Stage 2 · <span data-status>DONE</span></p><h1>Implement segment coverage state and camera-gap report</h1></header><section data-section="description"><h2>Work-item description</h2><p>Compute coverage for each pipeline segment by combining the readiness of its linked cameras with their location, reach, heading and field of view. Identify contributing cameras, explain coverage limitations and distinguish equipment that needs attention from stretches that need another camera.</p><p>Deliver the analytics behind PRD requirements <strong>PW-COV-01</strong> and <strong>PW-COV-02</strong>. The downstream coverage layer and gap-report view belong to <a href="PW-W5-014.html">PW-W5-014</a>. Keep the calculation independent of map rendering, live feeds and external services.</p><p><strong>Acceptance</strong> Segments compute coverage state from camera readiness and geometry, and the gap report distinguishes configuration fixes from new-camera needs; add unit tests.</p><p><strong>Depends on</strong> <a href="PW-W0-002.html">PW-W0-002</a>, <a href="PW-W4-015.html">PW-W4-015</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li><strong>Resolve camera links and readiness.</strong> Implement <code>createCoverageAnalyzer()</code> with an <code>analyze({ segments, cameras, readiness })</code> entry point. Match cameras through <code>segmentId</code>, <code>segmentIds</code> or <code>segment.cameraIds</code>. Index readiness scores by <code>cameraId</code>, falling back to embedded camera readiness. Count Ready, Limited and Not usable cameras separately. Missing scores must never count as Ready.</li><li><strong>Calculate geometric reach.</strong> Accept the pipeline contract’s GeoJSON <code>LineString</code> and <code>MultiLineString</code> geometries, including Feature wrappers. Sample each line’s vertices and consecutive midpoints without joining separate lines. Compare haversine distance with camera reach and the shortest angular difference between bearing and heading with half the field of view. Include points exactly on either boundary.</li><li><strong>Expose assumptions.</strong> Prefer measured camera metadata. Use configurable defaults of 500 metres and 90° when reach or field of view is missing. Treat a missing heading as an assumed 360° view. Record the values, source and reason in <code>cameraContributions</code> and <code>geometryProvenance</code>. A missing camera location cannot establish visibility. Describe estimates as planning guidance because sampled points cannot prove continuous coverage.</li><li><strong>Derive one state per segment.</strong> Count samples reached by any camera separately from samples reached by Ready and Limited cameras. Count each sample once per category, even when views overlap. Return the state, sample counts, linked camera IDs, contributing camera IDs, readiness summary and explanatory reasons.
+<table><thead><tr><th scope="col">Coverage state</th><th scope="col">Decision</th></tr></thead><tbody><tr><td><code>Covered</code></td><td>Ready cameras reach every sample and no Limited camera contributes to the sampled view.</td></tr><tr><td><code>Limited</code></td><td>Limited cameras reach every sample, or a Limited camera overlaps an otherwise fully Ready view.</td></tr><tr><td><code>Partial</code></td><td>Ready cameras reach some samples and the conditions for Limited coverage do not apply.</td></tr><tr><td><code>Uncovered</code></td><td>Usable camera geometry exists, but no Ready camera reaches a sample and Limited cameras do not cover the entire segment.</td></tr><tr><td><code>Unavailable</code></td><td>No cameras are linked or every linked camera lacks usable position or reach data.</td></tr></tbody></table></li><li><strong>Classify each remediation.</strong> Emit a <code>configuration-fix</code> with the camera ID and readiness reasons for a camera requiring correction, such as an offline feed, stale feed or missing location. Emit <code>new-camera-needed</code> when no camera is linked or a stretch lies beyond all usable camera views. If every linked camera lacks usable geometry, request configuration first. Allow both categories on a segment with independent faults and blind spots.</li><li><strong>Provide consistent report helpers.</strong> Return a <code>pipeline_coverage_report</code> containing the sampling method, geometry defaults, segment results and flattened gaps carrying their <code>segmentId</code>. Expose <code>computeSegmentCoverage()</code> and <code>buildCoverageGapReport()</code> through the same analyzer so single-segment and route-wide results agree. Preserve input objects and return immutable report collections.</li><li><strong>Exercise the decision boundaries.</strong> Add deterministic unit cases for all five states, overlapping Ready and Limited views, partial reach, a camera facing away, headings crossing 0°, missing scores, absent locations, assumed geometry and multipart lines. Assert exact gap types, camera and segment identifiers, actionable reasons and sample counts. Check that the camera-less practice fixture stays Unavailable, an offline camera within range produces a configuration fix, and an empty route returns empty collections.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/testing/coverage.test.mjs</code>.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="cctv-watch-module"><header class="cctv-watch-header">
+        <div>
+          <span>CCTV WATCH</span>
+          <h2>Camera Intelligence</h2>
+        </div>
+        <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
+      </header><div class="cctv-watch-detail"><p class="proposed"><strong>Segment 01 · Partial coverage</strong><br>Camera 01 reaches two of three sampled points. The eastern endpoint falls outside the measured camera view. Survey that stretch for an additional camera.</p><div class="cctv-watch-analysis"><div class="cctv-watch-summary">
+              <strong id="cctv-watch-threat" data-level="watch">PARTIAL</strong>
+              <span id="cctv-watch-review-state">1 Ready · 2 of 3 samples covered</span>
+            </div><h4>CAMERA GAP REPORT</h4><pre class="cctv-watch-report">PIPELINE CAMERA GAP REPORT
+Segments reviewed: 2
+Configuration fixes: 1
+New cameras needed: 1
+
+Configuration fix: Segment 02. Camera 02 is offline. Restore its feed and reassess coverage.
+
+New camera needed: Segment 01. The eastern endpoint is outside the reach of every linked camera.</pre></div></div></div><figcaption>Illustrative downstream display of the coverage report. The CCTV Watch header, detail panel, analysis summary and report use application markup from <code>index.html</code> and styles from <code>src/ui/styles/cctv-watch.css</code>. The report categories follow <code>gapReportDetails()</code> in <code>src/pipelineWatch/map/coverage.js</code>. PW-W5-014 owns the operator-facing view. This item supplies its computed data.</figcaption></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 460 528" role="img" aria-label="Resolve segment cameras and readiness. If no cameras are linked, report Unavailable and a new-camera need. If all linked cameras lack usable geometry, report Unavailable and configuration fixes. Otherwise sample the segment, evaluate reach and readiness, derive coverage, and independently report configuration faults and blind spots."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M137 48V73"/><path d="M137 121V153"/><path d="M253 97H273"/><path d="M137 201V233"/><path d="M253 177H273"/><path d="M137 289V317"/><path d="M137 373V397H113V421"/><path d="M137 397H346V421"/></g><g><title>Resolve segment links and camera readiness</title><rect x="21" y="1" width="232" height="47" rx="9"/><text x="137" y="20"><tspan x="137">Resolve camera links</tspan><tspan x="137" dy="17">and readiness scores</tspan></text></g><g><title>Does this segment have linked cameras?</title><rect x="21" y="74" width="232" height="47" rx="9"/><text x="137" y="103">Any linked cameras?</text></g><text x="263" y="87">No</text><text x="157" y="142">Yes</text><g><title>No linked cameras</title><rect x="274" y="68" width="183" height="59" rx="9"/><text x="365" y="92"><tspan x="365">Unavailable</tspan><tspan x="365" dy="18">New camera needed</tspan></text></g><g><title>Does any camera have usable location and reach?</title><rect x="21" y="154" width="232" height="47" rx="9"/><text x="137" y="183">Usable camera geometry?</text></g><text x="263" y="167">No</text><text x="157" y="222">Yes</text><g><title>Missing camera geometry</title><rect x="274" y="148" width="183" height="59" rx="9"/><text x="365" y="172"><tspan x="365">Unavailable</tspan><tspan x="365" dy="18">Fix configuration</tspan></text></g><g><title>Evaluate sample visibility and readiness</title><rect x="21" y="234" width="232" height="55" rx="9"/><text x="137" y="256"><tspan x="137">Sample vertices and midpoints</tspan><tspan x="137" dy="18">Check range, view and score</tspan></text></g><g><title>Compute the coverage state</title><rect x="21" y="318" width="232" height="55" rx="9"/><text x="137" y="340"><tspan x="137">Covered · Limited</tspan><tspan x="137" dy="18">Partial · Uncovered</tspan></text></g><text x="230" y="389">Check both gap types</text><g><title>Report camera configuration faults</title><rect x="3" y="422" width="220" height="70" rx="9"/><text x="113" y="443"><tspan x="113">Camera fault?</tspan><tspan x="113" dy="18">Configuration fix</tspan><tspan x="113" dy="18">Camera ID and reason</tspan></text></g><g><title>Report stretches outside every camera view</title><rect x="236" y="422" width="220" height="70" rx="9"/><text x="346" y="443"><tspan x="346">Unreached samples?</tspan><tspan x="346" dy="18">New camera needed</tspan><tspan x="346" dy="18">Segment ID and reason</tspan></text></g><text x="230" y="517">Return segment results and classified gaps</text></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>server/pipelineWatch/analytics/coverage.js</code></td><td>Own the coverage analyzer, geographic sampling, readiness aggregation, geometry assumptions, five coverage states and classified gap-report helpers.</td></tr><tr><td><code>src/pipelineWatch/testing/coverage.test.mjs</code></td><td>Verify coverage decisions, camera contributions, geometry boundaries, readiness precedence and the distinction between configuration fixes and new-camera needs.</td></tr><tr><td><code>src/pipelineWatch/contracts/pipeline.js</code></td><td>Read-only dependency from PW-W0-002. Follow the segment identity and GeoJSON geometry contracts.</td></tr><tr><td><code>server/pipelineWatch/analytics/readiness.js</code></td><td>Read-only dependency from PW-W4-015. Consume camera readiness status and gap reasons without duplicating scoring rules.</td></tr><tr><td><code>data/pipeline-fixtures/routes/practice-route.json</code></td><td>Reuse the existing camera-less route as a regression fixture. Preserve its source data.</td></tr><tr><td><code>src/pipelineWatch/map/coverage.js</code></td><td>Downstream consumer owned by PW-W5-014. Preserve the analyzer interface, segment state, readiness summary and gap fields used by the coverage layer and report.</td></tr></tbody></table></section></main></body></html>

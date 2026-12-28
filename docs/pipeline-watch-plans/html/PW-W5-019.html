@@ -1,56 +1,177 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add pipeline ownership and per-caller route visibility</title>
-<style>:root{--bg:#10131a;--accent:#00d4ff;--accent-dim:rgba(0,212,255,.15);--text:#e8eaed;--muted:#bfccd8;--rule:#38424d;--mono:'JetBrains Mono','SF Mono','Fira Code',monospace;--sans:'Inter',-apple-system,BlinkMacSystemFont,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--sans)}
-main{max-width:840px;margin:auto;padding:clamp(16px,4vw,40px)}
-main>header{border-bottom:2px solid var(--accent);padding:16px 0 24px}
-main>section{padding:22px 0;border-bottom:1px solid var(--rule)}
-h1{font-size:clamp(27px,5vw,42px);line-height:1.14;margin:8px 0}
-main>section>h2{margin:0 0 12px;font-size:21px}
-a{color:#85eaff}nav{display:flex;flex-wrap:wrap;gap:12px}
-p,figure,ol,ul{margin:8px 0}ol,ul{padding-left:1.5em}li+li{margin-top:9px}
-.meta,code,small{font-family:var(--mono)}small,.meta,figcaption{color:var(--muted)}
-code{overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;table-layout:fixed}
-td,th{text-align:left;vertical-align:top;padding:10px 6px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
-th:first-child{width:38%}
-pre{background:#19232d;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;overflow:auto;font-family:var(--mono);font-size:14px}
-pre code{display:block}
-.verdict{display:inline-block;padding:.2em .7em;border-radius:.75em;border:1px solid #327b90;background:var(--accent-dim);color:#a4efff;font-family:var(--mono);font-size:.9rem}
-.notebox{border-left:3px solid #f0d36d;background:#29251d;margin:10px 0;padding:10px 14px}
-@media(max-width:480px){th,td{font-size:14px}}</style></head>
-<body><main>
-<header>
-<nav><a href="../../PIPELINE_WATCH_WORKSTREAM_TRACKER.md">Workstream tracker</a> <a href="./index.html">All plans</a></nav>
-<p class="meta">PW-W5-019 &middot; W5 map layer &middot; depends on W0-002, W5-002, W5-018 &middot; src/pipelineWatch/map/models.js</p>
-<h1>Add pipeline ownership and per-caller route visibility</h1>
-<p><span class="verdict">DONE</span> audit verdict <span class="verdict">PASS</span></p>
-<p class="meta">Commits fbb2bf20c, d2d62cee1, e6a67099a</p>
-</header>
-
-<section>
-<h2>Acceptance criteria</h2>
-<p>A pipeline carries an owner reference; visibility resolves per caller rather than as one global boolean, so a caller sees only the protected routes it owns; a role-based visibility test covers owner match, owner mismatch, and public routes.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add pipeline ownership and per-caller route visibility</title><style>
+:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 0 4px;
+}
+.panel-title {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.panel-divider {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, var(--glass-border), transparent);
+}
+.panel-collapse-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+.route-examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.route-examples .proposed { font-size: 14px; }
+.route-examples small { display: block; margin-bottom: 10px; }
+.route-row { display: flex; align-items: center; gap: 9px; padding: 10px 4px; border-bottom: 1px solid var(--glass-border); font-size: 13px; }
+.route-row::before { content: ''; width: 22px; height: 3px; flex: none; background: var(--accent); border-radius: 2px; }
+.route-row.public::before { background: #91d7a3; }
+svg .allow { stroke: #91d7a3; fill: #142c26; }
+svg .deny { stroke: #ff927e; fill: #302024; }
+svg .branch { fill: #85eaff; font: 12px var(--font-mono); }
+@media (max-width: 540px) { .route-examples { grid-template-columns: 1fr; } }
+</style></head><body><main data-work-item="PW-W5-019" data-stage="3" data-basis="5c1fe90b5a183f27"><header><a href="index.html#stage-3">All plans</a><p class="meta">PW-W5-019 · Stage 3 · <span data-status>DONE</span></p><h1>Add pipeline ownership and per-caller route visibility</h1></header>
+<section data-section="description"><h2>Work-item description</h2>
+<p>Resolve route visibility for each caller before constructing map models. An authorized operator can inspect protected pipelines belonging to their organization. Other organizations’ protected routes and segment geometry stay out of the map layer. Public and approved reference routes remain available without an owner match.</p>
+<p>Apply the route access controls in PW-SEG-06 and preserve the distinction between reference and customer-owned data in PW-SEG-07. Keep ownership independent of the pipeline operator name and source metadata.</p>
+<p><strong>Acceptance</strong> A pipeline carries an owner reference; visibility resolves per caller rather than as one global boolean, so a caller sees only the protected routes it owns; a role-based visibility test covers owner match, owner mismatch, and public routes.</p>
+<p><strong>Depends on</strong> <a href="PW-W0-002.html">PW-W0-002</a>, <a href="PW-W5-002.html">PW-W5-002</a>, <a href="PW-W5-018.html">PW-W5-018</a></p>
 </section>
-
-<section>
-<h2>What exists</h2>
-<p>The owner reference lives on the pipeline record and visibility is a pure predicate over caller context, so no entitlement table is needed. The application layer passes only caller context and resolves a missing context to authorization false.</p>
-</section>
-
-<section>
-<h2>Verify the proposed implementation</h2>
-<pre><code>node --test src/pipelineWatch/map/models.test.mjs src/app/constructCatalog.test.mjs src/overlays/worldOverlay.test.mjs</code></pre>
-<p>This page was added after the item was completed, which is why it was missing during the acceptance-criteria audit. The command is the check the audit used.</p>
-</section>
-
-<section>
-<h2>Evidence from the audit</h2>
-<p>A real-layer probe drove world, route and local heights: no context published no marker, route or segment for an ownerless private pipeline; an authorized caller saw it; an owner match showed; an owner mismatch and an owned route without an owner stayed hidden; a public route showed with no context at all.</p>
-</section>
-
-<section>
-<h2>Caller and limits</h2>
-<p>The app catalog passes caller context through to the route layer, and the route and marker paths both use the shared predicate.</p>
-<div class="notebox"><p>The lower map modules routes.js and markers.js keep legacy open defaults; closing them is PW-W5-020. Multi-customer resale would need the ownership decision revisited.</p></div>
-</section>
-</main></body></html>
+<section data-section="steps"><h2>Proposed execution steps</h2><ol>
+<li><strong>Carry the owner through the model boundary.</strong> Reuse <code>validatePipeline()</code> and its optional <code>owner</code> identifier validation. Copy a supplied owner into the frozen result of <code>createPipelineModel()</code>. Preserve the existing shape of records that omit ownership, along with route geometry, source provenance and freshness.</li>
+<li><strong>Centralize the visibility decision.</strong> Evaluate <code>isPipelineVisible(pipeline, callerContext)</code> for each validated pipeline. Allow <code>public</code> and <code>reference</code> routes independently of caller identity. For <code>private</code>, <code>authorized</code> and <code>customer</code> policies, require <code>callerContext.authorization === true</code>. When the pipeline has an owner, also require <code>callerContext.ownerId === pipeline.owner</code>.</li>
+<li><strong>Handle incomplete identity explicitly.</strong> Deny an owned protected route when the caller is missing, unauthorized, lacks an owner ID or supplies a different owner ID. A matching ID alone cannot grant access. Preserve the existing authorization-only behavior for legacy protected records without an owner. Continue rejecting malformed owner references through contract validation.</li>
+<li><strong>Apply the decision before exposing geometry.</strong> Return <code>null</code> for denied pipeline models. Pass the same caller context through <code>createSegmentModel()</code> and <code>loadPipelineModels()</code> so a denied parent cannot yield a segment or a partially populated bundle. Have <code>createRouteLayer()</code> skip denied models before collecting segment entities. Keep the visibility rule in one place across refreshes and layer toggles.</li>
+<li><strong>Exercise callers against the same inventory.</strong> Build fixtures for two owned pipelines and a public route. Test authorized operators for <code>owner-alpha</code> and <code>owner-beta</code>, an unauthorized operator with a matching ID, and a caller without context. Assert exact visible pipeline and segment IDs, including after refresh. Cover the three protected policies, public and reference records, legacy ownerless records, and the obsolete top-level <code>authorized: true</code> option. Confirm denied results expose no geometry or source metadata.</li>
+<li>Verify the proposed implementation with <code>node --test src/pipelineWatch/map/models.test.mjs src/pipelineWatch/map/routes.test.mjs</code>.</li>
+</ol></section>
+<section data-section="wireframe"><h2>Application wireframe</h2>
+<figure>
+<div class="route-examples">
+<div class="map-panel"><div class="panel-header">
+        <span class="panel-title">DATA LAYERS</span>
+        <span class="panel-divider"></span>
+        <button disabled class="panel-collapse-btn" data-collapse-target="data-panel" title="Collapse panel">+</button>
+      </div><p class="proposed"><strong>Pipeline routes</strong><br>Authorized operator · Alpha</p>
+<div class="route-row public">Public reference route</div>
+<div class="route-row">Alpha supply line</div>
+</div>
+<div class="map-panel"><div class="panel-header">
+        <span class="panel-title">DATA LAYERS</span>
+        <span class="panel-divider"></span>
+        <button disabled class="panel-collapse-btn" data-collapse-target="data-panel" title="Collapse panel">+</button>
+      </div><p class="proposed"><strong>Pipeline routes</strong><br>Authorized operator · Beta</p>
+<div class="route-row public">Public reference route</div>
+<div class="route-row">Beta supply line</div>
+</div>
+</div>
+<figcaption>Downstream example using the Data Layers panel markup from <code>src/ui/templates/layer-panels.html</code> and panel styles from <code>src/ui/styles/controls.css</code>. Both operators load the same fixture inventory. Each sees the shared route and their own protected route. The caller labels and route rows illustrate model output.</figcaption>
+<aside>The ownership check belongs in the map model. No new identity selector or panel changes are required. Omit inaccessible routes entirely, including their names, counts and coordinates.</aside>
+</figure></section>
+<section data-section="flow"><h2>Feature flowchart</h2>
+<svg viewBox="0 0 460 448" role="img" aria-label="Validate the pipeline and read the caller context. Public and reference routes are visible. Protected routes require authorization. An authorized caller may see an ownerless protected route or a route whose owner matches the caller. Otherwise omit the pipeline and its segments.">
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs>
+<g class="edges" marker-end="url(#tip)">
+<path d="M230 50V78"/>
+<path d="M230 126V157"/>
+<path d="M119 102H38V369H108V390"/>
+<path d="M230 205V236"/>
+<path d="M341 181H422V369H352V390"/>
+<path d="M119 260H108V390"/>
+<path d="M230 284V314"/>
+<path d="M119 338H108V390"/>
+<path d="M341 338H352V390"/>
+</g>
+<g><title>Validate the pipeline and read caller context</title><rect x="99" y="2" width="262" height="48" rx="9"/><text x="230" y="22"><tspan x="230">Validate pipeline</tspan><tspan x="230" dy="18">Read caller context</tspan></text></g>
+<g><title>Does the route have a protected visibility policy?</title><rect x="119" y="78" width="222" height="48" rx="9"/><text x="230" y="107">Protected policy?</text></g>
+<text class="branch" x="77" y="92">No</text>
+<text class="branch" x="250" y="146">Yes</text>
+<g><title>Caller authorization must equal true</title><rect x="119" y="157" width="222" height="48" rx="9"/><text x="230" y="186">Caller authorized?</text></g>
+<text class="branch" x="381" y="171">No</text>
+<text class="branch" x="250" y="225">Yes</text>
+<g><title>Does the protected pipeline carry an owner reference?</title><rect x="119" y="236" width="222" height="48" rx="9"/><text x="230" y="265">Pipeline has an owner?</text></g>
+<text class="branch" x="88" y="250">No</text>
+<text class="branch" x="250" y="304">Yes</text>
+<g><title>Compare callerContext.ownerId with pipeline.owner</title><rect x="119" y="314" width="222" height="48" rx="9"/><text x="230" y="343">Caller owns this route?</text></g>
+<text class="branch" x="84" y="329">Yes</text>
+<text class="branch" x="372" y="329">No</text>
+<g><title>Return the pipeline model and allow its segment entities</title><rect class="allow" x="4" y="390" width="208" height="54" rx="9"/><text x="108" y="412"><tspan x="108">Return pipeline model</tspan><tspan x="108" dy="18">Include its segments</tspan></text></g>
+<g><title>Return null and omit all route geometry</title><rect class="deny" x="248" y="390" width="208" height="54" rx="9"/><text x="352" y="412"><tspan x="352">Return null</tspan><tspan x="352" dy="18">Omit route and segments</tspan></text></g>
+</svg></section>
+<section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody>
+<tr><td><code>src/pipelineWatch/map/models.js</code></td><td>Own the per-caller visibility decision, retain validated ownership on visible models and suppress denied pipeline and segment results.</td></tr>
+<tr><td><code>src/pipelineWatch/map/models.test.mjs</code></td><td>Cover owner matches, mismatches, absent identity, denied authorization, shared routes and ownership propagation through model factories.</td></tr>
+<tr><td><code>src/pipelineWatch/map/routes.test.mjs</code></td><td>Verify that separate callers receive the correct entity sets from a shared inventory and that refreshes cannot restore hidden geometry.</td></tr>
+<tr><td><code>src/pipelineWatch/contracts/pipeline.js</code></td><td>Reuse the optional owner identifier validation and existing visibility policies from PW-W0-002. No additional ownership field is needed.</td></tr>
+<tr><td><code>src/pipelineWatch/map/routes.js</code></td><td>Keep the PW-W5-002 route layer as a consumer of the model decision. Confirm that it forwards caller context and skips denied pipelines before creating entities.</td></tr>
+<tr><td><code>src/standalone/authorization.js</code></td><td>Preserve the PW-W5-018 startup entitlement resolver. Its boolean result supplies authorization only. The caller context must provide ownership separately.</td></tr>
+</tbody></table></section></main></body></html>

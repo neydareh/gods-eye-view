@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Define future local event/evidence queue contract</title><style>:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.cctv-watch-module {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.14), transparent 30%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    #06080d;
+  background-size:
+    auto,
+    36px 36px,
+    36px 36px,
+    auto;
+}
+
+.cctv-watch-header,
+.cctv-watch-detail,
+.cctv-watch-list-panel {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--panel-radius);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.36),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.cctv-watch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-header span,
+.cctv-watch-kicker,
+.cctv-watch-list-status {
+  color: var(--accent);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-header h2,
+.cctv-watch-detail h3 {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  letter-spacing: 1px;
+}
+
+.cctv-watch-header h2 {
+  font-size: 18px;
+}
+
+.cctv-watch-header button,
+.cctv-watch-detail button {
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  border-radius: var(--btn-radius);
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--text-primary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.2px;
+  padding: 9px 12px;
+}
+
+.cctv-watch-header button:disabled,
+.cctv-watch-detail button:disabled {
+  opacity: 0.45;
+}
+
+.cctv-watch-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.5fr);
+  gap: 12px;
+}
+
+.cctv-watch-list-panel {
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.cctv-watch-selector {
+  position: relative;
+  display: grid;
+  gap: 7px;
+}
+
+.cctv-watch-selector span {
+  color: var(--text-secondary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.4px;
+}
+
+.cctv-watch-selector input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font: 600 12px var(--font-sans);
+  padding: 10px;
+}
+
+.cctv-watch-selector input::placeholder {
+  color: var(--text-dim);
+}
+
+.cctv-watch-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: min(340px, 46vh);
+  overflow: auto;
+  border: 1px solid rgba(0, 212, 255, 0.24);
+  border-radius: 12px;
+  background: rgba(10, 12, 18, 0.96);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
+  padding: 6px;
+}
+
+.cctv-watch-option,
+.cctv-watch-option-empty {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  display: grid;
+  gap: 3px;
+  padding: 9px;
+  text-align: left;
+}
+
+.cctv-watch-option:hover,
+.cctv-watch-option[aria-selected='true'] {
+  background: rgba(0, 212, 255, 0.12);
+}
+
+.cctv-watch-option strong,
+.cctv-watch-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-option strong {
+  font-size: 12px;
+}
+
+.cctv-watch-option span,
+.cctv-watch-option-empty {
+  color: var(--text-secondary);
+  font: 600 10px var(--font-mono);
+}
+
+.cctv-watch-detail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap {
+  position: relative;
+  min-height: 0;
+  background: #020408;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 4px;
+  opacity: 0.24;
+}
+
+#cctv-watch-frame,
+#cctv-watch-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cctv-watch-empty {
+  color: var(--text-dim);
+  font: 700 12px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-detail-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.cctv-watch-detail-body > div {
+  min-width: 0;
+}
+
+.cctv-watch-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.cctv-watch-detail h3,
+.cctv-watch-detail p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-detail h3 {
+  font-size: 15px;
+}
+
+.cctv-watch-detail p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cctv-watch-report {
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  color: #b7f4ff;
+  background: rgba(0, 0, 0, 0.28);
+  font: 500 11px/1.45 var(--font-mono);
+  white-space: pre-wrap;
+}
+
+.cctv-watch-analysis {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cctv-watch-summary strong,
+.cctv-watch-summary span,
+#cctv-watch-assessment,
+#cctv-watch-events,
+#cctv-watch-history {
+  font: 600 11px/1.45 var(--font-mono);
+}
+
+.cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
+.cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
+.cctv-watch-summary strong[data-level='elevated'],
+.cctv-watch-summary strong[data-level='critical_review'] { color: #ff927e; }
+.cctv-watch-summary span,
+#cctv-watch-assessment { color: var(--text-secondary); }
+#cctv-watch-assessment { margin: 0; }
+
+#cctv-watch-events,
+#cctv-watch-detections,
+#cctv-watch-evidence,
+#cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
+
+.cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cctv-watch-review-actions button { padding: 7px 9px; }
+.cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
+.cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
+
+@media (max-width: 720px) {
+  .cctv-watch-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(160px, 0.7fr) minmax(0, 1fr);
+  }
+
+  .cctv-watch-detail {
+    grid-template-rows: minmax(180px, 1fr) auto minmax(0, 0.8fr);
+  }
+}
+figure .cctv-watch-detail .proposed {
+  white-space: normal;
+  color: #f0d36d;
+  font: 500 12px/1.6 var(--font-mono);
+}
+figure #cctv-watch-evidence { font: 600 11px/1.45 var(--font-mono); }
+</style></head><body><main data-work-item="PW-W2-004" data-stage="6" data-basis="5121e81b979151dd"><header><a href="index.html#stage-6">All plans</a><p class="meta">PW-W2-004 · Stage 6 · <span data-status>DEFERRED</span></p><h1>Define future local event/evidence queue contract</h1></header><section data-section="description"><h2>Work-item description</h2><p>Define a versioned, immutable queue entry that a future edge process can retain locally when its upstream connection fails. Each entry carries a detection, a clip reference or a health observation, together with the identity, ordering and delivery metadata needed to resume synchronization after reconnecting.</p><p>This implements the contract portion of PRD requirement <strong>PW-EDGE-02</strong>. Stable record identities allow a receiver to recognize retries while preserving the original capture time and evidence relationships. The work remains deferred until Stage 6, when the supervised pilot has demonstrated value and the deployment model is approved.</p><p><strong>Scope</strong> Deliver the record definition, validation and deterministic contract tests. Persistent storage, media transfer, retry scheduling, acknowledgements over the network and operator interface changes belong to future runtime work.</p><p><strong>Acceptance</strong> Queue contract covers local buffering of events, clips, and health signals with store-and-forward replay fields; add contract test.</p><p><strong>Depends on</strong> <a href="PW-W0-003.html">PW-W0-003</a>, <a href="PW-W0-004.html">PW-W0-004</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li><strong>Define the queue entry.</strong> Export <code>createEdgeQueueEntry</code> and <code>validateEdgeQueueEntry</code> from <code>edgeQueue.js</code>. Follow the existing contract pattern of cloning input, validating it and deeply freezing the resulting record. Reuse <code>PIPELINE_WATCH_SCHEMA_VERSION</code> and the shared validation helpers. Require <code>id</code>, <code>edgeSiteId</code>, <code>kind</code>, <code>payload</code>, <code>sequence</code> and <code>enqueuedAt</code>. Require a nonnegative safe integer sequence scoped to the edge site.</li><li><strong>Validate each payload against its existing contract.</strong> Accept <code>event</code> for a non-health observation and <code>health</code> for an observation whose <code>type</code> is <code>health</code>. Pass both through <code>validateObservation</code>. Accept <code>clip</code> only when <code>validateEvidence</code> succeeds and the evidence kind is <code>clip</code>. Retain the locator, source, capture time and provenance. Keep clip bytes outside the queue record. Preserve observation evidence IDs so an event can arrive before its clip.</li><li><strong>Specify replay identity and delivery state.</strong> Use the pair <code>edgeSiteId</code> and <code>id</code> as the stable idempotency key across attempts. Order entries within a site by <code>sequence</code>. Require <code>status</code> to be <code>pending</code>, <code>retry</code> or <code>acknowledged</code>, with a nonnegative integer <code>attemptCount</code>. Define <code>lastAttemptAt</code>, <code>nextAttemptAt</code> and <code>acknowledgedAt</code> as nullable timestamps. A newly queued record starts pending with zero attempts and all three timestamps null. A retry records its previous attempt and next eligible time. An acknowledged entry records a completed attempt and acknowledgement with no scheduled retry.</li><li><strong>Reject inconsistent records.</strong> Fail on unsupported versions, blank identifiers, unknown payload kinds, missing clip locators, invalid timestamps and mismatched observation site IDs when <code>source.edgeSiteId</code> is present. Reject retry or acknowledgement states with zero attempts, retry times before the last attempt, acknowledgements before the last attempt and pending entries carrying acknowledgement data. Use the shared <code>fail</code> helper to expose the invalid field. Permit equal timestamps and preserve the original payload when delivery metadata changes.</li><li><strong>Exercise an outage and reconnect with fixed records.</strong> Add Node contract tests for all three payload kinds. Create a detection referencing a clip and a separate health observation. Round-trip each entry through JSON serialization and validation. Construct retry and acknowledged snapshots of the same entry and assert that its identity, sequence, payload and capture time remain unchanged. Check that equal capture times still have explicit replay ordering, caller input remains mutable independently of the frozen result, and invalid payload or delivery combinations fail with the expected field. Keep the tests independent of storage, network access and wall-clock time.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/contracts/edgeQueue.test.mjs src/pipelineWatch/contracts/observation.test.mjs src/pipelineWatch/contracts/evidence.test.mjs</code>.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="cctv-watch-module"><header class="cctv-watch-header">
+        <div>
+          <span>CCTV WATCH</span>
+          <h2>Camera Intelligence</h2>
+        </div>
+        <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
+      </header><div class="cctv-watch-detail"><p class="proposed"><strong>Connection restored · 2 of 3 records synchronized</strong><br>Detection and health update received. The associated clip is waiting for another upload attempt.</p><section class="cctv-watch-analysis" aria-label="Camera analysis"><div class="cctv-watch-summary">
+              <strong id="cctv-watch-threat" data-level="watch"
+                >WATCH</strong
+              >
+              <span id="cctv-watch-review-state"
+                >Awaiting operator review.</span
+              >
+            </div>
+            <p id="cctv-watch-assessment">
+              Analysis is advisory. A human operator makes final decisions.
+            </p>
+            <ul id="cctv-watch-detections" aria-label="Observed detections">
+              <li>Person detected near the pipeline corridor.</li>
+            </ul>
+            <ul id="cctv-watch-events" aria-live="polite">
+              <li>14:02:11 UTC · Detection captured during connection loss.</li>
+              <li>14:04:30 UTC · Camera health update received.</li>
+            </ul>
+            <ul id="cctv-watch-evidence" aria-label="Assessment evidence">
+              <li>Clip 042 · Captured at 14:02:11 UTC · Upload pending</li>
+            </ul>
+          </section></div></div><figcaption>Downstream example using CCTV Watch markup from <code>index.html</code> and application styles from <code>src/ui/styles/cctv-watch.css</code>. The sample shows how a future consumer could distinguish a received detection from its pending clip. The highlighted synchronization message is illustrative. This contract adds no interface or live monitoring behavior.</figcaption></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 420 418" role="img" aria-label="Validate an event, clip or health record and its replay metadata. Reject invalid entries. Retain valid entries locally. After reconnect, replay with the same identity. Acknowledged entries finish delivery. Unacknowledged entries retain their identity for retry."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M210 48V73"/><path d="M115 99H76V144"/><path d="M210 124V144"/><path d="M272 196V220"/><path d="M272 270V294"/><path d="M272 344V354H103V369"/><path d="M272 344V354H318V369"/><path d="M414 392H418V245H397"/></g><text x="91" y="89">No</text><text x="230" y="139">Yes</text><text x="83" y="351">Yes</text><text x="338" y="351">No</text><g><title>Event, clip reference or health observation</title><rect x="71" y="1" width="278" height="47" rx="9"/><text x="210" y="29">Event, clip or health signal</text></g><g><title>Validate the payload and queue metadata</title><rect x="115" y="74" width="190" height="50" rx="9"/><text x="210" y="94"><tspan x="210">Payload and replay</tspan><tspan x="210" dy="17">fields valid?</tspan></text></g><g><title>Reject the record and identify the invalid field</title><rect x="3" y="145" width="139" height="51" rx="9"/><text x="72" y="166"><tspan x="72">Reject entry</tspan><tspan x="72" dy="17">Report field</tspan></text></g><g><title>Retain the immutable pending entry locally</title><rect x="148" y="145" width="248" height="51" rx="9"/><text x="272" y="166"><tspan x="272">Buffer locally</tspan><tspan x="272" dy="17">Keep site, ID and sequence</tspan></text></g><g><title>Replay eligible entries after reconnect using their original identity</title><rect x="148" y="221" width="248" height="49" rx="9"/><text x="272" y="241"><tspan x="272">Replay when connected</tspan><tspan x="272" dy="17">Reuse the same ID</tspan></text></g><g><title>Has the receiver acknowledged this entry?</title><rect x="148" y="295" width="248" height="49" rx="9"/><text x="272" y="324">Receipt acknowledged?</text></g><g><title>Mark the entry acknowledged and clear its retry time</title><rect x="3" y="370" width="198" height="45" rx="9"/><text x="102" y="397">Mark acknowledged</text></g><g><title>Keep the entry and record the next retry time</title><rect x="219" y="370" width="195" height="45" rx="9"/><text x="316" y="397">Retain for retry</text></g></svg><aside>The contract validates each record snapshot. The diagram shows how a future edge worker would use those snapshots to resume delivery after an outage. A lost acknowledgement must leave the entry eligible for replay with its original identity.</aside></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>src/pipelineWatch/contracts/edgeQueue.js</code></td><td>Create the versioned queue entry factory and validator. Define payload variants, stable replay identity, per-site ordering and delivery-state invariants.</td></tr><tr><td><code>src/pipelineWatch/contracts/edgeQueue.test.mjs</code></td><td>Create deterministic tests covering all three entry kinds, serialization, immutable snapshots, retries, acknowledgements and invalid combinations.</td></tr><tr><td><code>src/pipelineWatch/contracts/observation.js</code></td><td>Read-only dependency from PW-W0-003. Reuse <code>validateObservation</code> for detections and health signals, preserving source identity and evidence references.</td></tr><tr><td><code>src/pipelineWatch/contracts/evidence.js</code></td><td>Read-only dependency from PW-W0-004. Reuse <code>validateEvidence</code> for clip references, including locator and provenance validation.</td></tr><tr><td><code>src/pipelineWatch/contracts/validation.js</code></td><td>Read-only dependency. Reuse record, identifier, enum and timestamp checks along with cloning, deep freezing and structured contract errors.</td></tr><tr><td><code>src/pipelineWatch/contracts/version.js</code></td><td>Read-only dependency. Use the shared schema version so queue entries follow the existing Pipeline Watch compatibility boundary.</td></tr></tbody></table></section></main></body></html>

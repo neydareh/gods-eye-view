@@ -1,56 +1,382 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Implement camera-health degradation policy</title>
-<style>:root{--bg:#10131a;--accent:#00d4ff;--accent-dim:rgba(0,212,255,.15);--text:#e8eaed;--muted:#bfccd8;--rule:#38424d;--mono:'JetBrains Mono','SF Mono','Fira Code',monospace;--sans:'Inter',-apple-system,BlinkMacSystemFont,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--sans)}
-main{max-width:840px;margin:auto;padding:clamp(16px,4vw,40px)}
-main>header{border-bottom:2px solid var(--accent);padding:16px 0 24px}
-main>section{padding:22px 0;border-bottom:1px solid var(--rule)}
-h1{font-size:clamp(27px,5vw,42px);line-height:1.14;margin:8px 0}
-main>section>h2{margin:0 0 12px;font-size:21px}
-a{color:#85eaff}nav{display:flex;flex-wrap:wrap;gap:12px}
-p,figure,ol,ul{margin:8px 0}ol,ul{padding-left:1.5em}li+li{margin-top:9px}
-.meta,code,small{font-family:var(--mono)}small,.meta,figcaption{color:var(--muted)}
-code{overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;table-layout:fixed}
-td,th{text-align:left;vertical-align:top;padding:10px 6px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
-th:first-child{width:38%}
-pre{background:#19232d;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;overflow:auto;font-family:var(--mono);font-size:14px}
-pre code{display:block}
-.verdict{display:inline-block;padding:.2em .7em;border-radius:.75em;border:1px solid #327b90;background:var(--accent-dim);color:#a4efff;font-family:var(--mono);font-size:.9rem}
-.notebox{border-left:3px solid #f0d36d;background:#29251d;margin:10px 0;padding:10px 14px}
-@media(max-width:480px){th,td{font-size:14px}}</style></head>
-<body><main>
-<header>
-<nav><a href="../../PIPELINE_WATCH_WORKSTREAM_TRACKER.md">Workstream tracker</a> <a href="./index.html">All plans</a></nav>
-<p class="meta">PW-W4-014 &middot; W4 analytics &middot; depends on W0-003, W3-007 &middot; server/pipelineWatch/analytics/cameraHealth.js</p>
-<h1>Implement camera-health degradation policy</h1>
-<p><span class="verdict">DONE</span> audit verdict <span class="verdict">PASS</span></p>
-<p class="meta">Commits 7c49defc2</p>
-</header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Implement camera-health degradation policy</title><style>:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.cctv-watch-module {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.14), transparent 30%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    #06080d;
+  background-size:
+    auto,
+    36px 36px,
+    36px 36px,
+    auto;
+}
 
-<section>
-<h2>Acceptance criteria</h2>
-<p>Sustained staleness, low confidence, and repeated nuisance patterns produce typed camera-health events with recommended remediation; add policy tests.</p>
-</section>
+.cctv-watch-header,
+.cctv-watch-detail,
+.cctv-watch-list-panel {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--panel-radius);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.36),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
 
-<section>
-<h2>What exists</h2>
-<p>The analyser turns source health, confidence and nuisance history into typed degradation events, each carrying a recommended remediation string. It reads the normalised health states from the W3-007 adapter contract rather than inventing its own.</p>
-</section>
+.cctv-watch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
 
-<section>
-<h2>Verify the proposed implementation</h2>
-<pre><code>node --test src/pipelineWatch/testing/cameraHealth.test.mjs</code></pre>
-<p>This page was added after the item was completed, which is why it was missing during the acceptance-criteria audit. The command is the check the audit used.</p>
-</section>
+.cctv-watch-header span,
+.cctv-watch-kicker,
+.cctv-watch-list-status {
+  color: var(--accent);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.8px;
+}
 
-<section>
-<h2>Evidence from the audit</h2>
-<p>Tests assert each named degradation condition, the event detail, and the remediation text, including the threshold boundary values on either side of the trigger.</p>
-</section>
+.cctv-watch-header h2,
+.cctv-watch-detail h3 {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  letter-spacing: 1px;
+}
 
-<section>
-<h2>Caller and limits</h2>
-<p>No production importer. The analyser is exercised by its own test only; nothing in the running app publishes camera-health events yet.</p>
-<div class="notebox"><p>The policy is correct and unused. Feeding it requires the panel or incident path that PW-CAM items describe, not a change to this module.</p></div>
-</section>
-</main></body></html>
+.cctv-watch-header h2 {
+  font-size: 18px;
+}
+
+.cctv-watch-header button,
+.cctv-watch-detail button {
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  border-radius: var(--btn-radius);
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--text-primary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.2px;
+  padding: 9px 12px;
+}
+
+.cctv-watch-header button:disabled,
+.cctv-watch-detail button:disabled {
+  opacity: 0.45;
+}
+
+.cctv-watch-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.5fr);
+  gap: 12px;
+}
+
+.cctv-watch-list-panel {
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.cctv-watch-selector {
+  position: relative;
+  display: grid;
+  gap: 7px;
+}
+
+.cctv-watch-selector span {
+  color: var(--text-secondary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.4px;
+}
+
+.cctv-watch-selector input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font: 600 12px var(--font-sans);
+  padding: 10px;
+}
+
+.cctv-watch-selector input::placeholder {
+  color: var(--text-dim);
+}
+
+.cctv-watch-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: min(340px, 46vh);
+  overflow: auto;
+  border: 1px solid rgba(0, 212, 255, 0.24);
+  border-radius: 12px;
+  background: rgba(10, 12, 18, 0.96);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
+  padding: 6px;
+}
+
+.cctv-watch-option,
+.cctv-watch-option-empty {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  display: grid;
+  gap: 3px;
+  padding: 9px;
+  text-align: left;
+}
+
+.cctv-watch-option:hover,
+.cctv-watch-option[aria-selected='true'] {
+  background: rgba(0, 212, 255, 0.12);
+}
+
+.cctv-watch-option strong,
+.cctv-watch-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-option strong {
+  font-size: 12px;
+}
+
+.cctv-watch-option span,
+.cctv-watch-option-empty {
+  color: var(--text-secondary);
+  font: 600 10px var(--font-mono);
+}
+
+.cctv-watch-detail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap {
+  position: relative;
+  min-height: 0;
+  background: #020408;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 4px;
+  opacity: 0.24;
+}
+
+#cctv-watch-frame,
+#cctv-watch-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cctv-watch-empty {
+  color: var(--text-dim);
+  font: 700 12px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-detail-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.cctv-watch-detail-body > div {
+  min-width: 0;
+}
+
+.cctv-watch-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.cctv-watch-detail h3,
+.cctv-watch-detail p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-detail h3 {
+  font-size: 15px;
+}
+
+.cctv-watch-detail p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cctv-watch-report {
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  color: #b7f4ff;
+  background: rgba(0, 0, 0, 0.28);
+  font: 500 11px/1.45 var(--font-mono);
+  white-space: pre-wrap;
+}
+
+.cctv-watch-analysis {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cctv-watch-summary strong,
+.cctv-watch-summary span,
+#cctv-watch-assessment,
+#cctv-watch-events,
+#cctv-watch-history {
+  font: 600 11px/1.45 var(--font-mono);
+}
+
+.cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
+.cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
+.cctv-watch-summary strong[data-level='elevated'],
+.cctv-watch-summary strong[data-level='critical_review'] { color: #ff927e; }
+.cctv-watch-summary span,
+#cctv-watch-assessment { color: var(--text-secondary); }
+#cctv-watch-assessment { margin: 0; }
+
+#cctv-watch-events,
+#cctv-watch-detections,
+#cctv-watch-evidence,
+#cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
+
+.cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cctv-watch-review-actions button { padding: 7px 9px; }
+.cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
+.cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
+
+@media (max-width: 720px) {
+  .cctv-watch-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(160px, 0.7fr) minmax(0, 1fr);
+  }
+
+  .cctv-watch-detail {
+    grid-template-rows: minmax(180px, 1fr) auto minmax(0, 0.8fr);
+  }
+}
+figure .cctv-watch-detail .proposed {
+  white-space: normal;
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+figure .proposed strong { color: #f0d36d; }
+figure .cctv-watch-header h2 { margin-bottom: 0; }
+figure #cctv-watch-events li + li { margin-top: 4px; }
+</style></head><body><main data-work-item="PW-W4-014" data-stage="2" data-basis="31e998e28c001383"><header><a href="index.html#stage-2">All plans</a><p class="meta">PW-W4-014 · Stage 2 · <span data-status>DONE</span></p><h1>Implement camera-health degradation policy</h1></header><section data-section="description"><h2>Work-item description</h2><p>Assess the reliability of each camera using its latest sample time, detection confidence and nuisance history. Return a timestamped <code>camera_health</code> event that explains every matching degradation condition and recommends an operator action. This gives supervised monitoring and camera-readiness consumers a consistent way to identify unreliable coverage while keeping camera health separate from security threat assessments.</p><p><strong>Acceptance</strong> Sustained staleness, low confidence, and repeated nuisance patterns produce typed camera-health events with recommended remediation; add policy tests.</p><p><strong>Depends on</strong> <a href="PW-W0-003.html">PW-W0-003</a>, <a href="PW-W3-007.html">PW-W3-007</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li><strong>Define the assessment boundary.</strong> Expose <code>createCameraHealthPolicy()</code> with configurable defaults of <code>staleAfterMs = 60_000</code>, <code>lowConfidenceThreshold = 0.5</code> and <code>nuisanceLimit = 3</code>. Accept <code>assess({ cameraId, samples, now })</code> with a caller-supplied evaluation time and one camera’s samples ordered oldest to newest. Reject a missing camera ID. Keep the policy stateless so replaying the same input produces the same result.</li><li><strong>Evaluate freshness through the shared adapter.</strong> Pass the camera ID, final sample’s <code>receivedAt</code>, evaluation time and configured timeout to <code>normalizeSourceHealth()</code>. Record <code>sustained_staleness</code> when the adapter returns <code>stale</code>. An empty sample list is stale. A sample exactly 60 seconds old remains fresh under the default timeout, while one millisecond beyond it is stale.</li><li><strong>Evaluate both quality signals independently.</strong> Add <code>low_confidence</code> when any supplied confidence falls below the configured threshold. Count each sample marked <code>nuisance === true</code> or <code>type === 'nuisance'</code> once. Add <code>repeated_nuisance</code> when the count reaches the limit. Treat nuisance markers as analytics inputs and preserve the shared Observation type enumeration. Use the supplied sample window for both checks.</li><li><strong>Return one immutable event per assessment.</strong> Include <code>type</code>, <code>cameraId</code>, <code>state</code>, <code>reasons</code>, <code>recommendedRemediation</code> and <code>observedAt</code>. Preserve reason order as staleness, confidence and nuisance. Freeze the event and its reasons array. For any matching condition, return <code>degraded</code> with “inspect camera feed and recalibrate or replace the source”. Otherwise return <code>healthy</code>, an empty reasons array and “continue monitoring”. Set <code>observedAt</code> to the supplied <code>now</code>.</li><li><strong>Exercise the policy with fixed timestamps.</strong> Cover each degradation reason independently and all three together. Test an empty sample window, the exact freshness cutoff, confidence equal to 0.5, two versus three nuisance samples, a sample carrying both nuisance markers and custom thresholds. Assert the complete healthy result, remediation text, immutable output and missing-ID error. Reassess with a fresh, high-confidence window to confirm recovery without retained degradation reasons.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/testing/cameraHealth.test.mjs</code>.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="cctv-watch-module"><header class="cctv-watch-header">
+        <div>
+          <span>CCTV WATCH</span>
+          <h2>Camera Intelligence</h2>
+        </div>
+        <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
+      </header><div class="cctv-watch-detail"><p class="proposed"><strong>CAMERA HEALTH · DEGRADED</strong><br>Camera-1 has received no fresh sample for 9 minutes 50 seconds. Inspect the camera feed and recalibrate or replace the source.</p><div class="cctv-watch-analysis"><div class="cctv-watch-summary">
+              <strong id="cctv-watch-threat" data-level="normal"
+                >NO ASSESSMENT</strong
+              >
+              <span id="cctv-watch-review-state"
+                >Awaiting a fresh frame.</span
+              >
+            </div><h4>CAMERA HEALTH DIAGNOSTICS</h4><ul id="cctv-watch-events"><li>Last sample at 18:00:10 UTC, beyond the 60-second freshness limit.</li><li>All three samples scored below 0.50 confidence.</li><li>Three nuisance samples reached the configured limit.</li></ul><h4>LAST HEALTH CHECK</h4><p id="cctv-watch-assessment">23 Nov 2026 · 18:10:00 UTC</p></div></div></div><figcaption>Downstream example of a degraded <code>camera_health</code> event in CCTV Watch. The sample values follow the combined policy test. Application markup comes from <code>index.html</code> and styles from <code>src/ui/styles/cctv-watch.css</code>. The highlighted notice and diagnostics illustrate a future consumer of the server policy. This work item leaves the panel unchanged.</figcaption></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 460 402" role="img" aria-label="Assess one camera's samples at a fixed time. Normalize freshness, check confidence and count nuisance samples. If any degradation reason matches, return a degraded camera health event with reasons and remediation. Otherwise return a healthy event and continue monitoring."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M230 46V68"/><path d="M230 158V181"/><path d="M230 229V256H112V285"/><path d="M230 229V256H348V285"/></g><g><title>Receive one camera's ordered samples and evaluation time</title><rect x="87" y="2" width="286" height="44" rx="9"/><text x="230" y="29">Camera ID, samples and time</text></g><g><title>Collect every matching degradation reason</title><rect x="49" y="69" width="362" height="89" rx="9"/><text x="230" y="93"><tspan x="230">Normalize freshness of the latest sample</tspan><tspan x="230" dy="23">Check for confidence below 0.50</tspan><tspan x="230" dy="23">Count nuisance samples against limit 3</tspan></text></g><g><title>Does any degradation condition match?</title><rect x="109" y="182" width="242" height="47" rx="9"/><text x="230" y="211">Any degradation reasons?</text></g><text x="91" y="275">Yes</text><text x="368" y="275">No</text><g><title>Return a degraded camera_health event with all reasons and recommended remediation</title><rect x="3" y="286" width="218" height="110" rx="9" style="stroke:#f0d36d"/><text x="112" y="309"><tspan x="112" style="fill:#f0d36d;font-weight:700">DEGRADED</tspan><tspan x="112" dy="21">Include all reasons</tspan><tspan x="112" dy="21">Inspect feed, recalibrate</tspan><tspan x="112" dy="19">or replace source</tspan></text></g><g><title>Return a healthy camera_health event with an empty reasons array</title><rect x="239" y="286" width="218" height="110" rx="9" style="stroke:#91d7a3"/><text x="348" y="309"><tspan x="348" style="fill:#91d7a3;font-weight:700">HEALTHY</tspan><tspan x="348" dy="21">Empty reasons array</tspan><tspan x="348" dy="21">Continue monitoring</tspan></text></g></svg><aside>Both outcomes return a timestamped <code>camera_health</code> event. The diagram shows the default policy thresholds.</aside></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>server/pipelineWatch/analytics/cameraHealth.js</code></td><td>Own the configurable assessment policy, independent degradation checks, immutable event shape and remediation guidance.</td></tr><tr><td><code>src/pipelineWatch/testing/cameraHealth.test.mjs</code></td><td>Cover healthy and degraded events, isolated and combined reasons, threshold boundaries, invalid input and recovery using deterministic sample times.</td></tr><tr><td><code>src/pipelineWatch/contracts/observation.js</code></td><td>Read-only dependency owned by PW-W0-003. Reuse observation timestamp and confidence semantics while keeping analytics event types separate from the validated observation enumeration.</td></tr><tr><td><code>server/pipelineWatch/adapters/health.js</code></td><td>Read-only dependency owned by PW-W3-007. Delegate freshness classification and missing-sample handling to the existing source-health normalizer.</td></tr></tbody></table></section></main></body></html>

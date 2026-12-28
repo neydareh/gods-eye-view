@@ -47,7 +47,7 @@ If a task grows beyond that size, split it into a new child task before continui
 | Workstream | Scope                                 | Current status | Done   | Ready work                                                  | Primary owner          |
 | ---------- | ------------------------------------- | -------------- | ------ | ----------------------------------------------------------- | ---------------------- |
 | W0         | Domain contracts and validation       | `DONE`         | 8/8    | None                                                        | Coordinator / platform |
-| W1         | Fixtures, simulators, and replay      | `DONE` | 12/12 | None | Test infrastructure    |
+| W1         | Fixtures, simulators, and replay      | `REVIEW` | 12/14 | `PW-W1-013` closes the two unchecked Stage 1 clauses; `PW-W1-014` repairs the plan set. Both wait for QA | Test infrastructure    |
 | W2         | Future persistent edge boundary       | `DEFERRED`     | 0/5    | None                                                        | Future platform owner  |
 | W3         | Source adapters                       | `DONE` | 7/7 | None | Integrations           |
 | W4         | Analytics and correlation             | `COMPLETE` | 16/16 | None | Detection / data       |
@@ -57,10 +57,12 @@ If a task grows beyond that size, split it into a new child task before continui
 
 ### 2a. What remains
 
-Every item that can be built has been built, verified, and marked `DONE`. No item is `READY` or assignable, so there is no pickup order to follow.
+Every item that can be built has been built, verified, and marked `DONE` except the rows below. One item is in review, one is blocked and five are deferred, so there is no pickup order to follow.
 
 | Remaining row | Status | What would change it |
 | ------------- | ------ | -------------------- |
+| `PW-W1-013` verify the two unchecked Stage 1 clauses | `REVIEW` | QA passes the audit-separation and replay assertions; until then the Stage 1 pass condition is verified in three clauses, not five. |
+| `PW-W1-014` repair the work-item plan set | `REVIEW` | QA confirms the plan checker covers all rows; nine rows had no page, six pages declared the wrong ID, six were stale, and the index was never rebuilt. |
 | `PW-W7-001` append-only audit event writer | `BLOCKED` | A production review or dispatch path that consumes the events. Until one exists, the row records a boundary nothing can test. |
 | `PW-W2-001` to `PW-W2-005` | `DEFERRED` | A decision to build the persistent edge platform. |
 
@@ -142,7 +144,9 @@ For parallel agent work, use one branch/worktree per task or per disjoint task g
 | PW-W1-009 | Add one possible-spill observation fixture.    | W0-003, W0-004, W1-001        | `data/pipeline-fixtures/cameras/practice-spill.json` | One pre-labeled camera observation links the synthetic segment and evidence with fixed IDs and timestamps. | `DONE`    |
 | PW-W1-010 | Add practice-run incident and review steps.    | W0-005, W1-009                | `server/pipelineWatch/incidents/practiceReview.js` | Repeated input resolves to one incident; confirmation records the operator, reason, and time once.         | `DONE`    |
 | PW-W1-011 | Add practice-run response and closure steps.  | W1-006, W1-010                | `server/pipelineWatch/incidents/practiceResponse.js` | Confirmation sends no dispatch. Separate recorded approval allows one mock dispatch. A field update with closure evidence closes the incident. | `DONE` |
-| PW-W1-012 | Verify the full practice run.                   | W1-007, W1-011                | `src/pipelineWatch/testing/practiceRun.test.mjs` | The Stage 1 gate below passes in the targeted test and in `npm test`.                                    | `DONE` |
+| PW-W1-012 | Verify the full practice run.                   | W1-007, W1-011                | `src/pipelineWatch/testing/practiceRun.test.mjs` | The Stage 1 gate below passes in the targeted test and in the repository-root gate.                      | `DONE` |
+| PW-W1-013 | Verify the two unchecked Stage 1 clauses.       | W1-011, W1-012                | `src/pipelineWatch/testing/practiceRun.test.mjs` | Make the practice runner in `server/pipelineWatch/incidents/practiceResponse.js` accept a state and report the dispatch it reused; one test asserts the audit trail records confirmation and approval as separate events; another replays the same inputs against the returned state and asserts no second incident, job, review, approval or audit event. Verify with `node --test src/pipelineWatch/testing/practiceRun.test.mjs`, then `nvm use 24.21.0 && node --test` from the repository root. | `REVIEW` |
+| PW-W1-014 | Repair the work-item plan set and rebuild its index. | W1-012, W1-013 | `docs/pipeline-watch-plans/html/` | Every tracker row has a plan page, each page passes the plan checker, and `index.html` is regenerated. Nine rows had no page, six pages declared the wrong work-item ID, and six were stale against their tracker row; 75 more carried an outdated status label. Verify with `npm run plans -- check`. | `REVIEW` |
 
 #### Stage 1 practice run
 

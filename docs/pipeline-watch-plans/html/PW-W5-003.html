@@ -1,5 +1,11 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add representative pipeline markers and labels</title><style>:root {
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Add representative pipeline markers and labels</title>
+<style>
+:root {
   --bg-dark: #0a0a0f;
   --glass-bg: rgba(12, 12, 20, 0.72);
   --glass-border: rgba(255, 255, 255, 0.08);
@@ -10,7 +16,6 @@
   --text-primary: #e8eaed;
   --text-secondary: rgba(232, 234, 237, 0.5);
   --text-dim: rgba(232, 234, 237, 0.3);
-  /* Opaque surface for browser-painted menus, which cannot use --glass-bg. */
   --menu-bg: #12121c;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -26,17 +31,23 @@
   --display-panel-expanded-width: 272px;
   --cockpit-radio-collapsed-width: 148px;
   --cockpit-radio-expanded-width: 232px;
-}* { box-sizing: border-box; }
+}
+* { box-sizing: border-box; }
 body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
 main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
 main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
 main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
 h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
 main > section > h2 { margin: 0 0 12px; font-size: 21px; }
-a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
-p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
-.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
-code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+a { color: #85eaff; }
+nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; }
+ol, ul { padding-left: 1.5em; }
+li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); }
+small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
 th:first-child { width: 45%; }
 [data-section="blast-radius"] td:first-child > code {
@@ -44,14 +55,14 @@ th:first-child { width: 45%; }
   border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
 }
 figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
-.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.map-panel { background: #101721; padding: 15px; }
+figure .panel-title { color: #a9bec9; }
 .proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
 figcaption, aside { margin-top: 8px; font-size: 14px; }
 svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
 svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
-svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
-@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
-figure .cctv-watch-detail { display: block; }
+svg rect { fill: #19232d; stroke: #64798a; }
+.edges { stroke: var(--accent); stroke-width: 2; fill: none; }
 .panel-header {
   display: flex;
   align-items: center;
@@ -87,8 +98,209 @@ figure .cctv-watch-detail { display: block; }
     background-color var(--transition-fast),
     border-color var(--transition-fast),
     color var(--transition-fast);
-}</style></head><body><main data-work-item="PW-W5-003" data-stage="3" data-basis="2515a4b05e9ea1e6"><header><a href="index.html#stage-3">All plans</a><p class="meta">PW-W5-003 · Stage 3 · <span data-status>PLANNED</span></p><h1>Add representative pipeline markers and labels</h1></header><section data-section="description"><h2>Work-item description</h2><p>Show one recognizable marker per authorized route at world zoom.</p><p><strong>Acceptance</strong> World zoom shows one marker/label per authorized pipeline without excessive overlap.</p><p><strong>Depends on</strong> <a href="PW-W5-002.html">PW-W5-002</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li>Compute a stable representative point from permitted route geometry.</li><li>Place one marker and label per pipeline, using the existing layer’s collision/visibility policy.</li><li>Test overlapping routes, repeated refreshes and a pipeline with no usable geometry.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/map/markers.test.mjs</code>.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="map-panel"><div class="panel-header">
-        <span class="panel-title">DATA LAYERS</span>
-        <span class="panel-divider"></span>
-        <button disabled class="panel-collapse-btn" data-collapse-target="data-panel" title="Collapse panel">+</button>
-      </div><p class="proposed"><strong>Practice route</strong><br>One world-view marker identifies the synthetic pipeline.</p></div><figcaption>Proposed feature in the Data Layers panel. App markup from <code>src/ui/templates/layer-panels.html</code>.</figcaption></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 420 232" role="img" aria-label="World-view route. Representative point valid? Yes: Show one marker. No: Omit unusable marker."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M210 48V74"/><path d="M210 123V146H102V180"/><path d="M210 123V146H318V180"/></g><text x="83" y="165">Yes</text><text x="337" y="165">No</text><g><title>World-view route</title><rect x="111" y="0" width="198" height="48" rx="9"/><text x="210" y="29"><tspan x="210" dy="0">World-view route</tspan></text></g><g><title>Representative point valid?</title><rect x="111" y="75" width="198" height="48" rx="9"/><text x="210" y="96"><tspan x="210" dy="0">Representative point</tspan><tspan x="210" dy="15">valid?</tspan></text></g><g><title>Show one marker</title><rect x="3" y="181" width="198" height="48" rx="9"/><text x="102" y="210"><tspan x="102" dy="0">Show one marker</tspan></text></g><g><title>Omit unusable marker</title><rect x="219" y="181" width="198" height="48" rx="9"/><text x="318" y="210"><tspan x="318" dy="0">Omit unusable marker</tspan></text></g></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>src/pipelineWatch/map/markers.js</code></td><td>Proposed implementation. Compute a stable representative point from permitted route geometry.</td></tr><tr><td><code>src/pipelineWatch/map/markers.test.mjs</code></td><td>Proposed tests. Test overlapping routes, repeated refreshes and a pipeline with no usable geometry.</td></tr><tr><td><code>src/ui/templates/layer-panels.html</code></td><td>Proposed integration point for the route or segment controls.</td></tr></tbody></table></section></main></body></html>
+}
+.map-preview {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(rgba(0, 212, 255, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 212, 255, .055) 1px, transparent 1px),
+    #060d16;
+  background-size: 30px 30px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--btn-radius);
+}
+.map-preview svg { max-width: 560px; }
+.map-preview .land { fill: #152932; stroke: #2c4856; stroke-width: 1.2; }
+.map-preview .route { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.map-preview .anchor { fill: var(--accent); stroke: #d8faff; stroke-width: 1.5; }
+.map-preview .leader { stroke: #98ecff; stroke-width: 1.2; fill: none; }
+.map-preview .label { fill: #101c27; stroke: #39778b; }
+.map-preview .selected { fill: #103243; stroke: var(--accent); }
+.map-preview text { font: 600 12px var(--font-mono); }
+.map-preview .scale { fill: #a9bec9; font: 10px var(--font-mono); letter-spacing: 1.5px; }
+@media (max-width: 480px) {
+  figure .cctv-watch-summary { flex-wrap: wrap; }
+  th, td { font-size: 14px; }
+}
+</style>
+</head>
+<body>
+<main data-work-item="PW-W5-003" data-stage="3" data-basis="e7ea85363903a8b4">
+<header>
+<a href="index.html#stage-3">All plans</a>
+<p class="meta">PW-W5-003 · Stage 3 · <span data-status>DONE</span></p>
+<h1>Add representative pipeline markers and labels</h1>
+</header>
+
+<section data-section="description">
+<h2>Work-item description</h2>
+<p>Give every authorized oil pipeline a single named marker at world zoom. Operators can identify a route while viewing its full extent and select its marker to inspect pipeline details without opening a camera.</p>
+<p>Implement the marker model required by <strong>PW-SEG-02</strong> using the same pipeline visibility rules as the global route layer. Keep marker identities stable across refreshes and separate labels when multiple routes occupy the same area.</p>
+<p><strong>Acceptance</strong> World zoom shows one marker/label per authorized pipeline without excessive overlap.</p>
+<p><strong>Depends on</strong> <a href="PW-W5-002.html">PW-W5-002</a>, <a href="PW-W5-018.html">PW-W5-018</a></p>
+</section>
+
+<section data-section="steps">
+<h2>Proposed execution steps</h2>
+<ol>
+<li><strong>Resolve the visible inventory.</strong> In <code>createPipelineMarkers({ pipelines, segments, callerContext })</code>, validate each pipeline with <code>validatePipeline</code> and apply <code>isPipelineVisible</code> before calculating positions. Default missing caller context to <code>{ authorization: false }</code>. Preserve public visibility and require an explicit entitlement plus a matching owner when applicable for protected records.</li>
+<li><strong>Choose one anchor per pipeline.</strong> Read the validated route geometry, unwrapping a GeoJSON <code>Feature</code> when present. Use the middle vertex of a <code>LineString</code> or the flattened vertices of a <code>MultiLineString</code>. Preserve longitude–latitude order and ignore optional altitude. Keep a single marker for a pipeline spanning several segments. Respect the contract's required route validation before considering any segment fallback.</li>
+<li><strong>Build stable marker records.</strong> Return <code>id</code> in the form <code>pipeline-marker-${pipeline.id}</code>, along with <code>pipelineId</code>, <code>label</code> from the pipeline name, <code>position</code> and <code>visibilityPolicy</code>. Deduplicate by pipeline ID and keep collision placement deterministic when inventory order changes.</li>
+<li><strong>Separate coincident labels.</strong> Resolve identical anchor positions in a consistent order, keeping any coordinate adjustment within valid geographic bounds. Preserve the original route geometry. Pass markers through the existing <code>PIPELINE_WATCH_COLLISION_GROUP</code> so the world overlay can separate labels that project onto the same screen area. A small geographic offset alone cannot guarantee readable labels at world zoom.</li>
+<li><strong>Preserve map behavior.</strong> Confirm that <code>publishOverlay</code> uses the marker records only at <code>PIPELINE_LOD_LEVELS.WORLD</code>, projects coordinates with <code>Cesium.Cartesian3.fromDegrees</code> and publishes interactive labels. Selecting a marker must resolve its pipeline through <code>pipelineId</code>. Refreshing authorization or disabling the layer must remove obsolete entries.</li>
+<li><strong>Exercise boundary cases.</strong> Extend the marker tests with empty inventories, multipart routes, wrapped geometry, coincident routes, reordered records, repeated IDs and denied ownership. Assert that hidden pipelines contribute neither labels nor collision offsets. Retain contract rejection for malformed coordinates and missing required geometry.</li>
+<li><strong>Check the rendered result.</strong> At world zoom, load two authorized routes sharing an anchor and a protected route without entitlement. Confirm that both authorized names remain readable and selectable, the protected name is absent, and zooming into segment detail removes the world labels. Repeat after refresh and after changing authorization.</li>
+<li>Verify the proposed implementation with <code>node --test src/pipelineWatch/map/markers.test.mjs src/pipelineWatch/map/routes.test.mjs src/pipelineWatch/map/models.test.mjs src/pipelineWatch/map/lod.test.mjs</code>.</li>
+</ol>
+</section>
+
+<section data-section="wireframe">
+<h2>Application wireframe</h2>
+<figure>
+<div class="map-panel">
+<div class="panel-header">
+  <span class="panel-title">DATA LAYERS</span>
+  <span class="panel-divider"></span>
+  <button disabled class="panel-collapse-btn" data-collapse-target="data-panel" title="Collapse panel">+</button>
+</div>
+<div class="map-preview">
+<svg viewBox="0 0 460 240" role="img" aria-label="Illustrative world map with two authorized oil pipeline routes. Oil Route and Second Route have separate readable labels near their shared anchor. Oil Route is selected.">
+<path class="land" d="M10 32L54 16L104 22L137 39L183 34L204 54L191 76L169 83L159 103L169 122L149 133L132 121L118 96L99 87L73 95L54 77L23 65Z"/>
+<path class="land" d="M151 129L180 122L218 143L212 162L193 188L177 221L161 196L161 171L143 150Z"/>
+<path class="land" d="M250 60L270 37L302 42L319 29L360 30L402 20L444 42L433 64L409 77L386 75L365 98L343 102L328 124L311 110L294 92L267 95Z"/>
+<path class="land" d="M258 101L294 95L320 116L315 145L292 180L275 170L267 144L246 129Z"/>
+<path class="land" d="M380 166L410 154L431 171L424 191L392 194L374 182Z"/>
+<path class="route" d="M47 65L84 74L112 88L145 103L172 112"/>
+<path class="route" d="M87 49L100 68L112 88L129 112L143 126" style="stroke:#86e2bd"/>
+<path class="leader" d="M112 88L132 56H150"/>
+<path class="leader" d="M116 92L140 143H158"/>
+<circle cx="112" cy="88" r="11" fill="none" stroke="#00d4ff" stroke-opacity=".5" stroke-width="2"/>
+<circle class="anchor" cx="112" cy="88" r="5"/>
+<circle class="anchor" cx="116" cy="94" r="3.5" style="fill:#86e2bd"/>
+<rect class="selected" x="150" y="40" width="114" height="32" rx="7"/>
+<text x="207" y="60">Oil Route</text>
+<rect class="label" x="158" y="127" width="136" height="32" rx="7"/>
+<text x="226" y="147">Second Route</text>
+<text class="scale" x="70" y="221">WORLD ZOOM</text>
+</svg>
+</div>
+<p class="proposed"><strong>Oil Route · Selected pipeline</strong><br>Two authorized pipelines are visible. Each has one named marker. Selecting Oil Route opens its pipeline details while both route geometries remain visible.</p>
+</div>
+<figcaption>Data Layers header from <code>src/ui/templates/layer-panels.html</code> with panel styles from <code>src/ui/styles/controls.css</code>. The illustrative map shows the downstream label overlay consumed by <code>src/app/layers/pipelineRoutes.js</code>, using the example names from <code>markers.test.mjs</code>. The highlighted text describes the proposed state.</figcaption>
+</figure>
+</section>
+
+<section data-section="flow">
+<h2>Feature flowchart</h2>
+<svg viewBox="0 0 460 448" role="img" aria-label="Validate a pipeline and resolve caller visibility. Hidden pipelines produce no marker. For an authorized pipeline, choose one route anchor, resolve collisions and create a stable marker. At world zoom publish a selectable name. At closer zoom retain the existing detail overlay.">
+<defs>
+<marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+<path fill="#00d4ff" d="M0 0L10 5L0 10Z"/>
+</marker>
+</defs>
+<g class="edges" marker-end="url(#tip)">
+<path d="M230 48V73"/>
+<path d="M230 121V143H119V169"/>
+<path d="M230 121V143H350V169"/>
+<path d="M119 217V241"/>
+<path d="M119 289V313"/>
+<path d="M119 361V380H111V397"/>
+<path d="M119 361V380H349V397"/>
+</g>
+<g>
+<title>Validate pipeline and caller context</title>
+<rect x="105" y="1" width="250" height="47" rx="9"/>
+<text x="230" y="20"><tspan x="230">Validate pipeline</tspan><tspan x="230" dy="17">and resolve caller context</tspan></text>
+</g>
+<g>
+<title>Is the pipeline visible to this caller?</title>
+<rect x="105" y="74" width="250" height="47" rx="9"/>
+<text x="230" y="102">Visible to this caller?</text>
+</g>
+<text x="98" y="159">Yes</text>
+<text x="370" y="159">No</text>
+<g>
+<title>Choose one representative route vertex</title>
+<rect x="10" y="170" width="218" height="47" rx="9"/>
+<text x="119" y="189"><tspan x="119">Choose one anchor</tspan><tspan x="119" dy="17">from route geometry</tspan></text>
+</g>
+<g>
+<title>Exclude unauthorized records before placement</title>
+<rect x="250" y="170" width="200" height="47" rx="9"/>
+<text x="350" y="189"><tspan x="350">Skip marker</tspan><tspan x="350" dy="17">and label</tspan></text>
+</g>
+<g>
+<title>Resolve coincident positions and build a stable marker</title>
+<rect x="10" y="242" width="218" height="47" rx="9"/>
+<text x="119" y="261"><tspan x="119">Resolve collisions</tspan><tspan x="119" dy="17">and build stable marker</tspan></text>
+</g>
+<g>
+<title>Is the active level of detail world zoom?</title>
+<rect x="10" y="314" width="218" height="47" rx="9"/>
+<text x="119" y="342">World zoom?</text>
+</g>
+<text x="78" y="390">Yes</text>
+<text x="373" y="390">No</text>
+<g>
+<title>Publish one selectable pipeline label</title>
+<rect x="3" y="398" width="216" height="47" rx="9"/>
+<text x="111" y="417"><tspan x="111">Show selectable</tspan><tspan x="111" dy="17">pipeline name</tspan></text>
+</g>
+<g>
+<title>Use the existing closer-zoom overlay</title>
+<rect x="241" y="398" width="216" height="47" rx="9"/>
+<text x="349" y="417"><tspan x="349">Use existing</tspan><tspan x="349" dy="17">detail overlay</tspan></text>
+</g>
+</svg>
+</section>
+
+<section data-section="blast-radius">
+<h2>Blast radius</h2>
+<table>
+<thead>
+<tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/pipelineWatch/map/markers.js</code></td>
+<td>Own representative vertex selection, visibility filtering, stable marker records and deterministic handling of coincident positions.</td>
+</tr>
+<tr>
+<td><code>src/pipelineWatch/map/markers.test.mjs</code></td>
+<td>Extend tests for marker cardinality, wrapped and multipart geometry, stable placement, ownership restrictions and overlapping routes.</td>
+</tr>
+<tr>
+<td><code>src/pipelineWatch/map/routes.js</code></td>
+<td>Read-only dependency from PW-W5-002. Keep marker visibility consistent with the authorized route inventory.</td>
+</tr>
+<tr>
+<td><code>src/standalone/authorization.js</code></td>
+<td>Read-only dependency from PW-W5-018. Preserve the explicit startup entitlement and default denial for protected routes.</td>
+</tr>
+<tr>
+<td><code>src/pipelineWatch/map/models.js</code></td>
+<td>Reuse <code>isPipelineVisible</code> for protected policies and owner matching without duplicating authorization logic.</td>
+</tr>
+<tr>
+<td><code>src/pipelineWatch/contracts/pipeline.js</code></td>
+<td>Consume the existing pipeline and GeoJSON validation rules. Preserve required geometry and coordinate constraints.</td>
+</tr>
+<tr>
+<td><code>src/app/layers/pipelineRoutes.js</code></td>
+<td>Verify the existing world-level overlay consumer, marker selection, accessibility labels and removal of stale entries. Preserve the marker contract.</td>
+</tr>
+<tr>
+<td><code>src/pipelineWatch/map/collisionGroup.js</code></td>
+<td>Reuse the shared Pipeline Watch collision group for screen-space label separation alongside other map overlays.</td>
+</tr>
+<tr>
+<td><code>src/pipelineWatch/map/lod.test.mjs</code></td>
+<td>Run existing level-of-detail regression coverage to confirm world markers yield to closer-zoom content.</td>
+</tr>
+</tbody>
+</table>
+</section>
+</main>
+</body>
+</html>

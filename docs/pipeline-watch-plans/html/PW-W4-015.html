@@ -1,56 +1,531 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Implement camera readiness scoring</title>
-<style>:root{--bg:#10131a;--accent:#00d4ff;--accent-dim:rgba(0,212,255,.15);--text:#e8eaed;--muted:#bfccd8;--rule:#38424d;--mono:'JetBrains Mono','SF Mono','Fira Code',monospace;--sans:'Inter',-apple-system,BlinkMacSystemFont,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--sans)}
-main{max-width:840px;margin:auto;padding:clamp(16px,4vw,40px)}
-main>header{border-bottom:2px solid var(--accent);padding:16px 0 24px}
-main>section{padding:22px 0;border-bottom:1px solid var(--rule)}
-h1{font-size:clamp(27px,5vw,42px);line-height:1.14;margin:8px 0}
-main>section>h2{margin:0 0 12px;font-size:21px}
-a{color:#85eaff}nav{display:flex;flex-wrap:wrap;gap:12px}
-p,figure,ol,ul{margin:8px 0}ol,ul{padding-left:1.5em}li+li{margin-top:9px}
-.meta,code,small{font-family:var(--mono)}small,.meta,figcaption{color:var(--muted)}
-code{overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;table-layout:fixed}
-td,th{text-align:left;vertical-align:top;padding:10px 6px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
-th:first-child{width:38%}
-pre{background:#19232d;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;overflow:auto;font-family:var(--mono);font-size:14px}
-pre code{display:block}
-.verdict{display:inline-block;padding:.2em .7em;border-radius:.75em;border:1px solid #327b90;background:var(--accent-dim);color:#a4efff;font-family:var(--mono);font-size:.9rem}
-.notebox{border-left:3px solid #f0d36d;background:#29251d;margin:10px 0;padding:10px 14px}
-@media(max-width:480px){th,td{font-size:14px}}</style></head>
-<body><main>
-<header>
-<nav><a href="../../PIPELINE_WATCH_WORKSTREAM_TRACKER.md">Workstream tracker</a> <a href="./index.html">All plans</a></nav>
-<p class="meta">PW-W4-015 &middot; W4 analytics &middot; depends on W0-002, W3-007 &middot; server/pipelineWatch/analytics/readiness.js</p>
-<h1>Implement camera readiness scoring</h1>
-<p><span class="verdict">DONE</span> audit verdict <span class="verdict">PASS</span></p>
-<p class="meta">Commits cc10fd96f</p>
-</header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Implement camera readiness scoring</title><style>:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.cctv-watch-module {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.14), transparent 30%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    #06080d;
+  background-size:
+    auto,
+    36px 36px,
+    36px 36px,
+    auto;
+}
 
-<section>
-<h2>Acceptance criteria</h2>
-<p>Cameras score as Ready, Limited, or Not usable with plain-language gap reasons; metadata or health changes create timestamped re-scores; add unit tests.</p>
+.cctv-watch-header,
+.cctv-watch-detail,
+.cctv-watch-list-panel {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--panel-radius);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.36),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.cctv-watch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-header span,
+.cctv-watch-kicker,
+.cctv-watch-list-status {
+  color: var(--accent);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-header h2,
+.cctv-watch-detail h3 {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  letter-spacing: 1px;
+}
+
+.cctv-watch-header h2 {
+  font-size: 18px;
+}
+
+.cctv-watch-header button,
+.cctv-watch-detail button {
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  border-radius: var(--btn-radius);
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--text-primary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.2px;
+  padding: 9px 12px;
+}
+
+.cctv-watch-header button:disabled,
+.cctv-watch-detail button:disabled {
+  opacity: 0.45;
+}
+
+.cctv-watch-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.5fr);
+  gap: 12px;
+}
+
+.cctv-watch-list-panel {
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.cctv-watch-selector {
+  position: relative;
+  display: grid;
+  gap: 7px;
+}
+
+.cctv-watch-selector span {
+  color: var(--text-secondary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.4px;
+}
+
+.cctv-watch-selector input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font: 600 12px var(--font-sans);
+  padding: 10px;
+}
+
+.cctv-watch-selector input::placeholder {
+  color: var(--text-dim);
+}
+
+.cctv-watch-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: min(340px, 46vh);
+  overflow: auto;
+  border: 1px solid rgba(0, 212, 255, 0.24);
+  border-radius: 12px;
+  background: rgba(10, 12, 18, 0.96);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
+  padding: 6px;
+}
+
+.cctv-watch-option,
+.cctv-watch-option-empty {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  display: grid;
+  gap: 3px;
+  padding: 9px;
+  text-align: left;
+}
+
+.cctv-watch-option:hover,
+.cctv-watch-option[aria-selected='true'] {
+  background: rgba(0, 212, 255, 0.12);
+}
+
+.cctv-watch-option strong,
+.cctv-watch-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-option strong {
+  font-size: 12px;
+}
+
+.cctv-watch-option span,
+.cctv-watch-option-empty {
+  color: var(--text-secondary);
+  font: 600 10px var(--font-mono);
+}
+
+.cctv-watch-detail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap {
+  position: relative;
+  min-height: 0;
+  background: #020408;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 4px;
+  opacity: 0.24;
+}
+
+#cctv-watch-frame,
+#cctv-watch-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cctv-watch-empty {
+  color: var(--text-dim);
+  font: 700 12px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-detail-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.cctv-watch-detail-body > div {
+  min-width: 0;
+}
+
+.cctv-watch-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.cctv-watch-detail h3,
+.cctv-watch-detail p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-detail h3 {
+  font-size: 15px;
+}
+
+.cctv-watch-detail p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cctv-watch-report {
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  color: #b7f4ff;
+  background: rgba(0, 0, 0, 0.28);
+  font: 500 11px/1.45 var(--font-mono);
+  white-space: pre-wrap;
+}
+
+.cctv-watch-analysis {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cctv-watch-summary strong,
+.cctv-watch-summary span,
+#cctv-watch-assessment,
+#cctv-watch-events,
+#cctv-watch-history {
+  font: 600 11px/1.45 var(--font-mono);
+}
+
+.cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
+.cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
+.cctv-watch-summary strong[data-level='elevated'],
+.cctv-watch-summary strong[data-level='critical_review'] { color: #ff927e; }
+.cctv-watch-summary span,
+#cctv-watch-assessment { color: var(--text-secondary); }
+#cctv-watch-assessment { margin: 0; }
+
+#cctv-watch-events,
+#cctv-watch-detections,
+#cctv-watch-evidence,
+#cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
+
+.cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cctv-watch-review-actions button { padding: 7px 9px; }
+.cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
+.cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
+
+@media (max-width: 720px) {
+  .cctv-watch-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(160px, 0.7fr) minmax(0, 1fr);
+  }
+
+  .cctv-watch-detail {
+    grid-template-rows: minmax(180px, 1fr) auto minmax(0, 0.8fr);
+  }
+}
+figure .cctv-watch-detail .proposed {
+  margin: 12px 14px;
+  white-space: normal;
+  color: var(--text-primary);
+  font: 500 12px/1.65 var(--font-mono);
+}
+.proposed strong { color: #f0d36d; }
+.proposed time { color: #bfccd8; }
+figure .cctv-watch-header h2,
+figure .cctv-watch-detail h3 { margin-bottom: 0; }
+figure .cctv-watch-detail-body p { margin-bottom: 0; }
+svg .ready { stroke: #91d7a3; }
+svg .limited { stroke: #f0d36d; }
+svg .unusable { stroke: #ff927e; }
+svg .ready-label { fill: #91d7a3; }
+svg .limited-label { fill: #f0d36d; }
+svg .unusable-label { fill: #ff927e; }
+</style></head><body>
+<main data-work-item="PW-W4-015" data-stage="2" data-basis="9025903b48f26ae0">
+<header><a href="index.html#stage-2">All plans</a><p class="meta">PW-W4-015 · Stage 2 · <span data-status>DONE</span></p><h1>Implement camera readiness scoring</h1></header>
+
+<section data-section="description">
+<h2>Work-item description</h2>
+<p>Give each camera an explainable readiness assessment for security analytics. Combine its configuration and capabilities with normalized source health so operators can identify unreliable feeds, missing configuration and unsupported capabilities before relying on a camera for pipeline monitoring.</p>
+<p>Return a timestamped <code>camera_readiness</code> record containing the camera ID, status and plain-language gaps. Recompute the record when metadata, pose, capabilities or health change. The segment coverage engine can then distinguish cameras ready for analytics from cameras that need attention.</p>
+<p><strong>Acceptance</strong> Cameras score as Ready, Limited, or Not usable with plain-language gap reasons; metadata or health changes create timestamped re-scores; add unit tests.</p>
+<p><strong>Depends on</strong> <a href="PW-W0-002.html">PW-W0-002</a>, <a href="PW-W3-007.html">PW-W3-007</a></p>
+<p><strong>Requirements</strong> PW-CAM-02, PW-CAM-03 and PW-CAM-05. Segment geometry and camera-gap reporting belong to <a href="PW-W4-016.html">PW-W4-016</a>. The operator-facing coverage layer belongs to <a href="PW-W5-014.html">PW-W5-014</a>.</p>
 </section>
 
-<section>
-<h2>What exists</h2>
-<p>Scoring returns one of the three named states plus gap reasons written for an operator, and re-scores when metadata or health changes, stamping the new instant.</p>
+<section data-section="steps">
+<h2>Proposed execution steps</h2>
+<ol>
+<li><strong>Establish the scoring contract.</strong> Keep <code>createCameraReadinessScorer()</code> as the server entry point. Accept <code>cameraId</code>, <code>metadata</code>, normalized <code>health</code> and <code>scoredAt</code> through <code>score()</code>. Reject a missing camera ID. Return an immutable record with <code>type</code>, <code>cameraId</code>, <code>status</code>, <code>gaps</code> and <code>scoredAt</code>. Freeze the gap array separately.</li>
+<li><strong>Collect configuration and health gaps.</strong> Check the camera name, location and source independently. Consume the states produced by <code>normalizeSourceHealth()</code> without duplicating its freshness calculation. Translate stale, offline, unavailable and unsupported states into readable reasons. Preserve every applicable reason in deterministic order, including when several checks fail together.</li>
+<li><strong>Apply consistent status precedence.</strong> Evaluate blocking conditions first, then remaining gaps. Use the exact status strings consumed by the segment coverage engine.
+<table>
+<thead><tr><th scope="col">Status</th><th scope="col">Decision rule</th></tr></thead>
+<tbody>
+<tr><td>Ready</td><td>The source is healthy, required metadata is present and no applicable capability gaps remain. Return an empty gap array.</td></tr>
+<tr><td>Limited</td><td>The source remains usable but the feed is stale, the name or location is missing, or an applicable capability is insufficient. Explain each limitation.</td></tr>
+<tr><td>Not usable</td><td>The source is missing or health is offline, unavailable or unsupported. Retain any additional configuration gaps.</td></tr>
+</tbody>
+</table>
+</li>
+<li><strong>Handle incomplete evidence.</strong> Treat blank configuration values as missing. For absent or unrecognized health, return Limited with an explicit unknown-health reason unless a blocking condition applies. Check declared capabilities against applicable monitoring needs, such as night support when night monitoring is required. Avoid inferring blind spots or insufficient range from missing geometry. Leave spatial calculations to the coverage engine.</li>
+<li><strong>Re-score changed inputs.</strong> Route <code>rescore(input)</code> through the same scoring rules using the latest complete camera snapshot and a fresh assessment timestamp. Preserve a supplied valid UTC timestamp for deterministic callers and provide a current timestamp when omitted. A pose or capability change must produce a new record even when the status stays the same. Never mutate a previous assessment or retain resolved gap reasons.</li>
+<li><strong>Exercise the scoring matrix.</strong> Extend the existing Node unit tests with healthy, stale, offline, unavailable and unsupported sources. Cover missing identifiers, missing source, incomplete metadata, unknown health, simultaneous gaps and capability limitations. Assert exact status strings, gap ordering, timestamps and immutability. Test health-only and metadata-only changes independently, including recovery from offline to healthy and a pose update that preserves Ready.</li>
+<li>Verify the proposed implementation with <code>node --test src/pipelineWatch/testing/readiness.test.mjs</code>. Confirm that every scoring and re-scoring case passes and that earlier assessment records remain unchanged.</li>
+</ol>
 </section>
 
-<section>
-<h2>Verify the proposed implementation</h2>
-<pre><code>node --test src/pipelineWatch/testing/readiness.test.mjs</code></pre>
-<p>This page was added after the item was completed, which is why it was missing during the acceptance-criteria audit. The command is the check the audit used.</p>
+<section data-section="wireframe">
+<h2>Application wireframe</h2>
+<figure>
+<div class="cctv-watch-module">
+<header class="cctv-watch-header">
+        <div>
+          <span>CCTV WATCH</span>
+          <h2>Camera Intelligence</h2>
+        </div>
+        <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
+      </header>
+<div class="cctv-watch-detail">
+<div class="cctv-watch-detail-body">
+<div>
+<span class="cctv-watch-kicker">SELECTED CAMERA</span>
+<h3>North camera</h3>
+<p>Station 1 · camera-1</p>
+</div>
+</div>
+<p class="proposed"><strong>SECURITY ANALYTICS · Limited</strong><br>Camera feed is stale.<br>Check the connection and wait for a fresh frame.<br><time datetime="2026-11-23T18:01:00.000Z">Scored 23 Nov 2026 · 18:01 UTC</time></p>
+<div class="cctv-watch-analysis">
+<div class="cctv-watch-summary">
+              <strong id="cctv-watch-threat" data-level="normal"
+                >NO ASSESSMENT</strong
+              >
+              <span id="cctv-watch-review-state"
+                >Awaiting analysis.</span
+              >
+            </div>
+<p id="cctv-watch-assessment">Analysis is advisory. A human operator makes final decisions.</p>
+</div>
+</div>
+</div>
+<figcaption>Downstream example using the CCTV Watch header, camera detail and analysis markup from <code>index.html</code> and styles from <code>src/ui/styles/cctv-watch.css</code>. The highlighted readiness block illustrates a proposed consumer of the server result. The existing threat assessment remains independent.</figcaption>
+</figure>
+<aside><strong>Example update</strong> At 18:00 UTC the healthy North camera scores Ready. At 18:01 UTC its feed becomes stale and the scorer returns Limited with the reason “camera feed is stale”. A fresh sample at 18:02 UTC restores Ready and clears the gap. The coverage engine can use the latest assessment when recalculating segment coverage.</aside>
 </section>
 
-<section>
-<h2>Evidence from the audit</h2>
-<p>Tests assert all three states explicitly, the gap-reason wording, and a timestamped re-score after a metadata change and after a health change. They check the values named in the acceptance sentence, not merely the shape of the response.</p>
+<section data-section="flow">
+<h2>Feature flowchart</h2>
+<svg viewBox="0 0 460 462" role="img" aria-label="Initial camera assessment or metadata, pose, capability or health change. Collect all gap reasons. A missing source or unusable health produces Not usable. Otherwise remaining gaps produce Limited and no gaps produce Ready. Return a timestamped camera readiness record for segment coverage.">
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs>
+<g class="edges" marker-end="url(#tip)">
+<path d="M230 50V72"/>
+<path d="M230 118V140"/>
+<path d="M115 168H70V280"/>
+<path d="M260 196V218"/>
+<path d="M260 262V272H230V280"/>
+<path d="M363 240H390V280"/>
+<path d="M70 328V348H230V364"/>
+<path d="M230 328V364"/>
+<path d="M390 328V348H230V364"/>
+<path d="M230 410V426"/>
+</g>
+<g>
+<title>Initial assessment or changed camera inputs</title>
+<rect x="66" y="2" width="328" height="48" rx="9"/>
+<text x="230" y="21"><tspan x="230">Initial score or camera change</tspan><tspan x="230" dy="18">Metadata · pose · capabilities · health</tspan></text>
+</g>
+<g>
+<title>Check configuration and normalized health</title>
+<rect x="88" y="73" width="284" height="45" rx="9"/>
+<text x="230" y="100">Collect all plain-language gaps</text>
+</g>
+<g>
+<title>Missing source, offline, unavailable or unsupported</title>
+<rect x="115" y="141" width="290" height="55" rx="9"/>
+<text x="260" y="163"><tspan x="260">Source missing or health</tspan><tspan x="260" dy="18">offline, unavailable or unsupported?</tspan></text>
+</g>
+<text x="48" y="193">Yes</text>
+<text x="279" y="212">No</text>
+<g>
+<title>Any remaining configuration, freshness or capability gaps?</title>
+<rect x="157" y="219" width="206" height="43" rx="9"/>
+<text x="260" y="245">Any remaining gaps?</text>
+</g>
+<text x="204" y="275">Yes</text>
+<text x="411" y="262">No</text>
+<g>
+<title>Blocking condition takes precedence</title>
+<rect class="unusable" x="4" y="281" width="132" height="47" rx="9"/>
+<text class="unusable-label" x="70" y="309">Not usable</text>
+</g>
+<g>
+<title>Usable with limitations</title>
+<rect class="limited" x="164" y="281" width="132" height="47" rx="9"/>
+<text class="limited-label" x="230" y="309">Limited</text>
+</g>
+<g>
+<title>Healthy and complete</title>
+<rect class="ready" x="324" y="281" width="132" height="47" rx="9"/>
+<text class="ready-label" x="390" y="309">Ready</text>
+</g>
+<g>
+<title>Produce an immutable camera readiness assessment</title>
+<rect x="57" y="365" width="346" height="45" rx="9"/>
+<text x="230" y="384"><tspan x="230">Return camera_readiness</tspan><tspan x="230" dy="17">Camera ID · status · gaps · scoredAt</tspan></text>
+</g>
+<g>
+<title>Downstream segment coverage computation</title>
+<rect x="85" y="427" width="290" height="32" rx="9"/>
+<text x="230" y="448">Segment coverage · PW-W4-016</text>
+</g>
+</svg>
 </section>
 
-<section>
-<h2>Caller and limits</h2>
-<p>No production importer. The segment detail panel shows readiness from fixture data, so the scorer is not yet the source of that panel.</p>
-<div class="notebox"><p>A wrong threshold here would be a user-visible lie once wired. The tests pin the current thresholds, so a later change has to be deliberate.</p></div>
+<section data-section="blast-radius">
+<h2>Blast radius</h2>
+<table>
+<thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead>
+<tbody>
+<tr><td><code>server/pipelineWatch/analytics/readiness.js</code></td><td>Own the scoring rules, plain-language reasons, status precedence and timestamped re-scoring. Preserve the existing factory and immutable result shape. Strengthen handling of incomplete health, capability changes and missing timestamps.</td></tr>
+<tr><td><code>src/pipelineWatch/testing/readiness.test.mjs</code></td><td>Extend the existing unit tests to cover all normalized health states, configuration combinations, timestamp behavior, recovery and immutable snapshots.</td></tr>
+<tr><td><code>src/pipelineWatch/contracts/pipeline.js</code></td><td>Read-only dependency from PW-W0-002. Keep camera readiness separate from pipeline and segment lifecycle statuses.</td></tr>
+<tr><td><code>server/pipelineWatch/adapters/health.js</code></td><td>Read-only dependency from PW-W3-007. Consume its five normalized source states and leave connection and freshness thresholds with the adapter.</td></tr>
+<tr><td><code>server/pipelineWatch/analytics/coverage.js</code></td><td>Downstream compatibility boundary. Preserve lookup by <code>cameraId</code> and the three status strings used by <code>aggregateSegmentReadiness()</code>. Geometry and segment aggregation remain owned by PW-W4-016.</td></tr>
+</tbody>
+</table>
 </section>
 </main></body></html>

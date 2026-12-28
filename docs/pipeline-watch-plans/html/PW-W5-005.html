@@ -10,7 +10,6 @@
   --text-primary: #e8eaed;
   --text-secondary: rgba(232, 234, 237, 0.5);
   --text-dim: rgba(232, 234, 237, 0.3);
-  /* Opaque surface for browser-painted menus, which cannot use --glass-bg. */
   --menu-bg: #12121c;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -26,32 +25,37 @@
   --display-panel-expanded-width: 272px;
   --cockpit-radio-collapsed-width: 148px;
   --cockpit-radio-expanded-width: 232px;
-}* { box-sizing: border-box; }
+}
+* { box-sizing: border-box; }
 body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
 main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
 main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
 main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
 h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
 main > section > h2 { margin: 0 0 12px; font-size: 21px; }
-a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
-p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
-.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
-code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+a { color: #85eaff; }
+nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; }
+ol, ul { padding-left: 1.5em; }
+li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); }
+small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
 th:first-child { width: 45%; }
 [data-section="blast-radius"] td:first-child > code {
   display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
   border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
 }
-figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
-.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; background: #101721; padding: 15px; }
+figure .panel-title { color: #a9bec9; }
 .proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
 figcaption, aside { margin-top: 8px; font-size: 14px; }
 svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
 svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
-svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
-@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
-figure .cctv-watch-detail { display: block; }
+svg rect { fill: #19232d; stroke: #64798a; }
+.edges { stroke: var(--accent); stroke-width: 2; fill: none; }
 .panel-header {
   display: flex;
   align-items: center;
@@ -87,8 +91,43 @@ figure .cctv-watch-detail { display: block; }
     background-color var(--transition-fast),
     border-color var(--transition-fast),
     color var(--transition-fast);
-}</style></head><body><main data-work-item="PW-W5-005" data-stage="3" data-basis="4cba80965f9f3dc8"><header><a href="index.html#stage-3">All plans</a><p class="meta">PW-W5-005 · Stage 3 · <span data-status>PLANNED</span></p><h1>Add route metadata and provenance panel</h1></header><section data-section="description"><h2>Work-item description</h2><p>Explain who operates the selected route and how reliable its displayed metadata is.</p><p><strong>Acceptance</strong> Selecting a route shows operator, product, region, source, freshness, confidence, and visibility.</p><p><strong>Depends on</strong> <a href="PW-W5-001.html">PW-W5-001</a>, <a href="PW-W5-002.html">PW-W5-002</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li>Resolve the selected route ID from the authorized client models.</li><li>Display operator, product, region, source, freshness, confidence and visibility with explicit missing values.</li><li>Select two different routes and verify delayed metadata cannot overwrite the latest selection.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/map/routeDetails.test.mjs</code>.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="map-panel"><div class="panel-header">
+}
+.world-overlay-route-details {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 8;
+  min-width: 250px;
+  max-width: min(360px, calc(100vw - 48px));
+  padding: 14px 16px;
+  border: 1px solid rgba(0, 212, 255, 0.38);
+  border-radius: 12px;
+  background: rgba(8, 12, 20, 0.94);
+  color: #e8eaed;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  font: 600 11px/1.55 var(--font-mono);
+  white-space: pre-line;
+}
+figure .world-overlay-route-details {
+  position: static;
+  min-width: 0;
+  width: min(360px, 100%);
+  max-width: 100%;
+  margin: 18px 0 0 auto;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  th, td { font-size: 14px; }
+}
+</style></head><body><main data-work-item="PW-W5-005" data-stage="3" data-basis="cc87e2a8b8565f33"><header><a href="index.html#stage-3">All plans</a><p class="meta">PW-W5-005 · Stage 3 · <span data-status>DONE</span></p><h1>Add route metadata and provenance panel</h1></header><section data-section="description"><h2>Work-item description</h2><p>Expose the identity and provenance of a selected oil pipeline in the world map’s route details overlay. Operators can inspect who operates the route, what it carries, where it runs and when its geometry was last updated. Display the source, geometry confidence and visibility policy together so operators can distinguish reference data from customer-provided operational records.</p><p>Support PW-SEG-07 and PW-SEG-08 by deriving the displayed values from the authorized pipeline record. Public reference geometry must retain its source attribution without implying complete coverage or operational authority.</p><p><strong>Acceptance</strong> Selecting a route shows operator, product, region, source, freshness, confidence, and visibility.</p><p><strong>Depends on</strong> <a href="PW-W5-001.html">PW-W5-001</a>, <a href="PW-W5-002.html">PW-W5-002</a>, <a href="PW-W5-018.html">PW-W5-018</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li><strong>Resolve the authorized route.</strong> Follow the visibility decision in <code>createPipelineModel()</code> and the entities produced by <code>createRouteLayer()</code>. Resolve a selected route or representative marker through its <code>pipelineId</code> to the corresponding visible pipeline record. Use the full record for operator, product, regions and confidence because the client model projects only a subset of those fields. Preserve the existing segment selection path.</li><li><strong>Build the route details snapshot.</strong> In <code>routeDetails.js</code>, use <code>detailsFor()</code> to return a frozen object containing <code>id</code>, <code>operator</code>, <code>product</code>, <code>region</code>, <code>source</code>, <code>freshness</code>, <code>confidence</code> and <code>visibility</code>. Join populated regions with a comma, resolve the source identifier from <code>source.id</code> or a source string, use <code>updatedAt</code> for freshness and retain the original <code>visibilityPolicy</code>.</li><li><strong>Publish the selection.</strong> Have <code>createRouteDetailsPanel()</code> store the snapshot, invoke <code>onSelect</code> once and return the same snapshot through <code>getSelected()</code>. Use the existing <code>overlayHost.setRouteDetails()</code> binding to render the seven labeled values as text. Keep the panel independent of DOM creation and preserve the overlay’s separate segment and alarm displays.</li><li><strong>Handle incomplete data and selection changes.</strong> Fall back from an empty region list to <code>region</code>, then to an explicit unknown label. Use unknown labels for absent operator, product, source and visibility. Leave missing timestamps and confidence as <code>null</code> for the overlay’s “Not available” display. Preserve a confidence of zero. Replace the entire snapshot on reselection and clear both the selection and visible details when the selected route becomes unavailable or the layer is disabled. Never resolve a protected route through an unfiltered lookup.</li><li><strong>Exercise the selection contract.</strong> Assert the seven displayed fields against the public route fixture. Cover multiple regions, a string source, missing metadata, zero confidence, callback identity, selection replacement and clearing. Confirm that an authorized customer route retains its policy and that denied or unconfigured callers cannot expose protected route details. Check marker and route activation against the same pipeline ID.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/map/routeDetails.test.mjs src/pipelineWatch/map/lod.test.mjs src/overlays/worldOverlay.test.mjs</code>.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="map-panel"><div class="panel-header">
         <span class="panel-title">DATA LAYERS</span>
         <span class="panel-divider"></span>
         <button disabled class="panel-collapse-btn" data-collapse-target="data-panel" title="Collapse panel">+</button>
-      </div><p class="proposed"><strong>Practice route</strong><br>Product: oil · Source: synthetic fixture · Visibility: practice workspace</p></div><figcaption>Proposed feature in the Data Layers panel. App markup from <code>src/ui/templates/layer-panels.html</code>.</figcaption></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 420 232" role="img" aria-label="Route selected. Authorized metadata found? Yes: Show route details. No: Show unavailable state."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M210 48V74"/><path d="M210 123V146H102V180"/><path d="M210 123V146H318V180"/></g><text x="83" y="165">Yes</text><text x="337" y="165">No</text><g><title>Route selected</title><rect x="111" y="0" width="198" height="48" rx="9"/><text x="210" y="29"><tspan x="210" dy="0">Route selected</tspan></text></g><g><title>Authorized metadata found?</title><rect x="111" y="75" width="198" height="48" rx="9"/><text x="210" y="96"><tspan x="210" dy="0">Authorized metadata</tspan><tspan x="210" dy="15">found?</tspan></text></g><g><title>Show route details</title><rect x="3" y="181" width="198" height="48" rx="9"/><text x="102" y="210"><tspan x="102" dy="0">Show route details</tspan></text></g><g><title>Show unavailable state</title><rect x="219" y="181" width="198" height="48" rx="9"/><text x="318" y="202"><tspan x="318" dy="0">Show unavailable</tspan><tspan x="318" dy="15">state</tspan></text></g></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>src/pipelineWatch/map/routeDetails.js</code></td><td>Proposed implementation. Resolve the selected route ID from the authorized client models.</td></tr><tr><td><code>src/pipelineWatch/map/routeDetails.test.mjs</code></td><td>Proposed tests. Select two different routes and verify delayed metadata cannot overwrite the latest selection.</td></tr><tr><td><code>src/ui/templates/layer-panels.html</code></td><td>Proposed integration point for the route or segment controls.</td></tr></tbody></table></section></main></body></html>
+      </div><p class="proposed"><strong>Pipeline Watch · Route selected</strong><br>Public reference route · pipe-1</p><aside id="world-overlay-route-details" class="world-overlay-route-details" aria-label="Selected pipeline route details">PIPELINE ROUTE
+Operator: Operator
+Product: crude_oil
+Region: texas
+Source: source-1
+Freshness: 2026-11-23T18:00:00.000Z
+Confidence: 0.92
+Visibility: public</aside></div><figcaption>Downstream example of the route details snapshot rendered on the world map. The Data Layers header comes from <code>src/ui/templates/layer-panels.html</code>. The selected-route aside and field labels come from <code>src/overlays/worldOverlay.js</code>, with styles from <code>src/ui/styles/foundation.css</code>. The preview keeps the normally fixed overlay inside the figure and uses the fixture from <code>src/pipelineWatch/map/routeDetails.test.mjs</code>.</figcaption></figure><aside>Freshness shows the route record’s last update. Confidence describes the geometry. Neither value establishes the current operating condition of the pipeline.</aside></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 420 310" role="img" aria-label="Select a route or marker. Is its pipeline visible to the caller? Yes: resolve the authorized record, build the details snapshot and display all seven fields. No: clear the selection and hide route details."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M210 48V74"/><path d="M210 123V146H102V180"/><path d="M210 123V146H318V180"/><path d="M102 229V256"/></g><text x="83" y="165">Yes</text><text x="337" y="165">No</text><g><title>Select a route or representative marker</title><rect x="96" y="0" width="228" height="48" rx="9"/><text x="210" y="29"><tspan x="210" dy="0">Select route or marker</tspan></text></g><g><title>Is the selected pipeline visible to this caller?</title><rect x="96" y="75" width="228" height="48" rx="9"/><text x="210" y="95"><tspan x="210" dy="0">Is the pipeline visible</tspan><tspan x="210" dy="17">to this caller?</tspan></text></g><g><title>Build the snapshot from the authorized pipeline record</title><rect x="3" y="181" width="198" height="48" rx="9"/><text x="102" y="201"><tspan x="102" dy="0">Build authorized</tspan><tspan x="102" dy="17">route details</tspan></text></g><g><title>Clear the selection and hide the overlay</title><rect x="219" y="181" width="198" height="48" rx="9"/><text x="318" y="201"><tspan x="318" dy="0">Clear selection</tspan><tspan x="318" dy="17">and hide details</tspan></text></g><g><title>Publish the selected snapshot to the world overlay</title><rect x="3" y="257" width="198" height="48" rx="9"/><text x="102" y="277"><tspan x="102" dy="0">Show all seven</tspan><tspan x="102" dy="17">metadata fields</tspan></text></g></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>src/pipelineWatch/map/routeDetails.js</code></td><td>Own the immutable route details snapshot, metadata fallbacks, selection callback and clear operation.</td></tr><tr><td><code>src/pipelineWatch/map/routeDetails.test.mjs</code></td><td>Verify all seven fields, incomplete records, zero confidence and the selection lifecycle.</td></tr><tr><td><code>src/app/layers/pipelineRoutes.js</code></td><td>Connect visible route and marker selections to the panel. Clear obsolete details when visibility changes or the layer is disabled.</td></tr><tr><td><code>src/pipelineWatch/map/lod.test.mjs</code></td><td>Exercise route and marker selection across zoom transitions and confirm that hidden routes cannot publish metadata.</td></tr><tr><td><code>src/overlays/worldOverlay.js</code></td><td>Reuse the existing selected-route aside and text renderer for the seven fields and the cleared state.</td></tr><tr><td><code>src/overlays/worldOverlay.test.mjs</code></td><td>Verify displayed field labels, unavailable values and removal of previously displayed route metadata.</td></tr><tr><td><code>src/ui/styles/foundation.css</code></td><td>Reuse the existing world overlay route details styling without introducing a second panel style.</td></tr><tr><td><code>src/pipelineWatch/map/models.js</code></td><td>Read-only dependency from PW-W5-001. Preserve caller visibility checks and the existing freshness calculation.</td></tr><tr><td><code>src/pipelineWatch/map/routes.js</code></td><td>Read-only dependency from PW-W5-002. Use authorized route entities and their pipeline IDs to resolve selections.</td></tr><tr><td><code>src/standalone/authorization.js</code></td><td>Read-only dependency from PW-W5-018. Preserve the explicit startup authorization decision and default denial of protected routes.</td></tr></tbody></table></section></main></body></html>

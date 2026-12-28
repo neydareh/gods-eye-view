@@ -10,7 +10,6 @@
   --text-primary: #e8eaed;
   --text-secondary: rgba(232, 234, 237, 0.5);
   --text-dim: rgba(232, 234, 237, 0.3);
-  /* Opaque surface for browser-painted menus, which cannot use --glass-bg. */
   --menu-bg: #12121c;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -62,13 +61,8 @@ figure .cctv-watch-detail { display: block; }
     linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     #06080d;
-  background-size:
-    auto,
-    36px 36px,
-    36px 36px,
-    auto;
+  background-size: auto, 36px 36px, 36px 36px, auto;
 }
-
 .cctv-watch-header,
 .cctv-watch-detail,
 .cctv-watch-list-panel {
@@ -80,7 +74,6 @@ figure .cctv-watch-detail { display: block; }
     0 18px 48px rgba(0, 0, 0, 0.36),
     0 1px 0 rgba(255, 255, 255, 0.06) inset;
 }
-
 .cctv-watch-header {
   display: flex;
   align-items: center;
@@ -88,7 +81,6 @@ figure .cctv-watch-detail { display: block; }
   gap: 12px;
   padding: 12px 14px;
 }
-
 .cctv-watch-header span,
 .cctv-watch-kicker,
 .cctv-watch-list-status {
@@ -96,18 +88,13 @@ figure .cctv-watch-detail { display: block; }
   font: 700 10px var(--font-mono);
   letter-spacing: 1.8px;
 }
-
 .cctv-watch-header h2,
 .cctv-watch-detail h3 {
   margin-top: 4px;
   font-family: var(--font-mono);
   letter-spacing: 1px;
 }
-
-.cctv-watch-header h2 {
-  font-size: 18px;
-}
-
+.cctv-watch-header h2 { font-size: 18px; }
 .cctv-watch-header button,
 .cctv-watch-detail button {
   border: 1px solid rgba(0, 212, 255, 0.34);
@@ -118,19 +105,14 @@ figure .cctv-watch-detail { display: block; }
   letter-spacing: 1.2px;
   padding: 9px 12px;
 }
-
 .cctv-watch-header button:disabled,
-.cctv-watch-detail button:disabled {
-  opacity: 0.45;
-}
-
+.cctv-watch-detail button:disabled { opacity: 0.45; }
 .cctv-watch-grid {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.5fr);
   gap: 12px;
 }
-
 .cctv-watch-list-panel {
   min-width: 0;
   padding: 12px;
@@ -138,19 +120,12 @@ figure .cctv-watch-detail { display: block; }
   align-content: start;
   gap: 10px;
 }
-
-.cctv-watch-selector {
-  position: relative;
-  display: grid;
-  gap: 7px;
-}
-
+.cctv-watch-selector { position: relative; display: grid; gap: 7px; }
 .cctv-watch-selector span {
   color: var(--text-secondary);
   font: 700 10px var(--font-mono);
   letter-spacing: 1.4px;
 }
-
 .cctv-watch-selector input {
   width: 100%;
   min-width: 0;
@@ -161,11 +136,7 @@ figure .cctv-watch-detail { display: block; }
   font: 600 12px var(--font-sans);
   padding: 10px;
 }
-
-.cctv-watch-selector input::placeholder {
-  color: var(--text-dim);
-}
-
+.cctv-watch-selector input::placeholder { color: var(--text-dim); }
 .cctv-watch-options {
   position: absolute;
   top: calc(100% + 6px);
@@ -180,7 +151,6 @@ figure .cctv-watch-detail { display: block; }
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
   padding: 6px;
 }
-
 .cctv-watch-option,
 .cctv-watch-option-empty {
   width: 100%;
@@ -194,29 +164,20 @@ figure .cctv-watch-detail { display: block; }
   padding: 9px;
   text-align: left;
 }
-
 .cctv-watch-option:hover,
-.cctv-watch-option[aria-selected='true'] {
-  background: rgba(0, 212, 255, 0.12);
-}
-
+.cctv-watch-option[aria-selected='true'] { background: rgba(0, 212, 255, 0.12); }
 .cctv-watch-option strong,
 .cctv-watch-option span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.cctv-watch-option strong {
-  font-size: 12px;
-}
-
+.cctv-watch-option strong { font-size: 12px; }
 .cctv-watch-option span,
 .cctv-watch-option-empty {
   color: var(--text-secondary);
   font: 600 10px var(--font-mono);
 }
-
 .cctv-watch-detail {
   min-width: 0;
   min-height: 0;
@@ -224,7 +185,6 @@ figure .cctv-watch-detail { display: block; }
   grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
   overflow: hidden;
 }
-
 .cctv-watch-frame-wrap {
   position: relative;
   min-height: 0;
@@ -233,7 +193,6 @@ figure .cctv-watch-detail { display: block; }
   place-items: center;
   overflow: hidden;
 }
-
 .cctv-watch-frame-wrap::after {
   content: '';
   position: absolute;
@@ -243,20 +202,13 @@ figure .cctv-watch-detail { display: block; }
   background-size: 100% 4px;
   opacity: 0.24;
 }
-
 #cctv-watch-frame,
-#cctv-watch-video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
+#cctv-watch-video { width: 100%; height: 100%; object-fit: cover; }
 .cctv-watch-empty {
   color: var(--text-dim);
   font: 700 12px var(--font-mono);
   letter-spacing: 1.8px;
 }
-
 .cctv-watch-detail-body {
   display: flex;
   align-items: center;
@@ -266,35 +218,20 @@ figure .cctv-watch-detail { display: block; }
   border-top: 1px solid var(--glass-border);
   border-bottom: 1px solid var(--glass-border);
 }
-
-.cctv-watch-detail-body > div {
-  min-width: 0;
-}
-
-.cctv-watch-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-
+.cctv-watch-detail-body > div { min-width: 0; }
+.cctv-watch-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .cctv-watch-detail h3,
 .cctv-watch-detail p {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.cctv-watch-detail h3 {
-  font-size: 15px;
-}
-
+.cctv-watch-detail h3 { font-size: 15px; }
 .cctv-watch-detail p {
   margin-top: 4px;
   color: var(--text-secondary);
   font-size: 12px;
 }
-
 .cctv-watch-report {
   min-height: 0;
   overflow: auto;
@@ -305,7 +242,6 @@ figure .cctv-watch-detail { display: block; }
   font: 500 11px/1.45 var(--font-mono);
   white-space: pre-wrap;
 }
-
 .cctv-watch-analysis {
   min-height: 0;
   overflow: auto;
@@ -314,14 +250,12 @@ figure .cctv-watch-detail { display: block; }
   gap: 10px;
   padding: 12px 14px;
 }
-
 .cctv-watch-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-
 .cctv-watch-summary strong,
 .cctv-watch-summary span,
 #cctv-watch-assessment,
@@ -329,7 +263,6 @@ figure .cctv-watch-detail { display: block; }
 #cctv-watch-history {
   font: 600 11px/1.45 var(--font-mono);
 }
-
 .cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
 .cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
 .cctv-watch-summary strong[data-level='elevated'],
@@ -337,38 +270,97 @@ figure .cctv-watch-detail { display: block; }
 .cctv-watch-summary span,
 #cctv-watch-assessment { color: var(--text-secondary); }
 #cctv-watch-assessment { margin: 0; }
-
 #cctv-watch-events,
 #cctv-watch-detections,
 #cctv-watch-evidence,
 #cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
-
 .cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .cctv-watch-review-actions button { padding: 7px 9px; }
 .cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
 .cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
-
+figure .cctv-watch-detail .proposed {
+  white-space: normal;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+figure .proposed strong { color: #f0d36d; }
+figure #cctv-watch-evidence { font: 500 11px/1.45 var(--font-mono); color: #b7f4ff; }
 @media (max-width: 720px) {
   .cctv-watch-grid {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(160px, 0.7fr) minmax(0, 1fr);
   }
-
   .cctv-watch-detail {
     grid-template-rows: minmax(180px, 1fr) auto minmax(0, 0.8fr);
   }
 }
-</style></head><body><main data-work-item="PW-W4-003" data-stage="2" data-basis="2d0ecab114f716f0"><header><a href="index.html#stage-2">All plans</a><p class="meta">PW-W4-003 · Stage 2 · <span data-status>PLANNED</span></p><h1>Implement intrusion policy</h1></header><section data-section="description"><h2>Work-item description</h2><p>Create a reviewable entry event when a supported object enters an active zone.</p><p><strong>Acceptance</strong> Person/vehicle/boat entry creates a typed event with evidence.</p><p><strong>Depends on</strong> <a href="PW-W4-001.html">PW-W4-001</a>, <a href="PW-W4-002.html">PW-W4-002</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li>Combine normalized person, vehicle or boat observations with the W4-001 zone match.</li><li>Emit a typed event on entry with the segment, timestamp and original evidence reference.</li><li>Test crossing into a zone versus remaining outside, including repeated frames while inside.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/testing/intrusion.test.mjs</code>.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="cctv-watch-module"><header class="cctv-watch-header">
+</style></head><body><main data-work-item="PW-W4-003" data-stage="2" data-basis="0bc6627e5714de46"><header><a href="index.html#stage-2">All plans</a><p class="meta">PW-W4-003 · Stage 2 · <span data-status>DONE</span></p><h1>Implement intrusion policy</h1></header>
+<section data-section="description"><h2>Work-item description</h2>
+<p>Turn the first observation of a person, vehicle, motorcycle or boat inside an active monitoring zone into one evidence-linked <code>intrusion</code> event. Preserve the track, segment, zone and capture time so an operator can review the entry without receiving another event for every subsequent frame.</p>
+<p>The existing detector recognizes all four classes and tracks zone transitions. Complete the time-policy integration required by PW-ZONE-03 and PW-ZONE-04 so disabled zones, maintenance snoozes and inactive monitoring windows suppress entries consistently during live monitoring and replay.</p>
+<p><strong>Acceptance</strong> Person/vehicle/motorcycle/boat entry creates a typed event with evidence.</p>
+<p><strong>Depends on</strong> <a href="PW-W4-001.html">PW-W4-001</a>, <a href="PW-W4-002.html">PW-W4-002</a></p></section>
+<section data-section="steps"><h2>Proposed execution steps</h2><ol>
+<li><strong>Preserve the detector contract.</strong> Keep <code>detectIntrusions(observations, zones, previous = new Map())</code> synchronous and return an array of events. Process observations in capture order. Accept exactly <code>person</code>, <code>vehicle</code>, <code>motorcycle</code> and <code>boat</code>. Ignore unrelated classes without changing their track state.</li>
+<li><strong>Resolve the monitored zone.</strong> Pass each supported observation to <code>matchObservationToZone</code>. Reuse its location and position handling, inclusive polygon boundaries and priority ordering for overlapping zones. Use <code>observation.trackId ?? observation.id</code> as the key in the caller-owned map. Keep independent monitoring sessions on separate maps.</li>
+<li><strong>Apply the schedule at capture time.</strong> For a matched zone, call <code>evaluateZoneSchedule(match.zone, observation.capturedAt)</code>. Suppress events when the result is disabled, outside the configured window or under maintenance snooze. Keep the physical zone match in the map during suppression so an object already inside does not create a false entry when monitoring resumes.</li>
+<li><strong>Emit once per entry.</strong> Compare the current match with the previous match before updating the map. Emit when the zone is active and the track is first seen inside, returns from outside or moves to a different zone. Record <code>null</code> on exit. Repeated observations in the same zone produce no additional events.</li>
+<li><strong>Retain the evidence contract.</strong> Set <code>type</code> to <code>intrusion</code> and copy <code>objectType</code>, <code>trackId</code>, <code>zoneId</code>, <code>segmentId</code>, <code>observedAt</code> and the original evidence references from the entry observation and its match. Require a usable identity and evidence before emitting. Avoid manufacturing evidence identifiers or assigning severity in the detector.</li>
+<li><strong>Exercise transitions with deterministic fixtures.</strong> Extend the existing intrusion tests to assert the complete event for each supported class, independent tracks, repeated frames, exit and re-entry, direct zone changes, boundary points and unsupported classes. Cover missing evidence, disabled zones, overnight schedules and observations immediately before and at snooze expiry. Confirm that remaining inside through expiry produces no duplicate and a subsequent genuine entry produces one event.</li>
+<li>Verify the proposed implementation with <code>node --test src/pipelineWatch/testing/intrusion.test.mjs src/pipelineWatch/testing/zones.test.mjs src/pipelineWatch/testing/schedules.test.mjs</code>.</li>
+</ol></section>
+<section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="cctv-watch-module"><header class="cctv-watch-header">
         <div>
           <span>CCTV WATCH</span>
           <h2>Camera Intelligence</h2>
         </div>
         <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
-      </header><div class="cctv-watch-detail"><div class="cctv-watch-analysis"><div class="cctv-watch-summary">
-              <strong id="cctv-watch-threat" data-level="normal"
-                >NO ASSESSMENT</strong
+      </header><div class="cctv-watch-detail"><p class="proposed"><strong>Intrusion · Motorcycle entry</strong><br>Motorcycle entered zone-1 on segment seg-1 at 18:00:05 UTC.</p><div class="cctv-watch-analysis"><div class="cctv-watch-summary">
+              <strong id="cctv-watch-threat" data-level="watch"
+                >WATCH</strong
               >
               <span id="cctv-watch-review-state"
-                >Select a camera to begin.</span
+                >Awaiting operator review</span
               >
-            </div></div></div></div><figcaption>Existing downstream surface in the CCTV Watch panel. App markup from <code>index.html</code>.</figcaption><aside><strong>Example downstream result</strong><p class="proposed"><strong>Possible intrusion</strong><br>A zone-entry event points back to the triggering frame.</p></aside></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 420 232" role="img" aria-label="Object movement. Entered an active zone? Yes: Emit entry event. No: Continue observation."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M210 48V74"/><path d="M210 123V146H102V180"/><path d="M210 123V146H318V180"/></g><text x="83" y="165">Yes</text><text x="337" y="165">No</text><g><title>Object movement</title><rect x="111" y="0" width="198" height="48" rx="9"/><text x="210" y="29"><tspan x="210" dy="0">Object movement</tspan></text></g><g><title>Entered an active zone?</title><rect x="111" y="75" width="198" height="48" rx="9"/><text x="210" y="96"><tspan x="210" dy="0">Entered an active</tspan><tspan x="210" dy="15">zone?</tspan></text></g><g><title>Emit entry event</title><rect x="3" y="181" width="198" height="48" rx="9"/><text x="102" y="210"><tspan x="102" dy="0">Emit entry event</tspan></text></g><g><title>Continue observation</title><rect x="219" y="181" width="198" height="48" rx="9"/><text x="318" y="210"><tspan x="318" dy="0">Continue observation</tspan></text></g></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>server/pipelineWatch/analytics/intrusion.js</code></td><td>Proposed implementation. Combine normalized person, vehicle or boat observations with the W4-001 zone match.</td></tr><tr><td><code>src/pipelineWatch/testing/intrusion.test.mjs</code></td><td>Proposed tests. Test crossing into a zone versus remaining outside, including repeated frames while inside.</td></tr></tbody></table></section></main></body></html>
+            </div>
+            <p id="cctv-watch-assessment">One entry detected in an active monitoring zone.</p>
+            <h4>EVENTS</h4>
+            <ul id="cctv-watch-events" aria-live="polite">
+              <li>18:00:05 UTC · intrusion · motorcycle · track-1</li>
+            </ul>
+            <h4>EVIDENCE</h4>
+            <ul id="cctv-watch-evidence" aria-label="Assessment evidence">
+              <li>evidence-obs-05 · 2026-11-23</li>
+            </ul>
+          </div></div></div><figcaption>Downstream example using the CCTV Watch analysis markup from <code>index.html</code> and styles from <code>src/ui/styles/cctv-watch.css</code>. The motorcycle event uses the existing intrusion test fixture. The review state and WATCH level illustrate downstream presentation. This work item owns the server event only.</figcaption></figure>
+<aside>As track-1 continues through zone-1, the event list retains one entry and its original evidence. Leaving and entering again creates a separate event with the new capture time.</aside></section>
+<section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 460 438" role="img" aria-label="Read a supported observation and match its zone. Record an exit if outside. For a matched zone, evaluate the schedule and compare the prior track state. Emit one evidence-linked intrusion for an eligible new entry. Otherwise update state without an event."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs>
+<g class="edges" marker-end="url(#tip)">
+<path d="M148 48V74"/>
+<path d="M148 124V158"/>
+<path d="M278 99H359V158"/>
+<path d="M148 212V246"/>
+<path d="M148 300V344"/>
+<path d="M278 273H359V344"/>
+<path d="M359 212V239H438V370H432"/>
+</g>
+<text x="127" y="145">Yes</text>
+<text x="316" y="89">No</text>
+<text x="127" y="327">Yes</text>
+<text x="317" y="263">No</text>
+<g><title>Supported observation with a track or observation ID</title><rect x="18" y="1" width="260" height="47" rx="9"/><text x="148" y="20"><tspan x="148">Supported observation</tspan><tspan x="148" dy="18">with a track key</tspan></text></g>
+<g><title>Resolve the observation against map-linked zones</title><rect x="18" y="75" width="260" height="49" rx="9"/><text x="148" y="104">Inside a matched zone?</text></g>
+<g><title>Evaluate the zone at the observation capture time</title><rect x="18" y="159" width="260" height="53" rx="9"/><text x="148" y="180"><tspan x="148">Check schedule and snooze</tspan><tspan x="148" dy="18">Read the prior zone</tspan></text></g>
+<g><title>Clear the previous zone to permit a later re-entry</title><rect x="286" y="159" width="146" height="53" rx="9"/><text x="359" y="180"><tspan x="359">Record exit</tspan><tspan x="359" dy="18">Store null</tspan></text></g>
+<g><title>Active zone, new entry and usable evidence</title><rect x="18" y="247" width="260" height="53" rx="9"/><text x="148" y="268"><tspan x="148">Active zone and new entry</tspan><tspan x="148" dy="18">with evidence?</tspan></text></g>
+<g><title>Emit a typed intrusion event and retain the current match</title><rect x="8" y="345" width="260" height="72" rx="9" style="stroke:#00d4ff;fill:#102e39"/><text x="138" y="367"><tspan x="138">Emit one intrusion</tspan><tspan x="138" dy="18">Attach entry evidence</tspan><tspan x="138" dy="18">Store current match</tspan></text></g>
+<g><title>Keep the physical track state without producing an intrusion</title><rect x="286" y="345" width="146" height="72" rx="9"/><text x="359" y="375"><tspan x="359">Update state</tspan><tspan x="359" dy="18">No event</tspan></text></g>
+</svg></section>
+<section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody>
+<tr><td><code>server/pipelineWatch/analytics/intrusion.js</code></td><td>Modify the existing detector to apply capture-time schedule decisions, validate entry evidence and preserve one event per physical zone entry across observation batches.</td></tr>
+<tr><td><code>src/pipelineWatch/testing/intrusion.test.mjs</code></td><td>Extend the existing fixtures and assertions to cover all four object classes, track transitions, evidence integrity and schedule suppression.</td></tr>
+<tr><td><code>server/pipelineWatch/analytics/zones.js</code></td><td>Read-only dependency from PW-W4-001. Reuse the matching result, including zone metadata, segment identity, boundary handling and overlap priority.</td></tr>
+<tr><td><code>server/pipelineWatch/analytics/schedules.js</code></td><td>Read-only dependency from PW-W4-002. Consume the existing active-state decision at the observation timestamp, including maintenance expiry and configured time zones.</td></tr>
+<tr><td><code>src/pipelineWatch/testing/zones.test.mjs</code></td><td>Run the existing spatial regression tests to verify that the intrusion policy continues to rely on established zone semantics.</td></tr>
+<tr><td><code>src/pipelineWatch/testing/schedules.test.mjs</code></td><td>Run the existing schedule regression tests alongside the intrusion suite to verify deterministic time-window and snooze behavior.</td></tr>
+</tbody></table></section></main></body></html>

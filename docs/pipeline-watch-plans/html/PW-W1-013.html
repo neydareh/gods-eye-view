@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verify the two unchecked Stage 1 clauses</title><style>:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.cctv-watch-module {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.14), transparent 30%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    #06080d;
+  background-size: auto, 36px 36px, 36px 36px, auto;
+}
+.cctv-watch-header,
+.cctv-watch-detail,
+.cctv-watch-list-panel {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--panel-radius);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.36),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+.cctv-watch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.cctv-watch-header span,
+.cctv-watch-kicker,
+.cctv-watch-list-status {
+  color: var(--accent);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+.cctv-watch-header h2,
+.cctv-watch-detail h3 {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  letter-spacing: 1px;
+}
+.cctv-watch-header h2 { font-size: 18px; }
+.cctv-watch-header button,
+.cctv-watch-detail button {
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  border-radius: var(--btn-radius);
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--text-primary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.2px;
+  padding: 9px 12px;
+}
+.cctv-watch-header button:disabled,
+.cctv-watch-detail button:disabled { opacity: 0.45; }
+.cctv-watch-detail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
+  overflow: hidden;
+}
+.cctv-watch-detail h3,
+.cctv-watch-detail p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cctv-watch-detail h3 { font-size: 15px; }
+.cctv-watch-detail p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.cctv-watch-report {
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  color: #b7f4ff;
+  background: rgba(0, 0, 0, 0.28);
+  font: 500 11px/1.45 var(--font-mono);
+  white-space: pre-wrap;
+}
+.cctv-watch-analysis {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.cctv-watch-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cctv-watch-summary strong,
+.cctv-watch-summary span,
+#cctv-watch-assessment,
+#cctv-watch-events,
+#cctv-watch-history {
+  font: 600 11px/1.45 var(--font-mono);
+}
+.cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
+.cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
+.cctv-watch-summary strong[data-level='elevated'],
+.cctv-watch-summary strong[data-level='critical_review'] { color: #ff927e; }
+.cctv-watch-summary span,
+#cctv-watch-assessment { color: var(--text-secondary); }
+#cctv-watch-assessment { margin: 0; }
+#cctv-watch-events,
+#cctv-watch-detections,
+#cctv-watch-evidence,
+#cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
+.cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cctv-watch-review-actions button { padding: 7px 9px; }
+.cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
+.cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
+figure .cctv-watch-detail .proposed {
+  white-space: normal;
+  color: #f0d36d;
+  font: 12px/1.6 var(--font-mono);
+}
+figure #cctv-watch-assessment { white-space: normal; }
+figure .cctv-watch-report { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .cctv-watch-detail {
+    grid-template-rows: minmax(180px, 1fr) auto minmax(0, 0.8fr);
+  }
+}
+</style></head><body><main data-work-item="PW-W1-013" data-stage="1" data-basis="920befa5ce88b0dc"><header><a href="index.html#stage-1">All plans</a><p class="meta">PW-W1-013 · Stage 1 · <span data-status>REVIEW</span></p><h1>Verify the two unchecked Stage 1 clauses</h1></header><section data-section="description"><h2>Work-item description</h2><p>Prove that the College Station practice run records incident confirmation and dispatch approval separately, and that repeating the same observation against the returned state creates no duplicate records. These are the two remaining checks in the Stage 1 practice-run gate.</p><p>The current runner already accepts <code>state</code>, returns the resulting state and exposes <code>afterApproval.reusedDispatch</code>. Both regression tests are present. Strengthen their assertions to identify the actual confirmation event, establish approval attribution and prove that replay preserves the original records. Keep the rehearsal headless and entirely simulated.</p><p><strong>Acceptance</strong> Make the practice runner in <code>server/pipelineWatch/incidents/practiceResponse.js</code> accept a state and report the dispatch it reused; one test asserts the audit trail records confirmation and approval as separate events; another replays the same inputs against the returned state and asserts no second incident, job, review, approval or audit event. Verify with <code>node --test src/pipelineWatch/testing/practiceRun.test.mjs</code>, then <code>nvm use 24.21.0 &amp;&amp; node --test</code> from the repository root.</p><p><strong>Depends on</strong> <a href="PW-W1-011.html">PW-W1-011</a>, <a href="PW-W1-012.html">PW-W1-012</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li><strong>Preserve the existing stateful runner.</strong> Keep the empty-state default for a first run and pass the supplied state through <code>resolvePracticeReview</code> and <code>confirmPracticeReview</code>. Resolve the incident by its observation key instead of assuming it occupies <code>incidents[0]</code>. Match a prior dispatch by the stable idempotency key and verify that it belongs to the resolved incident. Return the original job through <code>afterApproval.jobs</code> with <code>reusedDispatch</code> set to true. Skip approval submission and transport on that branch.</li><li><strong>Prove the audit sequence and attribution.</strong> Use a fresh <code>createPipelineWatchRuntime()</code> and the existing fixed timestamps. Assert that the incident reviews are <code>acknowledge</code> followed by <code>confirm</code>. Match the second <code>review_applied</code> event to the confirmed incident and the subsequent <code>dispatch_created</code> event to <code>afterApproval.jobs[0].adapterResult.mockJob.id</code>. Assert the three ordered audit sequences, entity types, incident references, actors and timestamps. Check the separate response approval’s approver, reason, time and ID against the outbound job. Forward the recorded approver and reason through the practice adapter so the mock dispatch audit uses the named operator instead of the adapter’s default identity. Retain the existing audit actions and distinguish the mock job ID from the outbound sender job ID.</li><li><strong>Prove replay leaves the records unchanged.</strong> Capture independent snapshots of the first run’s incident, reviews, dispatch, approval and audit list before invoking <code>runPracticeResponse({ ...inputs, state: first.state })</code> with the same runtime. Assert one incident, one dispatch, the same IDs and approval reference, exactly two original review decisions, an unchanged audit list, zero additional adapter calls and <code>second.afterApproval.approval === null</code>. Check that the replay panel’s approval store contains no newly recorded approval. Compare the returned state with the snapshot and verify that closure still references the original evidence. Preserve the first-run assertions for zero dispatches on confirmation, refusal of repeated approval and refusal of closure without evidence. Reject a dispatch key associated with a different incident rather than reusing that job.</li><li><strong>Verify both gates.</strong> From the repository root, run <code>node --test src/pipelineWatch/testing/practiceRun.test.mjs</code>, then <code>nvm use 24.21.0 &amp;&amp; node --test</code>. Require both commands to exit successfully. Inspect <code>git diff -- server/pipelineWatch/incidents/practiceResponse.js src/pipelineWatch/testing/practiceRun.test.mjs</code> for unintended changes. Keep the work item in review until QA has confirmed both clauses.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="cctv-watch-module"><header class="cctv-watch-header">
+        <div>
+          <span>CCTV WATCH</span>
+          <h2>Camera Intelligence</h2>
+        </div>
+        <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
+      </header><div class="cctv-watch-detail"><p class="proposed"><strong>College Station · Practice replay</strong><br>Existing dispatch reused. No additional approval or dispatch recorded.</p><div class="cctv-watch-analysis"><div class="cctv-watch-summary">
+              <strong id="cctv-watch-threat" data-level="normal">CLOSED WITH EVIDENCE</strong>
+              <span id="cctv-watch-review-state">1 incident · 1 mock dispatch</span>
+            </div><p id="cctv-watch-assessment">Possible spill · obs-stage1-001 · Simulated camera observation</p><h4>REVIEW AND DISPATCH HISTORY · UTC</h4><ul id="cctv-watch-history"><li>18:01:00 · Acknowledged by operator-stage1</li><li>18:01:00 · Confirmed by operator-stage1</li><li>18:02:00 · Dispatch approved by operator-stage1</li></ul><h4>APPROVAL REASON</h4><pre class="cctv-watch-report">Approved Stage 1 practice dispatch</pre><h4>REPLAY RESULT</h4><pre class="cctv-watch-report">Dispatch  dispatch-practice-dispatch-obs-stage1-001
+Evidence  evidence-stage1-001
+Reviews   2 unchanged
+Approvals 1 original · 0 added
+Audit     3 original events · 0 added
+Transport 0 additional mock calls</pre></div></div></div><figcaption>Illustrative downstream view of the expected headless rehearsal result. The header, analysis summary, history and report use application markup from <code>index.html</code> and styles from <code>src/ui/styles/cctv-watch.css</code>. The replay message and fixture values illustrate the proposed assertions. This work item adds no screen, live feed or external dispatch.</figcaption></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 420 430" role="img" aria-label="Run the simulated observation against the supplied state. Resolve the incident and its existing reviews. Does a matching dispatch exist? Yes: reuse the original job without approval or transport and verify unchanged records. No: record a separate approval, send one mock dispatch and verify the ordered audit trail. Verify evidence-based closure and return state for replay."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M210 49V69"/><path d="M210 118V138"/><path d="M210 187V204H102V229"/><path d="M210 187V204H318V229"/><path d="M102 287V309"/><path d="M318 287V309"/><path d="M102 357V371H210V384"/><path d="M318 357V371H210V384"/></g><text x="82" y="220">Yes</text><text x="338" y="220">No</text><g><title>Supply the College Station observation, runtime and state</title><rect x="72" y="1" width="276" height="48" rx="9"/><text x="210" y="21"><tspan x="210">Practice observation</tspan><tspan x="210" dy="17">Shared runtime and state</tspan></text></g><g><title>Resolve the incident and apply only missing reviews</title><rect x="72" y="70" width="276" height="48" rx="9"/><text x="210" y="90"><tspan x="210">Resolve incident</tspan><tspan x="210" dy="17">Acknowledge and confirm once</tspan></text></g><g><title>Does the dispatch key identify a job for this incident?</title><rect x="72" y="139" width="276" height="48" rx="9"/><text x="210" y="159"><tspan x="210">Matching dispatch already</tspan><tspan x="210" dy="17">recorded for this incident?</tspan></text></g><g><title>Reuse the original dispatch without a new approval or adapter call</title><rect x="3" y="230" width="198" height="57" rx="9"/><text x="102" y="249"><tspan x="102">Reuse original job</tspan><tspan x="102" dy="16">Skip approval</tspan><tspan x="102" dy="16">Zero adapter calls</tspan></text></g><g><title>Record a separate approval and create one mock dispatch</title><rect x="219" y="230" width="198" height="57" rx="9"/><text x="318" y="249"><tspan x="318">Record approval</tspan><tspan x="318" dy="16">Send one mock job</tspan><tspan x="318" dy="16">Retain approval ID</tspan></text></g><g><title>Compare the replay state and audit trail with the first-run snapshots</title><rect x="3" y="310" width="198" height="47" rx="9"/><text x="102" y="330"><tspan x="102">Assert unchanged state</tspan><tspan x="102" dy="17">and audit history</tspan></text></g><g><title>Verify two ordered reviews and a separate approved dispatch event</title><rect x="219" y="310" width="198" height="47" rx="9"/><text x="318" y="330"><tspan x="318">Verify two reviews and</tspan><tspan x="318" dy="17">one dispatch audit</tspan></text></g><g><title>Verify closure evidence and retain the returned state for the next invocation</title><rect x="72" y="385" width="276" height="43" rx="9"/><text x="210" y="402"><tspan x="210">Verify closure evidence</tspan><tspan x="210" dy="17">Return state for replay</tspan></text></g></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>src/pipelineWatch/testing/practiceRun.test.mjs</code></td><td>Strengthen the audit and replay tests. Check the confirmation event, approval attribution, original job identity, unchanged state and absence of repeat approvals or audit writes. Preserve the existing closure regression test.</td></tr><tr><td><code>server/pipelineWatch/incidents/practiceResponse.js</code></td><td>Retain the existing state and reuse contract. Resolve the correct incident, guard dispatch ownership and pass the recorded operator and reason into the mock adapter.</td></tr><tr><td><code>server/pipelineWatch/incidents/practiceReview.js</code></td><td>Read-only dependency. Reuse its observation-key lookup and existing confirmation guard to prevent duplicate decisions.</td></tr><tr><td><code>server/pipelineWatch/runtime.js</code></td><td>Read-only dependency. Share one runtime across both invocations so the test observes every audit write.</td></tr><tr><td><code>src/pipelineWatch/contracts/incident.js</code></td><td>Read-only reference for ordered review transitions and the incident-scoped <code>review_applied</code> audit event.</td></tr><tr><td><code>src/pipelineWatch/contracts/dispatch.js</code></td><td>Read-only reference for approval validation and the job-scoped <code>dispatch_created</code> audit event.</td></tr><tr><td><code>src/pipelineWatch/incidents/response.js</code></td><td>Read-only dependency. Inspect the approval store, recorded approver and evidence-based closure through the existing response API.</td></tr><tr><td><code>server/pipelineWatch/integrations/dispatchSend.js</code></td><td>Read-only dependency. Preserve the outbound job’s approval reference and distinguish its ID from the mock adapter’s job ID.</td></tr><tr><td><code>data/pipeline-fixtures/dispatch/mockDispatch.js</code></td><td>Read-only dependency. Exercise the existing mock transport and its operator, reason and idempotency inputs without contacting an external service.</td></tr></tbody></table></section></main></body></html>

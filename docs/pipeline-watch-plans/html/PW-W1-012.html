@@ -1,5 +1,11 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verify the full practice run</title><style>:root {
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verify the full practice run</title>
+<style>
+:root {
   --bg-dark: #0a0a0f;
   --glass-bg: rgba(12, 12, 20, 0.72);
   --glass-border: rgba(255, 255, 255, 0.08);
@@ -10,7 +16,6 @@
   --text-primary: #e8eaed;
   --text-secondary: rgba(232, 234, 237, 0.5);
   --text-dim: rgba(232, 234, 237, 0.3);
-  /* Opaque surface for browser-painted menus, which cannot use --glass-bg. */
   --menu-bg: #12121c;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -26,31 +31,49 @@
   --display-panel-expanded-width: 272px;
   --cockpit-radio-collapsed-width: 148px;
   --cockpit-radio-expanded-width: 232px;
-}* { box-sizing: border-box; }
+}
+* { box-sizing: border-box; }
 body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
 main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
 main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
 main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
 h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
 main > section > h2 { margin: 0 0 12px; font-size: 21px; }
-a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
-p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
-.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
-code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+a { color: #85eaff; }
+nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; }
+ol, ul { padding-left: 1.5em; }
+li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); }
+small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
 th:first-child { width: 45%; }
 [data-section="blast-radius"] td:first-child > code {
-  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
-  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+  display: inline-block;
+  max-width: 100%;
+  padding: .24em .65em;
+  background: var(--accent-dim);
+  border: 1px solid #327b90;
+  border-radius: .75em;
+  color: #a4efff;
+  font-size: .875rem;
+  line-height: 1.45;
 }
 figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
-.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.map-panel { background: #101721; padding: 15px; }
+figure .panel-title { color: #a9bec9; }
 .proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
 figcaption, aside { margin-top: 8px; font-size: 14px; }
 svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
 svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
-svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
-@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+svg rect { fill: #19232d; stroke: #64798a; }
+.edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) {
+  figure .cctv-watch-summary { flex-wrap: wrap; }
+  th, td { font-size: 14px; }
+}
 figure .cctv-watch-detail { display: block; }
 .cctv-watch-module {
   display: grid;
@@ -62,13 +85,8 @@ figure .cctv-watch-detail { display: block; }
     linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     #06080d;
-  background-size:
-    auto,
-    36px 36px,
-    36px 36px,
-    auto;
+  background-size: auto, 36px 36px, 36px 36px, auto;
 }
-
 .cctv-watch-header,
 .cctv-watch-detail,
 .cctv-watch-list-panel {
@@ -80,7 +98,6 @@ figure .cctv-watch-detail { display: block; }
     0 18px 48px rgba(0, 0, 0, 0.36),
     0 1px 0 rgba(255, 255, 255, 0.06) inset;
 }
-
 .cctv-watch-header {
   display: flex;
   align-items: center;
@@ -88,7 +105,6 @@ figure .cctv-watch-detail { display: block; }
   gap: 12px;
   padding: 12px 14px;
 }
-
 .cctv-watch-header span,
 .cctv-watch-kicker,
 .cctv-watch-list-status {
@@ -96,18 +112,13 @@ figure .cctv-watch-detail { display: block; }
   font: 700 10px var(--font-mono);
   letter-spacing: 1.8px;
 }
-
 .cctv-watch-header h2,
 .cctv-watch-detail h3 {
   margin-top: 4px;
   font-family: var(--font-mono);
   letter-spacing: 1px;
 }
-
-.cctv-watch-header h2 {
-  font-size: 18px;
-}
-
+.cctv-watch-header h2 { font-size: 18px; }
 .cctv-watch-header button,
 .cctv-watch-detail button {
   border: 1px solid rgba(0, 212, 255, 0.34);
@@ -118,19 +129,14 @@ figure .cctv-watch-detail { display: block; }
   letter-spacing: 1.2px;
   padding: 9px 12px;
 }
-
 .cctv-watch-header button:disabled,
-.cctv-watch-detail button:disabled {
-  opacity: 0.45;
-}
-
+.cctv-watch-detail button:disabled { opacity: 0.45; }
 .cctv-watch-grid {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.5fr);
   gap: 12px;
 }
-
 .cctv-watch-list-panel {
   min-width: 0;
   padding: 12px;
@@ -138,19 +144,16 @@ figure .cctv-watch-detail { display: block; }
   align-content: start;
   gap: 10px;
 }
-
 .cctv-watch-selector {
   position: relative;
   display: grid;
   gap: 7px;
 }
-
 .cctv-watch-selector span {
   color: var(--text-secondary);
   font: 700 10px var(--font-mono);
   letter-spacing: 1.4px;
 }
-
 .cctv-watch-selector input {
   width: 100%;
   min-width: 0;
@@ -161,11 +164,7 @@ figure .cctv-watch-detail { display: block; }
   font: 600 12px var(--font-sans);
   padding: 10px;
 }
-
-.cctv-watch-selector input::placeholder {
-  color: var(--text-dim);
-}
-
+.cctv-watch-selector input::placeholder { color: var(--text-dim); }
 .cctv-watch-options {
   position: absolute;
   top: calc(100% + 6px);
@@ -180,7 +179,6 @@ figure .cctv-watch-detail { display: block; }
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
   padding: 6px;
 }
-
 .cctv-watch-option,
 .cctv-watch-option-empty {
   width: 100%;
@@ -194,29 +192,20 @@ figure .cctv-watch-detail { display: block; }
   padding: 9px;
   text-align: left;
 }
-
 .cctv-watch-option:hover,
-.cctv-watch-option[aria-selected='true'] {
-  background: rgba(0, 212, 255, 0.12);
-}
-
+.cctv-watch-option[aria-selected='true'] { background: rgba(0, 212, 255, 0.12); }
 .cctv-watch-option strong,
 .cctv-watch-option span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.cctv-watch-option strong {
-  font-size: 12px;
-}
-
+.cctv-watch-option strong { font-size: 12px; }
 .cctv-watch-option span,
 .cctv-watch-option-empty {
   color: var(--text-secondary);
   font: 600 10px var(--font-mono);
 }
-
 .cctv-watch-detail {
   min-width: 0;
   min-height: 0;
@@ -224,7 +213,6 @@ figure .cctv-watch-detail { display: block; }
   grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
   overflow: hidden;
 }
-
 .cctv-watch-frame-wrap {
   position: relative;
   min-height: 0;
@@ -233,7 +221,6 @@ figure .cctv-watch-detail { display: block; }
   place-items: center;
   overflow: hidden;
 }
-
 .cctv-watch-frame-wrap::after {
   content: '';
   position: absolute;
@@ -243,20 +230,17 @@ figure .cctv-watch-detail { display: block; }
   background-size: 100% 4px;
   opacity: 0.24;
 }
-
 #cctv-watch-frame,
 #cctv-watch-video {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-
 .cctv-watch-empty {
   color: var(--text-dim);
   font: 700 12px var(--font-mono);
   letter-spacing: 1.8px;
 }
-
 .cctv-watch-detail-body {
   display: flex;
   align-items: center;
@@ -266,35 +250,25 @@ figure .cctv-watch-detail { display: block; }
   border-top: 1px solid var(--glass-border);
   border-bottom: 1px solid var(--glass-border);
 }
-
-.cctv-watch-detail-body > div {
-  min-width: 0;
-}
-
+.cctv-watch-detail-body > div { min-width: 0; }
 .cctv-watch-actions {
   display: flex;
   align-items: center;
   gap: 8px;
   flex: none;
 }
-
 .cctv-watch-detail h3,
 .cctv-watch-detail p {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.cctv-watch-detail h3 {
-  font-size: 15px;
-}
-
+.cctv-watch-detail h3 { font-size: 15px; }
 .cctv-watch-detail p {
   margin-top: 4px;
   color: var(--text-secondary);
   font-size: 12px;
 }
-
 .cctv-watch-report {
   min-height: 0;
   overflow: auto;
@@ -305,7 +279,6 @@ figure .cctv-watch-detail { display: block; }
   font: 500 11px/1.45 var(--font-mono);
   white-space: pre-wrap;
 }
-
 .cctv-watch-analysis {
   min-height: 0;
   overflow: auto;
@@ -314,14 +287,12 @@ figure .cctv-watch-detail { display: block; }
   gap: 10px;
   padding: 12px 14px;
 }
-
 .cctv-watch-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-
 .cctv-watch-summary strong,
 .cctv-watch-summary span,
 #cctv-watch-assessment,
@@ -329,7 +300,6 @@ figure .cctv-watch-detail { display: block; }
 #cctv-watch-history {
   font: 600 11px/1.45 var(--font-mono);
 }
-
 .cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
 .cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
 .cctv-watch-summary strong[data-level='elevated'],
@@ -337,38 +307,225 @@ figure .cctv-watch-detail { display: block; }
 .cctv-watch-summary span,
 #cctv-watch-assessment { color: var(--text-secondary); }
 #cctv-watch-assessment { margin: 0; }
-
 #cctv-watch-events,
 #cctv-watch-detections,
 #cctv-watch-evidence,
 #cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
-
 .cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .cctv-watch-review-actions button { padding: 7px 9px; }
 .cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
 .cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
-
+figure .cctv-watch-detail .proposed {
+  white-space: normal;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+figure .cctv-watch-analysis { overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .cctv-watch-grid {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(160px, 0.7fr) minmax(0, 1fr);
   }
-
   .cctv-watch-detail {
     grid-template-rows: minmax(180px, 1fr) auto minmax(0, 0.8fr);
   }
 }
-</style></head><body><main data-work-item="PW-W1-012" data-stage="1" data-basis="782fc7abbeb82471"><header><a href="index.html#stage-1">All plans</a><p class="meta">PW-W1-012 · Stage 1 · <span data-status>PLANNED</span></p><h1>Verify the full practice run</h1></header><section data-section="description"><h2>Work-item description</h2><p>Prove the whole simulated response with assertions on durable state after each step and after replay.</p><p><strong>Acceptance</strong> The Stage 1 gate below passes in the targeted test and in <code>npm test</code>.</p><p><strong>Depends on</strong> <a href="PW-W1-007.html">PW-W1-007</a>, <a href="PW-W1-011.html">PW-W1-011</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li>Seed the synthetic segment and observation, freeze the clock, then invoke the practice review and response handlers.</li><li>Count dispatches before approval, after approval and after a duplicate; inspect the distinct review and approval audit entries.</li><li>Send field updates with and without evidence, replay the full input against the same state, and compare every record count and final state.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/testing/practiceRun.test.mjs &amp;&amp; npm test</code>.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="cctv-watch-module"><header class="cctv-watch-header">
-        <div>
-          <span>CCTV WATCH</span>
-          <h2>Camera Intelligence</h2>
-        </div>
-        <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
-      </header><div class="cctv-watch-detail"><div class="cctv-watch-analysis"><div class="cctv-watch-summary">
-              <strong id="cctv-watch-threat" data-level="normal"
-                >NO ASSESSMENT</strong
-              >
-              <span id="cctv-watch-review-state"
-                >Select a camera to begin.</span
-              >
-            </div></div></div></div><figcaption>Existing downstream surface in the CCTV Watch panel. App markup from <code>index.html</code>.</figcaption><aside><strong>Example downstream result</strong><p class="proposed"><strong>Practice run · closed</strong><br>One incident, one approval and one mock job survive the second replay.</p></aside></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 420 232" role="img" aria-label="Replay completed scenario. Counts and audit stable? Yes: Pass Stage 1 gate. No: Report failing transition."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M210 48V74"/><path d="M210 123V146H102V180"/><path d="M210 123V146H318V180"/></g><text x="83" y="165">Yes</text><text x="337" y="165">No</text><g><title>Replay completed scenario</title><rect x="111" y="0" width="198" height="48" rx="9"/><text x="210" y="21"><tspan x="210" dy="0">Replay completed</tspan><tspan x="210" dy="15">scenario</tspan></text></g><g><title>Counts and audit stable?</title><rect x="111" y="75" width="198" height="48" rx="9"/><text x="210" y="96"><tspan x="210" dy="0">Counts and audit</tspan><tspan x="210" dy="15">stable?</tspan></text></g><g><title>Pass Stage 1 gate</title><rect x="3" y="181" width="198" height="48" rx="9"/><text x="102" y="210"><tspan x="102" dy="0">Pass Stage 1 gate</tspan></text></g><g><title>Report failing transition</title><rect x="219" y="181" width="198" height="48" rx="9"/><text x="318" y="202"><tspan x="318" dy="0">Report failing</tspan><tspan x="318" dy="15">transition</tspan></text></g></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>src/pipelineWatch/testing/practiceRun.test.mjs</code></td><td>Proposed implementation. Seed the synthetic segment and observation, freeze the clock, then invoke the practice review and response handlers.</td></tr></tbody></table></section></main></body></html>
+</style>
+</head>
+<body>
+<main data-work-item="PW-W1-012" data-stage="1" data-basis="b97201705a1acb56">
+<header>
+<a href="index.html#stage-1">All plans</a>
+<p class="meta">PW-W1-012 · Stage 1 · <span data-status>DONE</span></p>
+<h1>Verify the full practice run</h1>
+</header>
+
+<section data-section="description">
+<h2>Work-item description</h2>
+<p>Exercise the complete headless response workflow for one simulated possible spill on the College Station pipeline segment. Follow the same incident through operator confirmation, separate mock dispatch approval and field closure. The test must demonstrate that confirmation cannot send a dispatch and that a field report cannot close the incident without evidence.</p>
+<p>Use deterministic fixture data and the existing response runner. The rehearsal requires no camera connection, external notification, live dispatch service or rendered console.</p>
+<p><strong>Acceptance</strong> The Stage 1 gate below passes in the targeted test and in the repository-root gate.</p>
+<ul>
+<li>Confirmation alone produces zero dispatch jobs and zero adapter calls.</li>
+<li>Separate operator approval produces exactly one mock dispatch. A repeated approval is refused.</li>
+<li>A field update without closure evidence leaves the incident open. Matching evidence closes the same incident.</li>
+<li>The audit trail distinguishes confirmation from dispatch approval and identifies the responsible operator.</li>
+<li>Replaying identical inputs against the returned state adds no duplicate incidents, dispatches, decisions, approvals or state changes.</li>
+</ul>
+<p><strong>Depends on</strong> <a href="PW-W1-007.html">PW-W1-007</a>, <a href="PW-W1-011.html">PW-W1-011</a></p>
+<aside>The tracker marks this item DONE. It assigns the additional audit-separation and same-state replay assertions to <a href="PW-W1-013.html">PW-W1-013</a>, currently in review. Keep those assertions in the shared test suite and distinguish their QA status from this item's completion.</aside>
+</section>
+
+<section data-section="steps">
+<h2>Proposed execution steps</h2>
+<ol>
+<li><strong>Arrange one deterministic observation.</strong> Use <code>node:test</code> and <code>node:assert/strict</code> in <code>practiceRun.test.mjs</code>. Supply observation <code>obs-stage1-001</code> on <code>seg-college-station-001</code> with label <code>possible_spill</code>, fixed timestamps, a named operator and field actor, separate review and approval reasons, and a fixture-backed field photograph with ID <code>evidence-stage1-001</code>.</li>
+<li><strong>Exercise the existing response composition.</strong> Call <code>runPracticeResponse()</code> with the fixture and deterministic review, approval and field-update times. Use its real review, approval, sender and closure boundaries with the mock dispatch adapter. Assert that <code>boundary.mode</code> is <code>headless</code> and the transport reports no external dispatch.</li>
+<li><strong>Check the confirmation boundary.</strong> Inspect <code>afterConfirmation</code> before evaluating approval. Require incident state <code>confirmed</code>, an empty jobs array, a null approval and zero adapter calls. A premature send must fail the test even if the final job count is one.</li>
+<li><strong>Check explicit approval and repeated submission.</strong> Require one job and one adapter call in <code>afterApproval</code>. Verify that <code>secondApproval</code> is false and that the total adapter call count remains one through the end of the run.</li>
+<li><strong>Exercise both closure outcomes.</strong> Assert that <code>withoutEvidence.closed</code> is false and its explanation identifies the missing closure evidence reference. Then require <code>withEvidence.closed</code> to be true, the returned evidence ID to match the supplied photograph and the final incident to retain the approved incident ID with <code>responseState</code> equal to <code>closed</code>. Supply the evidence fixture to the runner throughout because it validates the fixture before attempting either field update.</li>
+<li><strong>Preserve the remaining Stage 1 checks.</strong> Run the companion audit and replay cases from PW-W1-013 alongside the original rehearsal. Inspect the runtime audit store for ordered acknowledgement and confirmation events followed by one dispatch creation. Repeat the input with the same runtime and <code>first.state</code>, then check incident and job identity, unchanged review decisions and audit count, dispatch reuse and zero additional adapter calls. Keep runner changes under the follow-up item's ownership.</li>
+<li><strong>Verify from the repository root.</strong> Run <code>node --test src/pipelineWatch/testing/practiceRun.test.mjs &amp;&amp; npm test</code>. Require both commands to exit successfully and investigate any failed assertion before accepting the gate. Record the targeted and repository-wide results separately.</li>
+</ol>
+</section>
+
+<section data-section="wireframe">
+<h2>Application wireframe</h2>
+<figure>
+<div class="cctv-watch-module">
+<header class="cctv-watch-header">
+  <div>
+    <span>CCTV WATCH</span>
+    <h2>Camera Intelligence</h2>
+  </div>
+  <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
+</header>
+<div class="cctv-watch-detail">
+  <p class="proposed"><strong>Practice run · College Station</strong><br>Simulated possible spill on segment 001. One mock dispatch approved. Field evidence received. No external dispatch sent.</p>
+  <div class="cctv-watch-analysis">
+    <div class="cctv-watch-summary">
+      <strong id="cctv-watch-threat" data-level="normal">INCIDENT CLOSED</strong>
+      <span id="cctv-watch-review-state">Confirmed by operator-stage1</span>
+    </div>
+    <p id="cctv-watch-assessment">Closure evidence verified · evidence-stage1-001</p>
+    <h4>RESPONSE HISTORY · UTC</h4>
+    <ol id="cctv-watch-history">
+      <li>18:00:10 · Possible spill observed.</li>
+      <li>18:01:00 · Operator confirmed the incident. No dispatch sent.</li>
+      <li>18:02:00 · Operator separately approved one mock dispatch.</li>
+      <li>18:06:00 · Field update lacked evidence. Incident remained open.</li>
+      <li>18:06:00 · Field photograph supplied. Incident closed.</li>
+    </ol>
+    <h4>FIELD EVIDENCE</h4>
+    <pre class="cctv-watch-report">field-stage1
+fixture://college-station/field-stage1-001.jpg
+Captured 2026-12-26 18:05:00 UTC</pre>
+  </div>
+</div>
+</div>
+<figcaption>Illustrative downstream presentation of the expected rehearsal result. The header, detail, analysis, summary and history markup come from <code>index.html</code>, with application styles from <code>src/ui/styles/cctv-watch.css</code>. The practice run executes headlessly. This item adds no panel, controls or browser dependency.</figcaption>
+</figure>
+</section>
+
+<section data-section="flow">
+<h2>Feature flowchart</h2>
+<svg viewBox="0 0 460 654" role="img" aria-label="Replay one simulated possible spill. Confirm without dispatch. Separate approval permits one mock dispatch. Missing evidence keeps the incident open. Matching evidence closes the same incident. Verify separate audit events and replay without duplicates.">
+<defs>
+  <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+    <path fill="#00d4ff" d="M0 0L10 5L0 10Z"/>
+  </marker>
+</defs>
+<g class="edges" marker-end="url(#tip)">
+  <path d="M230 50V76"/>
+  <path d="M230 128V154"/>
+  <path d="M230 206V222H110V248"/>
+  <path d="M230 206V222H350V248"/>
+  <path d="M110 300V322H230V344"/>
+  <path d="M230 396V414H110V442"/>
+  <path d="M230 396V414H350V442"/>
+  <path d="M110 494V520H230V540"/>
+  <path d="M350 494V507H449V370H344"/>
+  <path d="M230 592V610"/>
+</g>
+<g>
+  <title>Replay one pre-labelled College Station observation</title>
+  <rect x="95" y="2" width="270" height="48" rx="9"/>
+  <text x="230" y="22"><tspan x="230">One simulated possible spill</tspan><tspan x="230" dy="17">One incident</tspan></text>
+</g>
+<g>
+  <title>Confirmation must leave the adapter untouched</title>
+  <rect x="95" y="76" width="270" height="52" rx="9"/>
+  <text x="230" y="97"><tspan x="230">Operator confirms</tspan><tspan x="230" dy="18">0 jobs · 0 adapter calls</tspan></text>
+</g>
+<g>
+  <title>Has a separate dispatch approval been recorded?</title>
+  <rect x="95" y="154" width="270" height="52" rx="9"/>
+  <text x="230" y="175"><tspan x="230">Separate dispatch approval</tspan><tspan x="230" dy="18">recorded?</tspan></text>
+</g>
+<text x="90" y="239">Yes</text>
+<text x="370" y="239">No</text>
+<g>
+  <title>Send one mock dispatch and reject a second approval</title>
+  <rect x="5" y="248" width="210" height="52" rx="9"/>
+  <text x="110" y="269"><tspan x="110">1 mock dispatch</tspan><tspan x="110" dy="18">Repeat approval refused</tspan></text>
+</g>
+<g>
+  <title>Remain confirmed without sending a dispatch</title>
+  <rect x="245" y="248" width="210" height="52" rx="9"/>
+  <text x="350" y="269"><tspan x="350">Remain confirmed</tspan><tspan x="350" dy="18">No dispatch</tspan></text>
+</g>
+<g>
+  <title>Does the field update contain matching closure evidence?</title>
+  <rect x="116" y="344" width="228" height="52" rx="9"/>
+  <text x="230" y="365"><tspan x="230">Matching field evidence</tspan><tspan x="230" dy="18">supplied?</tspan></text>
+</g>
+<text x="90" y="432">Yes</text>
+<text x="370" y="432">No</text>
+<g>
+  <title>Close the original incident and retain the evidence reference</title>
+  <rect x="5" y="442" width="210" height="52" rx="9"/>
+  <text x="110" y="463"><tspan x="110">Close same incident</tspan><tspan x="110" dy="18">Retain evidence ID</tspan></text>
+</g>
+<g>
+  <title>Keep the incident open and retry with the matching field photograph</title>
+  <rect x="245" y="442" width="195" height="52" rx="9"/>
+  <text x="342" y="463"><tspan x="342">Keep incident open</tspan><tspan x="342" dy="18">Retry with evidence</tspan></text>
+</g>
+<g>
+  <title>Inspect separate confirmation and approval records, then replay against the returned state</title>
+  <rect x="77" y="540" width="306" height="52" rx="9"/>
+  <text x="230" y="561"><tspan x="230">Check separate audit events</tspan><tspan x="230" dy="18">Replay against the same state</tspan></text>
+</g>
+<g>
+  <title>Expected Stage 1 result with no duplicate records or additional sends</title>
+  <rect x="47" y="610" width="366" height="42" rx="9" style="stroke:#91d7a3"/>
+  <text x="230" y="636" style="fill:#91d7a3">1 closed incident · 1 job · 0 duplicates</text>
+</g>
+</svg>
+</section>
+
+<section data-section="blast-radius">
+<h2>Blast radius</h2>
+<table>
+<thead>
+<tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/pipelineWatch/testing/practiceRun.test.mjs</code></td>
+<td>Primary test scope. Exercise the fixed College Station scenario and verify confirmation, separate approval, repeated submission, evidence-gated closure and mock-only transport. Preserve the companion audit and replay cases.</td>
+</tr>
+<tr>
+<td><code>src/pipelineWatch/testing/replay.js</code></td>
+<td>Read-only dependency from PW-W1-007. Follow its deterministic fixture-time conventions. Keep source-event ordering separate from the same-state response replay check.</td>
+</tr>
+<tr>
+<td><code>server/pipelineWatch/incidents/practiceResponse.js</code></td>
+<td>Read-only composition from PW-W1-011. Consume its confirmation and approval snapshots, field-update outcomes, adapter count and returned state. Runner changes for replay belong to PW-W1-013.</td>
+</tr>
+<tr>
+<td><code>server/pipelineWatch/runtime.js</code></td>
+<td>Read-only dependency. Supply an isolated runtime for audit assertions and reuse it across both executions of the replay case.</td>
+</tr>
+<tr>
+<td><code>data/pipeline-fixtures/dispatch/mockDispatch.js</code></td>
+<td>Read-only fixture dependency. Exercise the existing mock adapter through the response runner without contacting a dispatch provider.</td>
+</tr>
+<tr>
+<td><code>src/pipelineWatch/incidents/response.js</code></td>
+<td>Read-only application dependency. Exercise approval submission and field-evidence validation through the existing response panel contract.</td>
+</tr>
+<tr>
+<td><code>index.html</code></td>
+<td>Wireframe reference only. Reuse the existing CCTV Watch structure to illustrate the downstream incident outcome.</td>
+</tr>
+<tr>
+<td><code>src/ui/styles/cctv-watch.css</code></td>
+<td>Wireframe reference only. Retain the application's visual treatment without introducing production styling changes.</td>
+</tr>
+</tbody>
+</table>
+</section>
+</main>
+</body>
+</html>

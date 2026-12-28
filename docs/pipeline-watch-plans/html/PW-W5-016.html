@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add mobile-friendly response and closure view</title><style>
+:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; }
+nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; }
+ol, ul { padding-left: 1.5em; }
+li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); }
+small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; }
+figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; }
+.edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+.world-overlay-pinned-list {
+  position: fixed;
+  top: 268px;
+  right: 24px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  width: min(276px, calc(100vw - 48px));
+  max-height: min(calc(100vh - 268px - 300px), 420px);
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  border-radius: 12px;
+  background: rgba(8, 12, 20, 0.94);
+  color: #e8eaed;
+  font: 500 11px/1.5 var(--font-mono);
+  overflow: hidden;
+}
+.pinned-list-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid rgba(0, 212, 255, 0.22);
+  background: transparent;
+  color: #7fb6c8;
+  font: inherit;
+  letter-spacing: 0.16em;
+  font-size: 9.5px;
+  text-align: left;
+}
+.pinned-list-title { flex: 1 1 auto; }
+.pinned-list-count { color: #e8eaed; }
+.pinned-list-rows { display: flex; flex-direction: column; overflow-y: auto; }
+.pinned-row { border-bottom: 1px solid rgba(0, 212, 255, 0.12); }
+.pinned-row:last-child { border-bottom: 0; }
+.pinned-row-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.pinned-row-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #00d4ff;
+}
+.pinned-row-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pinned-row-title { color: #eef6f9; font-size: 11px; }
+.pinned-row-detail { color: #93a9b4; font-size: 10px; }
+.pinned-row-form { display: flex; flex-direction: column; gap: 6px; padding: 2px 12px 11px 27px; }
+.pinned-row-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #93a9b4;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pinned-row-field input {
+  padding: 5px 7px;
+  border: 1px solid rgba(0, 212, 255, 0.28);
+  border-radius: 6px;
+  background: rgba(3, 8, 14, 0.9);
+  color: #e8eaed;
+  font: 500 11px/1.4 var(--font-mono);
+}
+.pinned-row-submit {
+  align-self: flex-start;
+  padding: 5px 10px;
+  border: 1px solid rgba(0, 212, 255, 0.44);
+  border-radius: 6px;
+  background: rgba(0, 212, 255, 0.12);
+  color: #d9f6ff;
+  font: 600 10px/1.4 var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.phone-preview {
+  max-width: 390px;
+  margin: auto;
+  padding: 12px;
+  border: 1px solid #354859;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.14), transparent 30%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    #06080d;
+  background-size: auto, 36px 36px, 36px 36px, auto;
+}
+.phone-preview .world-overlay-pinned-list {
+  position: static;
+  width: 100%;
+  max-height: none;
+  overflow-wrap: anywhere;
+}
+.phone-preview .pinned-row-main { min-height: 44px; padding: 14px 12px; }
+.phone-preview .pinned-row-title { font-size: 14px; }
+.phone-preview .pinned-row-detail { font-size: 12px; color: #b3c6d0; }
+.phone-preview .pinned-row-field { font-size: 11px; color: #b3c6d0; }
+.phone-preview .pinned-row-form { padding: 4px 14px 16px; gap: 12px; }
+.phone-preview .pinned-row-field input {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+  padding: 8px;
+}
+.phone-preview .pinned-row-submit {
+  width: 100%;
+  min-height: 44px;
+  font-size: 13px;
+  padding: 10px;
+}
+.phone-preview .proposed { margin: 0 14px 12px; font-size: 12px; }
+.phone-preview .state { color: #f0d36d; }
+.phone-preview .recorded { color: #91d7a3; }
+.preview-label { display: block; margin: 16px auto 6px; max-width: 390px; }
+</style></head><body><main data-work-item="PW-W5-016" data-stage="3" data-basis="9c4db71ae86b05c2"><header><a href="index.html#stage-3">All plans</a><p class="meta">PW-W5-016 · Stage 3 · <span data-status>DONE</span></p><h1>Add mobile-friendly response and closure view</h1></header><section data-section="description"><h2>Work-item description</h2><p>Give an operator one touch-friendly incident card for reviewing the incident timeline, recording dispatch approval and submitting field closure evidence. Extend the existing mobile response view so every action is reachable from the pinned card, including the field update currently exposed through <code>recordFieldUpdate()</code>.</p><p>This delivers the mobile response view in PRD §11, Milestone 2. Preserve the separate decisions in PW-DISP-01, the dispatch timeline in PW-DISP-02 and the evidence requirement in PW-DISP-05. Reviewing an incident leaves approval unchanged. An external closed status leaves the incident open until a valid field update arrives.</p><p><strong>Acceptance</strong> An operator can review, approve dispatch, and record field closure from a phone-sized viewport without desktop-only controls.</p><p><strong>Depends on</strong> <a href="PW-W5-011.html">PW-W5-011</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li><strong>Compose the existing response panel.</strong> Retain <code>createMobileResponseView()</code>, its injected overlay host, evidence registry and clock. Validate a positive finite viewport width and use the existing inclusive 600 px breakpoint. Connect incident selection through the queue’s <code>onOpen</code> callback. Pass the selected incident, reviews, matching jobs and existing closure to the same response instance so reopening preserves recorded approvals.</li><li><strong>Keep the incident in one card.</strong> Publish one protected, pinned entry on <code>RESPONSE_LAYER_ID</code> with collision capacity one. Show the incident ID, review decision, approver, dispatch state, latest external status and closure state in a vertically scrollable layout. Keep the complete timeline reachable within the expanded row even when the default pinned-row detail limit truncates the summary. Avoid requiring a map gesture, hover, keyboard shortcut or separate route-details panel.</li><li><strong>Expose explicit dispatch approval.</strong> Reuse the response panel’s labeled approver and reason fields and its submit handler. Preserve refusal messages for missing values, invalid operator identity and duplicate approval. Keep entered values available for correction. After acceptance, display the recorded approval and await the dispatch job supplied by the existing workflow. Approval alone must never mark an incident dispatched.</li><li><strong>Provide a field update form.</strong> For a dispatched incident, replace the approval action with a labeled field operator and evidence reference form. Bind the update to the open incident and its matching job. Offer a labeled job choice if several jobs qualify. Supply the update timestamp through the existing clock and call <code>response.recordFieldUpdate()</code>. Resolve evidence through the supplied registry and delegate validation to <code>recordFieldClosure()</code>. Show the returned evidence ID on success.</li><li><strong>Handle rejected and repeated updates.</strong> Keep the incident open and explain missing evidence, unresolved references, mismatched jobs or invalid timestamps. A status callback alone cannot complete closure. Preserve an existing closure when the card reopens, prevent repeated submission and discard stale form actions after changing incidents. Refresh the mobile entry and timeline together after each action so the base panel’s render cannot replace the phone controls.</li><li><strong>Adapt the pinned list for touch.</strong> At narrow widths, use the available viewport height and safe-area spacing, allow long identifiers to wrap and give controls at least 44 px of height. Keep the active input and submit button reachable when the software keyboard opens. Scope these changes to the mobile response presentation and preserve desktop positioning.</li><li><strong>Exercise the complete path.</strong> Test 320, 390, 600 and 601 px widths, invalid widths, review without approval, duplicate taps, rejected closure and successful evidence-backed closure. In the real overlay test, enter values and activate both rendered submit buttons. Confirm one response entry remains visible after every render. At a phone-sized browser viewport, check vertical scrolling, focus visibility, long references and rotation without horizontal overflow.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/testing/mobile.test.mjs src/overlays/worldOverlay.test.mjs</code>.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><small class="preview-label">390 px viewport · 1. Review and approve</small><div class="phone-preview"><div class="world-overlay-pinned-list" aria-label="Pinned cards"><header class="pinned-list-header"><span class="pinned-list-title">PINNED</span><span class="pinned-list-count">1</span></header><div class="pinned-list-rows"><div class="pinned-row"><button class="pinned-row-main" type="button" disabled aria-expanded="true"><span class="pinned-row-dot"></span><span class="pinned-row-body"><span class="pinned-row-title">Mobile dispatch response · INC-042</span><span class="pinned-row-detail">Review · Confirmed by operator-1</span><span class="pinned-row-detail">14:06 UTC · High severity</span><span class="pinned-row-detail state">Approval · None recorded</span><span class="pinned-row-detail">Dispatch · Awaiting approval</span><span class="pinned-row-detail">Closure · Open</span></span></button><div class="pinned-row-form"><label class="pinned-row-field">Approver<input type="text" name="approver" value="operator-2" readonly></label><label class="pinned-row-field">Approval reason<input type="text" name="reason" value="Leak confirmed at valve 12" readonly></label><button class="pinned-row-submit" type="button" disabled>Approve dispatch</button></div></div></div></div></div><small class="preview-label">Same card · 2. Record field closure</small><div class="phone-preview"><div class="world-overlay-pinned-list" aria-label="Pinned cards"><header class="pinned-list-header"><span class="pinned-list-title">PINNED</span><span class="pinned-list-count">1</span></header><div class="pinned-list-rows"><div class="pinned-row"><button class="pinned-row-main" type="button" disabled aria-expanded="true"><span class="pinned-row-dot"></span><span class="pinned-row-body"><span class="pinned-row-title">Mobile dispatch response · INC-042</span><span class="pinned-row-detail">Review · Confirmed by operator-1</span><span class="pinned-row-detail recorded">Approved · operator-2 at 14:08 UTC</span><span class="pinned-row-detail">Dispatch job · JOB-042</span><span class="pinned-row-detail">Last external status · Closed</span><span class="pinned-row-detail state">Incident · Open</span></span></button><div class="proposed"><strong>Field evidence required</strong><br>The dispatch team reported completion. Attach the field evidence reference to close this incident.</div><div class="pinned-row-form"><label class="pinned-row-field">Field operator<input type="text" name="actor" value="field-1" readonly></label><label class="pinned-row-field">Evidence reference<input type="text" name="evidenceId" value="field-photo-042" readonly></label><button class="pinned-row-submit" type="button" disabled>Record field closure</button></div></div></div></div></div><small class="preview-label">Same card · 3. Closure accepted</small><div class="phone-preview"><div class="world-overlay-pinned-list" aria-label="Pinned cards"><header class="pinned-list-header"><span class="pinned-list-title">PINNED</span><span class="pinned-list-count">1</span></header><div class="pinned-list-rows"><div class="pinned-row"><button class="pinned-row-main" type="button" disabled><span class="pinned-row-dot"></span><span class="pinned-row-body"><span class="pinned-row-title">Mobile dispatch response · INC-042</span><span class="pinned-row-detail recorded">Closed with field evidence</span><span class="pinned-row-detail">Evidence · field-photo-042</span><span class="pinned-row-detail">Job · JOB-042</span></span></button></div></div></div></div><figcaption>Three successive states of one pinned incident card. The application’s row and form markup comes from <code>src/pipelineWatch/map/pinnedList.js</code>, with styles from <code>src/ui/styles/foundation.css</code> and timeline content from <code>src/pipelineWatch/incidents/response.js</code>. The proposed phone layout exposes field closure directly in the card. The final state illustrates the downstream result of an accepted field evidence update. All example values are illustrative.</figcaption></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 440 574" role="img" aria-label="Open an incident and review its timeline. If approval is missing, request explicit dispatch approval. Once dispatched, collect the field update. Valid matching evidence closes the incident. Invalid evidence keeps it open for correction."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M220 50V76"/><path d="M220 126V151H110V177"/><path d="M220 126V151H330V177"/><path d="M110 235V259H220V279"/><path d="M330 235V259H220V279"/><path d="M220 331V358"/><path d="M220 410V436H110V465"/><path d="M220 410V436H330V465"/><path d="M330 525V555H431V305H362"/></g><g><title>Open the selected incident and review its timeline</title><rect x="78" y="2" width="284" height="48" rx="9"/><text x="220" y="22"><tspan x="220">Open incident on phone</tspan><tspan x="220" dy="18">Review the timeline</tspan></text></g><g><title>Has dispatch approval been recorded?</title><rect x="78" y="77" width="284" height="49" rx="9"/><text x="220" y="106">Approval recorded?</text></g><text x="88" y="166">No</text><text x="350" y="166">Yes</text><g><title>Collect a separate approval and wait for dispatch</title><rect x="10" y="178" width="200" height="57" rx="9"/><text x="110" y="201"><tspan x="110">Approve dispatch</tspan><tspan x="110" dy="18">Await matching job</tspan></text></g><g><title>Use the recorded approval and wait for a dispatched incident</title><rect x="230" y="178" width="200" height="57" rx="9"/><text x="330" y="201"><tspan x="330">Show approval</tspan><tspan x="330" dy="18">Await matching job</tspan></text></g><g><title>Submit a field update for the dispatched incident</title><rect x="78" y="280" width="284" height="51" rx="9"/><text x="220" y="301"><tspan x="220">Dispatched · Enter field actor</tspan><tspan x="220" dy="18">and evidence reference</tspan></text></g><g><title>Does the field closure validator accept the update?</title><rect x="78" y="359" width="284" height="51" rx="9"/><text x="220" y="380"><tspan x="220">Matching job and valid</tspan><tspan x="220" dy="18">field evidence accepted?</tspan></text></g><text x="90" y="453">Yes</text><text x="349" y="453">No</text><g><title>Display the accepted closure evidence</title><rect x="10" y="466" width="200" height="59" rx="9"/><text x="110" y="490"><tspan x="110">Close incident</tspan><tspan x="110" dy="18">Show evidence ID</tspan></text></g><g><title>Keep the incident open and explain how to correct the update</title><rect x="230" y="466" width="190" height="59" rx="9"/><text x="325" y="490"><tspan x="325">Keep incident open</tspan><tspan x="325" dy="18">Show refusal reason</tspan></text></g><text x="375" y="549">Retry</text></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>src/pipelineWatch/incidents/mobile.js</code></td><td>Extend the existing mobile composition with state-dependent approval and closure forms, stable incident identity, inline validation feedback and synchronized overlay updates.</td></tr><tr><td><code>src/pipelineWatch/incidents/response.js</code></td><td>Reuse the PW-W5-011 approval store, timeline and field update handler. Expose structured response state or refusal details where required to render the mobile card without parsing display strings.</td></tr><tr><td><code>src/pipelineWatch/incidents/queue.js</code></td><td>Reuse the existing incident selection callback to open the response view. Preserve queue ordering, conflict indicators and selection behavior.</td></tr><tr><td><code>src/pipelineWatch/map/pinnedList.js</code></td><td>Support the expanded mobile response timeline and its active form in one row. Preserve the existing detail limit for unrelated pinned cards.</td></tr><tr><td><code>src/overlays/worldOverlay.js</code></td><td>Carry the mobile presentation and form state through entry normalization and pinned-row publication. Keep the accessible action list synchronized and prevent duplicate response controls.</td></tr><tr><td><code>src/ui/styles/foundation.css</code></td><td>Scope responsive sizing, vertical scrolling, wrapping, input spacing and touch targets to the mobile response card.</td></tr><tr><td><code>server/pipelineWatch/integrations/fieldClosure.js</code></td><td>Read-only dependency owned by PW-W6-007. Retain its dispatched-incident, matching-job, actor, timestamp and evidence validation.</td></tr><tr><td><code>src/pipelineWatch/testing/mobile.test.mjs</code></td><td>Extend existing mobile tests with breakpoint boundaries, invalid inputs, approval refusal, incident switching, closure rejection and successful retry.</td></tr><tr><td><code>src/overlays/worldOverlay.test.mjs</code></td><td>Extend the real overlay test to submit closure through rendered controls and verify that the mobile form remains reachable after approval, dispatch updates and validation errors.</td></tr></tbody></table></section></main></body></html>

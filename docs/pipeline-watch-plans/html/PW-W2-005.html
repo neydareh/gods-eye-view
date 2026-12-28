@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Design the secure credential boundary for edge sites</title><style>:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.cctv-watch-module {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.14), transparent 30%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    #06080d;
+  background-size:
+    auto,
+    36px 36px,
+    36px 36px,
+    auto;
+}
+
+.cctv-watch-header,
+.cctv-watch-detail,
+.cctv-watch-list-panel {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--panel-radius);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.36),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.cctv-watch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-header span,
+.cctv-watch-kicker,
+.cctv-watch-list-status {
+  color: var(--accent);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-header h2,
+.cctv-watch-detail h3 {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  letter-spacing: 1px;
+}
+
+.cctv-watch-header h2 {
+  font-size: 18px;
+}
+
+.cctv-watch-header button,
+.cctv-watch-detail button {
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  border-radius: var(--btn-radius);
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--text-primary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.2px;
+  padding: 9px 12px;
+}
+
+.cctv-watch-header button:disabled,
+.cctv-watch-detail button:disabled {
+  opacity: 0.45;
+}
+
+.cctv-watch-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.5fr);
+  gap: 12px;
+}
+
+.cctv-watch-list-panel {
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.cctv-watch-selector {
+  position: relative;
+  display: grid;
+  gap: 7px;
+}
+
+.cctv-watch-selector span {
+  color: var(--text-secondary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.4px;
+}
+
+.cctv-watch-selector input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font: 600 12px var(--font-sans);
+  padding: 10px;
+}
+
+.cctv-watch-selector input::placeholder {
+  color: var(--text-dim);
+}
+
+.cctv-watch-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: min(340px, 46vh);
+  overflow: auto;
+  border: 1px solid rgba(0, 212, 255, 0.24);
+  border-radius: 12px;
+  background: rgba(10, 12, 18, 0.96);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
+  padding: 6px;
+}
+
+.cctv-watch-option,
+.cctv-watch-option-empty {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  display: grid;
+  gap: 3px;
+  padding: 9px;
+  text-align: left;
+}
+
+.cctv-watch-option:hover,
+.cctv-watch-option[aria-selected='true'] {
+  background: rgba(0, 212, 255, 0.12);
+}
+
+.cctv-watch-option strong,
+.cctv-watch-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-option strong {
+  font-size: 12px;
+}
+
+.cctv-watch-option span,
+.cctv-watch-option-empty {
+  color: var(--text-secondary);
+  font: 600 10px var(--font-mono);
+}
+
+.cctv-watch-detail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap {
+  position: relative;
+  min-height: 0;
+  background: #020408;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 4px;
+  opacity: 0.24;
+}
+
+#cctv-watch-frame,
+#cctv-watch-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cctv-watch-empty {
+  color: var(--text-dim);
+  font: 700 12px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-detail-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.cctv-watch-detail-body > div {
+  min-width: 0;
+}
+
+.cctv-watch-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.cctv-watch-detail h3,
+.cctv-watch-detail p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-detail h3 {
+  font-size: 15px;
+}
+
+.cctv-watch-detail p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cctv-watch-report {
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  color: #b7f4ff;
+  background: rgba(0, 0, 0, 0.28);
+  font: 500 11px/1.45 var(--font-mono);
+  white-space: pre-wrap;
+}
+
+.cctv-watch-analysis {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cctv-watch-summary strong,
+.cctv-watch-summary span,
+#cctv-watch-assessment,
+#cctv-watch-events,
+#cctv-watch-history {
+  font: 600 11px/1.45 var(--font-mono);
+}
+
+.cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
+.cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
+.cctv-watch-summary strong[data-level='elevated'],
+.cctv-watch-summary strong[data-level='critical_review'] { color: #ff927e; }
+.cctv-watch-summary span,
+#cctv-watch-assessment { color: var(--text-secondary); }
+#cctv-watch-assessment { margin: 0; }
+
+#cctv-watch-events,
+#cctv-watch-detections,
+#cctv-watch-evidence,
+#cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
+
+.cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cctv-watch-review-actions button { padding: 7px 9px; }
+.cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
+.cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
+
+@media (max-width: 720px) {
+  .cctv-watch-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(160px, 0.7fr) minmax(0, 1fr);
+  }
+
+  .cctv-watch-detail {
+    grid-template-rows: minmax(180px, 1fr) auto minmax(0, 0.8fr);
+  }
+}
+figure .cctv-watch-detail p.proposed {
+  white-space: normal;
+  color: var(--text-primary);
+  line-height: 1.6;
+  font-size: 14px;
+  margin: 12px 14px;
+}
+figure .cctv-watch-detail p.proposed strong { color: #f0d36d; }
+svg .boundary { fill: rgba(0, 212, 255, 0.035); stroke: #327b90; stroke-dasharray: 5 4; }
+svg .boundary-label { fill: #85eaff; font: 600 11px var(--font-mono); letter-spacing: 1px; }
+svg .success { stroke: #91d7a3; }
+svg .failure { stroke: #f0d36d; }
+svg .caption { fill: #bfccd8; font-size: 12px; }
+</style></head><body><main data-work-item="PW-W2-005" data-stage="6" data-basis="e6c90971517edfa9"><header><a href="index.html#stage-6">All plans</a><p class="meta">PW-W2-005 · Stage 6 · <span data-status>DEFERRED</span></p><h1>Design the secure credential boundary for edge sites</h1></header>
+
+<section data-section="description"><h2>Work-item description</h2>
+<p>Define how a future Pipeline Watch edge agent authenticates to customer equipment and dispatch providers while keeping provider credentials inside the customer network. Document who provisions each credential, which local process can use it, how rotation and revocation work, and exactly what information may leave the site.</p>
+<p>The design implements the credential requirements of <a href="../../PRD_PIPELINE_WATCH.md">PW-EDGE-05</a> and the <a href="../../MASTER_PLAN_PIPELINE_WATCH_SOFTWARE.md">Stage 6 persistent monitoring architecture</a>. It covers the future edge boundary only. The supervised pilot continues to use its existing deployment model, with no new credential entry screen, live connection or unattended monitoring capability.</p>
+<p><strong>Acceptance</strong> Design documents how edge sites store and rotate camera, SCADA, drone, and dispatch credentials without exposing them to the control plane or browser; record review sign-off.</p>
+<p><strong>Depends on</strong> <a href="PW-W0-001.html">PW-W0-001</a></p>
+<p><strong>Delivery gate</strong> Keep this item deferred until the supervised pilot is accepted and the persistent edge deployment model is approved.</p>
+</section>
+
+<section data-section="steps"><h2>Proposed execution steps</h2><ol>
+<li><strong>Draw the trust boundary.</strong> Create <code>docs/pipeline-watch-edge-credential-boundary.md</code> with a data-flow diagram separating the customer administrator, site-local secret store, edge adapters, provider endpoints, control plane and browser. Identify which identities may provision, resolve, rotate and revoke credentials. Distinguish the edge agent’s own control-plane identity from the credentials it uses to access providers.</li>
+<li><strong>Specify storage and access for each integration.</strong> Require an encrypted, customer-controlled secret store with site-scoped service identities and restricted local administration. Keep the mapping from public source identifiers to secret references inside the site. Resolve credentials only within the authorized adapter process and avoid persisting resolved values in configuration or temporary files.
+<table><thead><tr><th scope="col">Integration</th><th scope="col">Credential use and rotation check</th></tr></thead><tbody>
+<tr><td>Camera and thermal feeds</td><td>Use a dedicated viewing account for ONVIF, RTSP or VMS access. Validate a replacement with a local read-only connection and a fresh frame.</td></tr>
+<tr><td>SCADA</td><td>Use a read-only telemetry identity or client certificate. Verify a permitted telemetry read without issuing a control command.</td></tr>
+<tr><td>Drone</td><td>Keep provider tokens, signing keys or client certificates local. Validate identity and telemetry access without launching or moving equipment.</td></tr>
+<tr><td>Dispatch</td><td>Isolate the dispatch service account from monitoring identities. Validate against a non-delivery endpoint or sandbox and preserve the separate human approval requirement for live dispatch.</td></tr>
+</tbody></table>
+</li>
+<li><strong>Document provisioning and rotation.</strong> Define a site administrator’s authenticated local provisioning procedure and a rotation schedule based on provider expiry and customer policy. Stage a replacement version, validate it with the appropriate check, switch the active reference atomically, reconnect the adapter and retire the previous version after successful validation. For providers supporting only one active credential, specify a maintenance window and recovery procedure. Record the actor, time, affected integration, version identifier and outcome without recording secret values.</li>
+<li><strong>Define the outbound data contract.</strong> Use the schema version and source kinds from <code>src/pipelineWatch/contracts/version.js</code>. Treat dispatch as a response integration, separate from the four source kinds. Allow only approved identifiers, normalized health states, timestamps, configured events, metadata and authorized clips to cross the site boundary. Keep raw video local by default. Exclude provider credentials, private keys, authenticated URLs, authorization headers, local secret references and raw provider errors from browser payloads, control-plane configuration, logs, evidence metadata, queued records and replay traffic.</li>
+<li><strong>Account for existing safeguards.</strong> Document how <code>browserPayloadForSource()</code> in <code>server/pipelineWatch/security/secrets.js</code> recursively removes recognized secret field names. Record its limitations for unexpected field names, embedded URL credentials and other outbound paths. Require the future edge implementation to construct outbound records from approved fields before transmission. Include examples using synthetic identifiers and sanitized failure codes.</li>
+<li><strong>Handle failure and recovery.</strong> Specify behavior for an inaccessible store, an expired or revoked credential, a failed replacement, interrupted rotation, disconnected operation and a lost edge device. Continue with a previous version only while it remains valid and authorized. Immediately disable affected access on suspected compromise, invalidate cached material and require local reprovisioning. Prevent configuration rollback or queued retries from restoring revoked access or repeating a dispatch. Keep unaffected adapters running and expose only a safe availability message upstream.</li>
+<li><strong>Review the design against realistic scenarios.</strong> Walk through initial provisioning, successful rotation, failed rotation, emergency revocation and offline recovery for all four integrations. Trace synthetic secret values through configuration, adapter errors, health messages, event queues, evidence exports and browser responses. Record expected containment at each boundary and identify any unresolved design decisions.</li>
+<li><strong>Record review sign-off.</strong> Add a review table with reviewer name, role, reviewed revision, date, decision, evidence and outstanding actions. Obtain security and edge operations review, including confirmation that dispatch authorization remains independent of credential validity. Keep approval pending until reviewers explicitly accept the documented boundary and required findings are resolved.</li>
+<li>Verify the proposed implementation with <code>test -s docs/pipeline-watch-edge-credential-boundary.md &amp;&amp; node --test src/pipelineWatch/contracts/version.test.mjs &amp;&amp; git diff --check</code>. Inspect the document against the integration matrix, failure scenarios and recorded approvals. The command checks document presence, shared contract compatibility and whitespace. Reviewers must separately confirm the design satisfies the credential boundary.</li>
+</ol></section>
+
+<section data-section="wireframe"><h2>Application wireframe</h2>
+<p>The credential boundary is internal. This downstream example shows what an operator could see when a camera adapter cannot authenticate after rotation. The edge agent retains the provider response and supplies only a normalized availability state.</p>
+<figure><div class="cctv-watch-module"><header class="cctv-watch-header">
+        <div>
+          <span>CCTV WATCH</span>
+          <h2>Camera Intelligence</h2>
+        </div>
+        <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
+      </header><div class="cctv-watch-detail"><p class="proposed"><strong>Camera unavailable</strong><br>The site administrator needs to restore camera access. Monitoring will resume when the feed reconnects.</p><div class="cctv-watch-analysis"><div class="cctv-watch-summary">
+              <strong id="cctv-watch-threat" data-level="normal"
+                >NO ASSESSMENT</strong
+              >
+              <span id="cctv-watch-review-state"
+                >Waiting for a fresh frame.</span
+              >
+            </div></div></div></div><figcaption>Illustrative downstream state using CCTV Watch markup from <code>index.html</code> and styles from <code>src/ui/styles/cctv-watch.css</code>. The proposed message contains no provider URL, account name, credential reference or raw error. This documentation task introduces no application UI changes.</figcaption></figure>
+</section>
+
+<section data-section="flow"><h2>Feature flowchart</h2>
+<svg viewBox="0 0 420 474" role="img" aria-label="A site administrator stages a replacement in the local secret store. The edge adapter validates it locally. If successful, activate the replacement and retire the old version. Otherwise retain an authorized valid version or pause access. Only sanitized health information crosses the site boundary to the control plane and browser.">
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs>
+<rect class="boundary" x="2" y="2" width="416" height="373" rx="14"/>
+<text class="boundary-label" x="210" y="23">CUSTOMER NETWORK · EDGE SITE</text>
+<g class="edges" marker-end="url(#tip)">
+<path d="M210 88V110"/>
+<path d="M210 161V183H106V207"/>
+<path d="M210 161V183H314V207"/>
+<path d="M106 272V288H210V307"/>
+<path d="M314 272V288H210V307"/>
+<path d="M210 357V410"/>
+</g>
+<g><title>Provision a new credential through local administration</title><rect x="67" y="36" width="286" height="52" rx="9"/><text x="210" y="57"><tspan x="210">Stage replacement credential</tspan><tspan x="210" dy="18" class="caption">Site-local encrypted store</tspan></text></g>
+<g><title>Validate the replacement with the authorized adapter</title><rect x="67" y="111" width="286" height="50" rx="9"/><text x="210" y="132"><tspan x="210">Does local validation pass?</tspan><tspan x="210" dy="17" class="caption">No live dispatch or control action</tspan></text></g>
+<text x="85" y="199">Yes</text><text x="335" y="199">No</text>
+<g><title>Activate the new version and revoke the old credential</title><rect class="success" x="12" y="208" width="188" height="64" rx="9"/><text x="106" y="231"><tspan x="106">Activate replacement</tspan><tspan x="106" dy="19" class="caption">Retire previous version</tspan></text></g>
+<g><title>Keep an authorized valid version or pause the affected adapter</title><rect class="failure" x="220" y="208" width="188" height="64" rx="9"/><text x="314" y="229"><tspan x="314">Keep valid access</tspan><tspan x="314" dy="17">or pause adapter</tspan><tspan x="314" dy="16" class="caption">Never reuse revoked keys</tspan></text></g>
+<g><title>Build an outbound health record from approved fields</title><rect x="67" y="308" width="286" height="49" rx="9"/><text x="210" y="329"><tspan x="210">Publish sanitized health</tspan><tspan x="210" dy="17" class="caption">Source ID · availability · time</tspan></text></g>
+<text class="caption" x="310" y="394">No provider secrets</text>
+<g><title>Control plane and browser receive safe status information</title><rect x="57" y="411" width="306" height="58" rx="9"/><text x="210" y="434"><tspan x="210">Control plane and browser</tspan><tspan x="210" dy="19" class="caption">Show feed availability and recovery guidance</tspan></text></g>
+</svg>
+<aside>Rotation occurs inside the site. A failed validation never grants broader access, and the control plane cannot retrieve or supply provider credentials through configuration updates.</aside>
+</section>
+
+<section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody>
+<tr><td><code>docs/pipeline-watch-edge-credential-boundary.md</code></td><td>Create the design document. Include the trust diagram, integration access matrix, storage and rotation procedures, outbound field restrictions, recovery scenarios and dated review sign-off. This is the sole implementation write target.</td></tr>
+<tr><td><code>src/pipelineWatch/contracts/version.js</code></td><td>Read-only dependency from PW-W0-001. Align examples with schema version 1, the existing source kinds and response states.</td></tr>
+<tr><td><code>server/pipelineWatch/security/secrets.js</code></td><td>Read-only reference from PW-W7-005. Document the existing browser serialization safeguard and the additional outbound paths the edge design must cover.</td></tr>
+<tr><td><code>docs/PRD_PIPELINE_WATCH.md</code></td><td>Read-only requirements reference for PW-EDGE-05, customer-network isolation and permitted upstream evidence.</td></tr>
+<tr><td><code>docs/MASTER_PLAN_PIPELINE_WATCH_SOFTWARE.md</code></td><td>Read-only architecture reference for the Stage 6 entry gate, credential rotation and live integration safeguards.</td></tr>
+<tr><td><code>docs/PIPELINE_WATCH_WORKSTREAM_TRACKER.md</code></td><td>Read-only scope reference. Preserve the deferred status and distinguish this design from future edge interface, health, configuration and queue implementation work.</td></tr>
+<tr><td><code>index.html</code></td><td>Read-only source for the downstream CCTV Watch example. No credential management controls are added.</td></tr>
+<tr><td><code>src/ui/styles/cctv-watch.css</code></td><td>Read-only source for the wireframe’s existing panel, typography and assessment styles.</td></tr>
+</tbody></table></section></main></body></html>

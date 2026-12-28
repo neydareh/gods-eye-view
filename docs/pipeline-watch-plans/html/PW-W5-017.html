@@ -1,56 +1,94 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add route geometry import for GeoJSON and KML</title>
-<style>:root{--bg:#10131a;--accent:#00d4ff;--accent-dim:rgba(0,212,255,.15);--text:#e8eaed;--muted:#bfccd8;--rule:#38424d;--mono:'JetBrains Mono','SF Mono','Fira Code',monospace;--sans:'Inter',-apple-system,BlinkMacSystemFont,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--sans)}
-main{max-width:840px;margin:auto;padding:clamp(16px,4vw,40px)}
-main>header{border-bottom:2px solid var(--accent);padding:16px 0 24px}
-main>section{padding:22px 0;border-bottom:1px solid var(--rule)}
-h1{font-size:clamp(27px,5vw,42px);line-height:1.14;margin:8px 0}
-main>section>h2{margin:0 0 12px;font-size:21px}
-a{color:#85eaff}nav{display:flex;flex-wrap:wrap;gap:12px}
-p,figure,ol,ul{margin:8px 0}ol,ul{padding-left:1.5em}li+li{margin-top:9px}
-.meta,code,small{font-family:var(--mono)}small,.meta,figcaption{color:var(--muted)}
-code{overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;table-layout:fixed}
-td,th{text-align:left;vertical-align:top;padding:10px 6px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
-th:first-child{width:38%}
-pre{background:#19232d;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;overflow:auto;font-family:var(--mono);font-size:14px}
-pre code{display:block}
-.verdict{display:inline-block;padding:.2em .7em;border-radius:.75em;border:1px solid #327b90;background:var(--accent-dim);color:#a4efff;font-family:var(--mono);font-size:.9rem}
-.notebox{border-left:3px solid #f0d36d;background:#29251d;margin:10px 0;padding:10px 14px}
-@media(max-width:480px){th,td{font-size:14px}}</style></head>
-<body><main>
-<header>
-<nav><a href="../../PIPELINE_WATCH_WORKSTREAM_TRACKER.md">Workstream tracker</a> <a href="./index.html">All plans</a></nav>
-<p class="meta">PW-W5-017 &middot; W5 map layer &middot; depends on W0-002 &middot; src/pipelineWatch/map/import.js</p>
-<h1>Add route geometry import for GeoJSON and KML</h1>
-<p><span class="verdict">DONE</span> audit verdict <span class="verdict">PASS</span></p>
-<p class="meta">Commits 4627b6131</p>
-</header>
-
-<section>
-<h2>Acceptance criteria</h2>
-<p>An approved GeoJSON or KML source imports into Pipeline and Segment records preserving route IDs, segment IDs, and coordinate reference information; add unit tests.</p>
-</section>
-
-<section>
-<h2>What exists</h2>
-<p>Import accepts approved GeoJSON LineString and MultiLineString sources and KML, producing Pipeline and Segment records that validate against the shared contracts while keeping the supplied identifiers and coordinate reference information.</p>
-</section>
-
-<section>
-<h2>Verify the proposed implementation</h2>
-<pre><code>node --test src/pipelineWatch/map/import.test.mjs</code></pre>
-<p>This page was added after the item was completed, which is why it was missing during the acceptance-criteria audit. The command is the check the audit used.</p>
-</section>
-
-<section>
-<h2>Evidence from the audit</h2>
-<p>Tests cover each accepted geometry, the identifier and coordinate-reference preservation, and the rejection of unapproved sources, malformed geometry and unsupported formats.</p>
-</section>
-
-<section>
-<h2>Caller and limits</h2>
-<p>No production importer. Nothing in the app offers an import control; this is a library entry point with tests.</p>
-<div class="notebox"><p>Rejection is the safety property: unapproved sources must not import. That behaviour is asserted, so a future import screen can rely on it.</p></div>
-</section>
-</main></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add route geometry import for GeoJSON and KML</title><style>:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 0 4px;
+}
+.panel-title {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.panel-divider {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, var(--glass-border), transparent);
+}
+.panel-collapse-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+</style></head><body><main data-work-item="PW-W5-017" data-stage="3" data-basis="608e6c8b203bcdfb"><header><a href="index.html#stage-3">All plans</a><p class="meta">PW-W5-017 · Stage 3 · <span data-status>DONE</span></p><h1>Add route geometry import for GeoJSON and KML</h1></header><section data-section="description"><h2>Work-item description</h2><p>Convert approved GeoJSON and KML route data into validated, immutable Pipeline and Segment records for the Pipeline Watch map. Preserve the source identifiers, coordinate order, optional altitude and coordinate reference so the route layer can associate each segment with its parent pipeline and apply existing visibility controls.</p><p>This implements requirement <strong>PW-SEG-05</strong> within the Stage 3 operator workflow. The importer accepts supplied geometry and record metadata. File selection, remote retrieval, persistence and map controls remain outside this work item.</p><p><strong>Acceptance</strong> An approved GeoJSON or KML source imports into Pipeline and Segment records preserving route IDs, segment IDs, and coordinate reference information; add unit tests.</p><p><strong>Depends on</strong> <a href="PW-W0-002.html">PW-W0-002</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li><strong>Establish the import boundary.</strong> Expose <code>importRouteGeometry(source, options)</code> and retain the <code>importRoute</code> alias. Require a source object with explicit approval from the trusted caller or a source ID present in <code>approvedSources</code> or <code>approvedSourceIds</code>. Check approval before parsing the payload. Return a <code>PipelineWatchGeometryImportError</code> with a stable error code for missing or unapproved sources.</li><li><strong>Normalize route geometry.</strong> Accept GeoJSON objects or JSON text containing a LineString, MultiLineString, Feature or a single route FeatureCollection. Preserve feature properties alongside the extracted geometry. Parse KML LineString coordinate tuples in longitude, latitude and optional altitude order. Represent multiple lines belonging to the same route as a MultiLineString. Reject ambiguous collections containing independently identified routes instead of silently discarding records.</li><li><strong>Validate the coordinates.</strong> Require at least two positions per line and two or three finite numeric components per position. Reject empty components, malformed JSON or KML, unsupported formats, points, polygons and empty line collections. Restrict KML extraction to line geometry so polygon coordinates cannot enter the route layer.</li><li><strong>Preserve identity and coordinate reference.</strong> Resolve the pipeline ID from <code>routeId</code>, <code>pipelineId</code>, supplied pipeline metadata or GeoJSON feature properties, in that order. Resolve the segment ID from <code>segmentId</code>, segment metadata or feature properties. Reject missing IDs. Use the explicit <code>coordinateReference</code>, then the source CRS, then the GeoJSON CRS name, falling back to <code>EPSG:4326</code> when unspecified. Preserve declared coordinates without reprojection.</li><li><strong>Construct both records together.</strong> Merge supplied pipeline and segment metadata with caller overrides. Pass the normalized route, source provenance and coordinate reference to <code>createPipeline</code>. Pass the same geometry and reference to <code>createSegment</code> with the resolved parent pipeline. Preserve status, risk, ownership and visibility metadata. Return <code>{ pipeline, segment, coordinateReference, format }</code> only after both factories succeed.</li><li><strong>Exercise the import contract.</strong> Reuse the synthetic practice route to test approved GeoJSON and KML, allowlisted source IDs, multiline geometry, altitude, feature-derived IDs, explicit CRS precedence and the default reference. Assert exact coordinate equality, parent ownership, immutable outputs and unchanged input. Cover denied sources, missing IDs, malformed tuples, unsupported geometry and failed record validation. Confirm that the existing route layer still filters private geometry according to caller authorization.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/map/import.test.mjs src/pipelineWatch/contracts/pipeline.test.mjs src/pipelineWatch/map/routes.test.mjs</code>.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="map-panel"><div class="panel-header">
+        <span class="panel-title">DATA LAYERS</span>
+        <span class="panel-divider"></span>
+        <button disabled class="panel-collapse-btn" data-collapse-target="data-panel" title="Collapse panel">+</button>
+      </div><p class="proposed"><strong>Practice Synthetic Route</strong><br>1 segment · GeoJSON · EPSG:4326<br><code>pipe-practice-001</code><br><code>seg-practice-001-a</code></p><svg viewBox="0 0 420 145" role="img" aria-label="Illustrative map showing the imported practice route from longitude minus 96.7, latitude 30.45 to longitude minus 96.6, latitude 30.55."><rect x="1" y="1" width="418" height="143" rx="8" style="fill:#0a111b;stroke:#354859"/><g stroke="#263949" stroke-width="1" fill="none"><path d="M70 2V143M140 2V143M210 2V143M280 2V143M350 2V143"/><path d="M2 36H418M2 72H418M2 108H418"/></g><path d="M82 102L338 42" stroke="#00d4ff" stroke-opacity=".16" stroke-width="12" stroke-linecap="round"/><path d="M82 102L338 42" stroke="#00d4ff" stroke-width="3" stroke-linecap="round"/><g fill="#101721" stroke="#00d4ff" stroke-width="3"><circle cx="82" cy="102" r="5"/><circle cx="338" cy="42" r="5"/></g><text x="87" y="128" style="font:11px var(--font-mono)">−96.70, 30.45</text><text x="332" y="25" style="font:11px var(--font-mono)">−96.60, 30.55</text><text x="194" y="49" style="fill:#85eaff;font:12px var(--font-mono)">Segment A</text></svg></div><figcaption>Downstream example for an authorized operator. The Data Layers header uses application markup from <code>src/ui/templates/layer-panels.html</code> and styles from <code>src/ui/styles/controls.css</code>. The illustrated geometry comes from <code>data/pipeline-fixtures/routes/practice-route.json</code>. The proposed summary shows how <code>src/pipelineWatch/map/routes.js</code> can consume the imported records. The importer itself adds no panel or upload control.</figcaption></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 460 438" role="img" aria-label="Receive a route source. Reject unapproved sources before parsing. Normalize approved GeoJSON or KML and validate line geometry, identifiers and coordinate reference. Reject invalid inputs. Create a Pipeline and its owned Segment, then return both validated records."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M145 48V76"/><path d="M145 124V158"/><path d="M267 100H303"/><path d="M145 212V243"/><path d="M267 270H303"/><path d="M145 297V329"/><path d="M145 383V402"/></g><g><title>Receive geometry and source metadata</title><rect x="23" y="1" width="244" height="47" rx="9"/><text x="145" y="20"><tspan x="145">GeoJSON or KML</tspan><tspan x="145" dy="18">and source metadata</tspan></text></g><g><title>Check explicit approval or source allowlist</title><rect x="23" y="77" width="244" height="47" rx="9"/><text x="145" y="105">Source approved?</text></g><text x="163" y="146">Yes</text><text x="285" y="90">No</text><g><title>Stop before reading geometry</title><rect x="304" y="77" width="153" height="47" rx="9" style="stroke:#ff927e"/><text x="380" y="96"><tspan x="380">Reject source</tspan><tspan x="380" dy="17">before parsing</tspan></text></g><g><title>Extract line geometry and preserve coordinate reference</title><rect x="23" y="159" width="244" height="53" rx="9"/><text x="145" y="181"><tspan x="145">Normalize route lines</tspan><tspan x="145" dy="18">Resolve IDs and CRS</tspan></text></g><g><title>Validate geometry and record inputs</title><rect x="23" y="244" width="244" height="53" rx="9"/><text x="145" y="265"><tspan x="145">Valid coordinates, IDs</tspan><tspan x="145" dy="18">and record metadata?</tspan></text></g><text x="285" y="260">No</text><text x="163" y="319">Yes</text><g><title>Report the validation failure without returning partial records</title><rect x="304" y="244" width="153" height="53" rx="9" style="stroke:#ff927e"/><text x="380" y="265"><tspan x="380">Report error</tspan><tspan x="380" dy="18">No records</tspan></text></g><g><title>Create the immutable Pipeline and validate Segment ownership</title><rect x="23" y="330" width="244" height="53" rx="9"/><text x="145" y="351"><tspan x="145">Create Pipeline</tspan><tspan x="145" dy="18">and owned Segment</tspan></text></g><g><title>Return both records with format and coordinate reference</title><rect x="23" y="403" width="244" height="33" rx="9" style="stroke:#91d7a3"/><text x="145" y="424">Return validated records</text></g></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>src/pipelineWatch/map/import.js</code></td><td>Implement approval checks, format normalization, line extraction, ID and CRS resolution, typed import errors and construction of the validated record pair.</td></tr><tr><td><code>src/pipelineWatch/map/import.test.mjs</code></td><td>Cover successful imports, metadata preservation, source approval, malformed geometry and rejection without partial results.</td></tr><tr><td><code>src/pipelineWatch/contracts/pipeline.js</code></td><td>Reuse the existing record factories and ownership validation from PW-W0-002. Keep the shared contract unchanged.</td></tr><tr><td><code>data/pipeline-fixtures/routes/practice-route.json</code></td><td>Reuse the synthetic route, segment identifiers and complete record metadata as deterministic test inputs. No fixture changes are required.</td></tr><tr><td><code>src/pipelineWatch/map/routes.js</code></td><td>Verify compatibility with the existing route layer and its authorization checks. Preserve the current rendering and visibility behavior.</td></tr></tbody></table></section></main></body></html>

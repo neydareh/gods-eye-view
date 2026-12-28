@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Repair the work-item plan set and rebuild its index</title><style>
+:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; }
+nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; }
+ol, ul { padding-left: 1.5em; }
+li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); }
+small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; }
+figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; }
+.edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) {
+  figure .cctv-watch-summary { flex-wrap: wrap; }
+  th, td { font-size: 14px; }
+}
+figure .cctv-watch-detail { display: block; }
+.cctv-watch-module {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.14), transparent 30%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    #06080d;
+  background-size: auto, 36px 36px, 36px 36px, auto;
+}
+.cctv-watch-header,
+.cctv-watch-detail,
+.cctv-watch-list-panel {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--panel-radius);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.36),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+.cctv-watch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.cctv-watch-header span,
+.cctv-watch-kicker,
+.cctv-watch-list-status {
+  color: var(--accent);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+.cctv-watch-header h2,
+.cctv-watch-detail h3 {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  letter-spacing: 1px;
+}
+.cctv-watch-header h2 { font-size: 18px; }
+.cctv-watch-header button,
+.cctv-watch-detail button {
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  border-radius: var(--btn-radius);
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--text-primary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.2px;
+  padding: 9px 12px;
+}
+.cctv-watch-header button:disabled,
+.cctv-watch-detail button:disabled { opacity: 0.45; }
+.cctv-watch-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.5fr);
+  gap: 12px;
+}
+.cctv-watch-list-panel {
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.cctv-watch-selector { position: relative; display: grid; gap: 7px; }
+.cctv-watch-selector span {
+  color: var(--text-secondary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.4px;
+}
+.cctv-watch-selector input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font: 600 12px var(--font-sans);
+  padding: 10px;
+}
+.cctv-watch-selector input::placeholder { color: var(--text-dim); }
+.cctv-watch-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: min(340px, 46vh);
+  overflow: auto;
+  border: 1px solid rgba(0, 212, 255, 0.24);
+  border-radius: 12px;
+  background: rgba(10, 12, 18, 0.96);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
+  padding: 6px;
+}
+.cctv-watch-option,
+.cctv-watch-option-empty {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  display: grid;
+  gap: 3px;
+  padding: 9px;
+  text-align: left;
+}
+.cctv-watch-option:hover,
+.cctv-watch-option[aria-selected='true'] { background: rgba(0, 212, 255, 0.12); }
+.cctv-watch-option strong,
+.cctv-watch-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cctv-watch-option strong { font-size: 12px; }
+.cctv-watch-option span,
+.cctv-watch-option-empty {
+  color: var(--text-secondary);
+  font: 600 10px var(--font-mono);
+}
+.cctv-watch-detail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
+  overflow: hidden;
+}
+.cctv-watch-frame-wrap {
+  position: relative;
+  min-height: 0;
+  background: #020408;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.cctv-watch-frame-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 4px;
+  opacity: 0.24;
+}
+#cctv-watch-frame,
+#cctv-watch-video { width: 100%; height: 100%; object-fit: cover; }
+.cctv-watch-empty {
+  color: var(--text-dim);
+  font: 700 12px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+.cctv-watch-detail-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--glass-border);
+}
+.cctv-watch-detail-body > div { min-width: 0; }
+.cctv-watch-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.cctv-watch-detail h3,
+.cctv-watch-detail p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cctv-watch-detail h3 { font-size: 15px; }
+.cctv-watch-detail p { margin-top: 4px; color: var(--text-secondary); font-size: 12px; }
+.cctv-watch-report {
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  color: #b7f4ff;
+  background: rgba(0, 0, 0, 0.28);
+  font: 500 11px/1.45 var(--font-mono);
+  white-space: pre-wrap;
+}
+.cctv-watch-analysis {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.cctv-watch-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cctv-watch-summary strong,
+.cctv-watch-summary span,
+#cctv-watch-assessment,
+#cctv-watch-events,
+#cctv-watch-history { font: 600 11px/1.45 var(--font-mono); }
+.cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
+.cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
+.cctv-watch-summary strong[data-level='elevated'],
+.cctv-watch-summary strong[data-level='critical_review'] { color: #ff927e; }
+.cctv-watch-summary span,
+#cctv-watch-assessment { color: var(--text-secondary); }
+#cctv-watch-assessment { margin: 0; }
+#cctv-watch-events,
+#cctv-watch-detections,
+#cctv-watch-evidence,
+#cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
+.cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cctv-watch-review-actions button { padding: 7px 9px; }
+.cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
+.cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
+@media (max-width: 720px) {
+  .cctv-watch-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(160px, 0.7fr) minmax(0, 1fr);
+  }
+  .cctv-watch-detail {
+    grid-template-rows: minmax(180px, 1fr) auto minmax(0, 0.8fr);
+  }
+}
+</style></head><body><main data-work-item="PW-W1-014" data-stage="1" data-basis="30b422641c262579"><header><a href="index.html#stage-1">All plans</a><p class="meta">PW-W1-014 · Stage 1 · <span data-status>REVIEW</span></p><h1>Repair the work-item plan set and rebuild its index</h1></header>
+<section data-section="description"><h2>Work-item description</h2>
+<p>Restore one current, self-contained HTML plan for every Pipeline Watch tracker row. Reconcile each page with its work-item brief and regenerate the six-stage index so reviewers can follow dependencies, inspect acceptance criteria and find the correct implementation plan from a single entry point.</p>
+<p>The Stage 1 practice run depends on separate confirmation and approval records and duplicate-free replay. Preserve those requirements in the prerequisite plans and keep their verification evidence distinct from the documentation checks. This repair leaves application behavior and tracker decisions unchanged.</p>
+<p><strong>Acceptance</strong> Every tracker row has a plan page, each page passes the plan checker, and <code>index.html</code> is regenerated. Nine rows had no page, six pages declared the wrong work-item ID, and six were stale against their tracker row; 75 more carried an outdated status label. Verify with <code>npm run plans -- check</code>.</p>
+<p><strong>Depends on</strong> <a href="PW-W1-012.html">PW-W1-012</a>, <a href="PW-W1-013.html">PW-W1-013</a></p>
+</section>
+<section data-section="steps"><h2>Proposed execution steps</h2>
+<ol>
+<li><strong>Inventory the plan set.</strong> Compare the atomic backlog IDs in <code>docs/PIPELINE_WATCH_WORKSTREAM_TRACKER.md</code> with the HTML filenames, excluding the generated index. Run <code>npm run plans -- check</code> to capture the initial diagnostics. Group discrepancies by missing page, incorrect identity, stale requirements, outdated status and unexpected file. Reconcile the reported counts against the current checkout so previously repaired pages retain their work.</li>
+<li><strong>Author the missing plans.</strong> For each uncovered ID, read <code>npm run plans -- brief ID</code>, its requirements, dependency files and relevant application code. Start from <code>npm run --silent plans -- template ID</code> and follow <a href="PW-W5-012.html">PW-W5-012</a> for the five-section structure. Assign a delivery stage from 1 through 6, include a concrete verification command, and provide a sourced application preview, labeled SVG and file badges.</li>
+<li><strong>Correct mismatched identities.</strong> Compare each affected filename with its <code>data-work-item</code>, title, visible ID, acceptance text and dependency links. If two pages were exchanged, recover both intended plans before replacing either. If a copied page describes another feature, rewrite its contents from the correct brief. Preserve valid authored details and resolve unexpected HTML files only after identifying their owner.</li>
+<li><strong>Reconcile stale requirements.</strong> Compare each stale page with its latest brief and update the affected description, execution steps, wireframe, flowchart and file impacts. Copy the current <code>data-basis</code> only after the content reflects the row. Check that PW-W1-012 and PW-W1-013 describe the practice-run assertions in <code>src/pipelineWatch/testing/practiceRun.test.mjs</code>, including separate audit events and reuse of the original dispatch on replay.</li>
+<li><strong>Refresh status labels and navigation.</strong> Preserve the <code>&lt;span data-status&gt;</code> field on every page. Run <code>npm run plans -- build</code> across the complete set to synchronize tracker statuses and regenerate <code>docs/pipeline-watch-plans/html/index.html</code>. If validation blocks the build, repair the reported page and repeat the full build. Leave status-only pages otherwise unchanged.</li>
+<li><strong>Review the generated result.</strong> Confirm each tracker ID appears once in the index, each link opens its matching page, and each return link targets the page's declared stage. Follow both prerequisite links from this page and inspect a downstream feature such as PW-W5-012. Review <code>git diff -- docs/pipeline-watch-plans/html/</code> and <code>git status --short</code> for unintended edits and newly created pages. A second build should produce no additional changes.</li>
+<li>Verify the complete plan set from the repository root with <code>npm run plans -- check</code>. Require a successful exit with no missing, extra, invalid or stale pages and no index differences. Keep the tracker status at REVIEW pending QA.</li>
+</ol>
+</section>
+<section data-section="wireframe"><h2>Application wireframe</h2>
+<figure>
+<div class="proposed"><strong>Rebuilt plan index · Downstream example</strong><br><a href="index.html">All plans</a> → <a href="PW-W5-012.html">PW-W5-012 · Add supervised session-health display</a> · <span class="meta">DONE</span></div>
+<div class="cctv-watch-module"><header class="cctv-watch-header">
+        <div>
+          <span>CCTV WATCH</span>
+          <h2>Camera Intelligence</h2>
+        </div>
+        <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
+      </header><div class="cctv-watch-detail"><p class="proposed"><strong>Stale feed</strong><br>Last frame 2 minutes ago. Check the feed connection.</p><div class="cctv-watch-analysis" aria-label="Camera analysis"><div class="cctv-watch-summary">
+              <strong id="cctv-watch-threat" data-level="normal"
+                >NO ASSESSMENT</strong
+              >
+              <span id="cctv-watch-review-state"
+                >Awaiting a fresh frame.</span
+              >
+            </div></div></div></div>
+<figcaption>Downstream example from <a href="PW-W5-012.html">PW-W5-012</a>. A reviewer follows the rebuilt index to the existing session-health plan and sees its proposed stale-feed state. The panel uses application markup from <code>index.html</code> and styles from <code>src/ui/styles/cctv-watch.css</code>. The index link and status above the panel belong to the documentation. This work item adds no controls to CCTV Watch.</figcaption>
+</figure>
+</section>
+<section data-section="flow"><h2>Feature flowchart</h2>
+<svg viewBox="0 0 460 428" role="img" aria-label="Compare tracker rows with plan pages. If a page is missing, mismatched or stale, repair it from its brief and inspect it again. When every page is valid, rebuild statuses and the stage index. Run the complete checker. Repair any remaining failures or hand the verified set to QA.">
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs>
+<g class="edges" marker-end="url(#tip)">
+<path d="M146 49V77"/>
+<path d="M250 105H280"/>
+<path d="M363 77V25H251"/>
+<path d="M146 133V169"/>
+<path d="M146 225V253"/>
+<path d="M146 301V353"/>
+<path d="M250 277H363V134"/>
+</g>
+<g><title>Read tracker rows and inspect plan files</title><rect x="42" y="1" width="208" height="48" rx="9"/><text x="146" y="21"><tspan x="146">Compare tracker rows</tspan><tspan x="146" dy="17">with plan pages</tspan></text></g>
+<g><title>Does every row have a matching current plan?</title><rect x="42" y="78" width="208" height="55" rx="9"/><text x="146" y="100"><tspan x="146">Every page present,</tspan><tspan x="146" dy="18">valid and current?</tspan></text></g>
+<text x="265" y="95">No</text>
+<g><title>Create missing pages and repair incorrect identities or stale requirements</title><rect x="281" y="78" width="164" height="55" rx="9"/><text x="363" y="100"><tspan x="363">Repair pages</tspan><tspan x="363" dy="18">from their briefs</tspan></text></g>
+<text x="125" y="155">Yes</text>
+<g><title>Build all pages to refresh tracker statuses and regenerate the stage index</title><rect x="42" y="170" width="208" height="55" rx="9"/><text x="146" y="192"><tspan x="146">Refresh status labels</tspan><tspan x="146" dy="18">and rebuild the index</tspan></text></g>
+<g><title>Run npm run plans -- check across the complete plan set</title><rect x="42" y="254" width="208" height="47" rx="9"/><text x="146" y="282">Full plan check passes?</text></g>
+<text x="275" y="267">No</text>
+<text x="125" y="331">Yes</text>
+<g><title>Review navigation and hand the verified plan set to QA</title><rect x="42" y="354" width="208" height="55" rx="9"/><text x="146" y="376"><tspan x="146">Review links and diff</tspan><tspan x="146" dy="18">for QA handoff</tspan></text></g>
+</svg>
+</section>
+<section data-section="blast-radius"><h2>Blast radius</h2>
+<table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody>
+<tr><td><code>docs/pipeline-watch-plans/html/</code></td><td>Create missing work-item pages, repair incorrect identities and stale content, and synchronize status labels across the plan set. Preserve valid existing plans.</td></tr>
+<tr><td><code>docs/pipeline-watch-plans/html/PW-W1-014.html</code></td><td>Provide the Stage 1 repair plan with its current tracker basis, REVIEW status, prerequisite links and full-set verification procedure.</td></tr>
+<tr><td><code>docs/pipeline-watch-plans/html/index.html</code></td><td>Regenerate through the harness to group all plans by their declared delivery stages and expose current titles, links and tracker statuses.</td></tr>
+<tr><td><code>docs/PIPELINE_WATCH_WORKSTREAM_TRACKER.md</code></td><td>Read-only source of work-item IDs, scope, acceptance criteria, dependencies and status labels. Preserve QA ownership of status changes.</td></tr>
+<tr><td><code>scripts/pipeline-watch-plans.mjs</code></td><td>Use the existing brief, template, build and check operations. Preserve the current fingerprint calculation, structural validation and coverage rules.</td></tr>
+<tr><td><code>src/pipelineWatch/testing/practiceRun.test.mjs</code></td><td>Read-only evidence for the prerequisite plans. Confirm their descriptions reflect the audit-separation and replay assertions without changing runtime tests.</td></tr>
+<tr><td><code>docs/pipeline-watch-plans/html/PW-W5-012.html</code></td><td>Use as the five-section reference and downstream navigation example. Preserve its authored session-health content.</td></tr>
+</tbody></table>
+</section></main></body></html>

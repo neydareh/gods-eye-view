@@ -1,56 +1,164 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add route authorization source for the standalone app</title>
-<style>:root{--bg:#10131a;--accent:#00d4ff;--accent-dim:rgba(0,212,255,.15);--text:#e8eaed;--muted:#bfccd8;--rule:#38424d;--mono:'JetBrains Mono','SF Mono','Fira Code',monospace;--sans:'Inter',-apple-system,BlinkMacSystemFont,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 var(--sans)}
-main{max-width:840px;margin:auto;padding:clamp(16px,4vw,40px)}
-main>header{border-bottom:2px solid var(--accent);padding:16px 0 24px}
-main>section{padding:22px 0;border-bottom:1px solid var(--rule)}
-h1{font-size:clamp(27px,5vw,42px);line-height:1.14;margin:8px 0}
-main>section>h2{margin:0 0 12px;font-size:21px}
-a{color:#85eaff}nav{display:flex;flex-wrap:wrap;gap:12px}
-p,figure,ol,ul{margin:8px 0}ol,ul{padding-left:1.5em}li+li{margin-top:9px}
-.meta,code,small{font-family:var(--mono)}small,.meta,figcaption{color:var(--muted)}
-code{overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;table-layout:fixed}
-td,th{text-align:left;vertical-align:top;padding:10px 6px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
-th:first-child{width:38%}
-pre{background:#19232d;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;overflow:auto;font-family:var(--mono);font-size:14px}
-pre code{display:block}
-.verdict{display:inline-block;padding:.2em .7em;border-radius:.75em;border:1px solid #327b90;background:var(--accent-dim);color:#a4efff;font-family:var(--mono);font-size:.9rem}
-.notebox{border-left:3px solid #f0d36d;background:#29251d;margin:10px 0;padding:10px 14px}
-@media(max-width:480px){th,td{font-size:14px}}</style></head>
-<body><main>
-<header>
-<nav><a href="../../PIPELINE_WATCH_WORKSTREAM_TRACKER.md">Workstream tracker</a> <a href="./index.html">All plans</a></nav>
-<p class="meta">PW-W5-018 &middot; W5 map layer &middot; depends on W5-002 &middot; src/standalone/authorization.js</p>
-<h1>Add route authorization source for the standalone app</h1>
-<p><span class="verdict">DONE</span> audit verdict <span class="verdict">PASS</span></p>
-<p class="meta">Commits 355d15c6f</p>
-</header>
-
-<section>
-<h2>Acceptance criteria</h2>
-<p>Standalone startup resolves an authorization state from one explicit source and passes it to the route layer; absent a source, protected routes stay hidden; tests cover authorized, unauthorized, and unconfigured startup.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add route authorization source for the standalone app</title><style>
+:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; }
+nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; }
+ol, ul { padding-left: 1.5em; }
+li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); }
+small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; }
+figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; }
+.edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 0 4px;
+}
+.panel-title {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.panel-divider {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, var(--glass-border), transparent);
+}
+.panel-collapse-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+</style></head><body><main data-work-item="PW-W5-018" data-stage="3" data-basis="23cef1db869d2e27"><header><a href="index.html#stage-3">All plans</a><p class="meta">PW-W5-018 · Stage 3 · <span data-status>DONE</span></p><h1>Add route authorization source for the standalone app</h1></header>
+<section data-section="description"><h2>Work-item description</h2>
+<p>Give standalone startup a single explicit <code>authorization</code> option that determines whether the operator may view protected pipeline routes. Resolve it once when constructing the layer catalog and pass the resulting boolean into the existing route visibility checks.</p>
+<p>This supports the world map requirement in PW-SEG-02 and the route access controls in PW-SEG-06. Operators can see permitted routes while protected geometry, markers and inspection details remain undiscoverable without authorization. Public routes retain their existing visibility rules.</p>
+<p><strong>Acceptance</strong> Standalone startup resolves an authorization state from one explicit source and passes it to the route layer; absent a source, protected routes stay hidden; tests cover authorized, unauthorized, and unconfigured startup.</p>
+<p><strong>Depends on</strong> <a href="PW-W5-002.html">PW-W5-002</a></p>
 </section>
-
-<section>
-<h2>What exists</h2>
-<p>Startup reads one explicit source, resolves a single authorization state, and hands it to the route layer. With no source configured, protected routes stay hidden. The local build flag PIPELINE_WATCH_AUTHORIZED is a build-time grant used for fixture testing, not a login.</p>
+<section data-section="steps"><h2>Proposed execution steps</h2>
+<ol>
+<li><strong>Define the startup authorization contract.</strong> Export <code>resolveStandaloneAuthorization(authorization)</code> from <code>src/standalone/authorization.js</code>. Accept a boolean or a synchronous zero-argument callback. Invoke a supplied callback once and grant access only when its result is strictly <code>true</code>.</li>
+<li><strong>Default to denied access.</strong> Resolve omitted values, <code>null</code>, strings, numbers, objects and non-boolean callback results to <code>false</code>. A promise must never count as permission. Allow a thrown provider error to interrupt startup before protected geometry can render. Avoid fallback permission sources such as URL parameters, browser storage or layer toggle state.</li>
+<li><strong>Connect standalone startup to the catalog.</strong> Forward the <code>authorization</code> option from <code>createStandaloneApplication</code> to <code>createStandaloneCatalog</code>. Resolve it during catalog construction and supply the result as <code>pipelineRoutesAuthorized</code> to <code>createApplicationCatalog</code>. Keep the compatibility catalog unconfigured by default.</li>
+<li><strong>Preserve route-level visibility checks.</strong> Use the existing frozen caller context passed to <code>createApplicationPipelineRoutes</code> and <code>createRouteLayer</code>. Retain <code>isPipelineVisible</code> as the policy check for private, authorized and customer routes. An owned route still requires a matching <code>ownerId</code>. Enabling or refreshing a layer must never grant additional access.</li>
+<li><strong>Test the resolver independently.</strong> Cover direct boolean values, missing configuration, callbacks returning both booleans, malformed inputs and truthy non-boolean results. Count callback invocations to verify that each catalog construction resolves permission only once.</li>
+<li><strong>Exercise the standalone route layer.</strong> Construct fresh catalogs with the existing test surface and viewer stub. Initialize and enable <code>pipeline-watch-routes</code>, then inspect the Cesium data source. Expect one entity for the authorized fixture and zero for both explicitly denied and unconfigured startup. Repeat with callback inputs and ensure a previous authorized catalog cannot affect a later unconfigured instance. Destroy each layer and abort its lifetime after inspection.</li>
+<li>Verify the proposed implementation with <code>node --test src/standalone/authorization.test.mjs src/standalone/catalog.test.mjs src/app/constructCatalog.test.mjs</code>.</li>
+</ol>
 </section>
-
-<section>
-<h2>Verify the proposed implementation</h2>
-<pre><code>node --test src/standalone/authorization.test.mjs</code></pre>
-<p>This page was added after the item was completed, which is why it was missing during the acceptance-criteria audit. The command is the check the audit used.</p>
+<section data-section="wireframe"><h2>Application wireframe</h2>
+<figure>
+<div class="map-panel">
+<div class="panel-header">
+        <span class="panel-title">DATA LAYERS</span>
+        <span class="panel-divider"></span>
+        <button disabled class="panel-collapse-btn" data-collapse-target="data-panel" title="Collapse panel">+</button>
+      </div>
+<p class="proposed"><strong>Pipeline Watch Routes · Authorized startup</strong><br>The enabled layer draws the permitted pipeline segment on the world map. Its representative marker opens the available route details.</p>
+<p class="proposed"><strong>Pipeline Watch Routes · Denied or unconfigured startup</strong><br>The same layer can be enabled. The protected fixture contributes no visible geometry, marker, label or inspection target. Public routes remain eligible for display.</p>
+</div>
+<figcaption>Downstream example in the Data Layers panel. Header markup comes from <code>src/ui/templates/layer-panels.html</code> and panel styles from <code>src/ui/styles/controls.css</code>. The annotated states describe map behavior for two separate startup configurations. Authorization remains internal, with no new permission switch or disclosure of hidden routes.</figcaption>
+</figure>
 </section>
-
-<section>
-<h2>Evidence from the audit</h2>
-<p>Tests cover authorized, unauthorized and unconfigured startup, and confirm the unconfigured case fails closed rather than falling open.</p>
+<section data-section="flow"><h2>Feature flowchart</h2>
+<svg viewBox="0 0 440 410" role="img" aria-label="Standalone startup resolves the explicit authorization option once. A strict true result permits existing ownership and visibility checks. False, missing or invalid input hides protected routes. Public routes keep their existing visibility policy.">
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs>
+<g class="edges" marker-end="url(#tip)">
+<path d="M220 48V72"/>
+<path d="M220 126V150"/>
+<path d="M220 204V222H108V251"/>
+<path d="M220 204V222H332V251"/>
+<path d="M108 307V341"/>
+<path d="M332 307V341"/>
+</g>
+<g><title>Read the standalone authorization option</title><rect x="85" y="1" width="270" height="47" rx="9"/><text x="220" y="29">Standalone startup</text></g>
+<g><title>Resolve one boolean or synchronous callback</title><rect x="85" y="73" width="270" height="53" rx="9"/><text x="220" y="95"><tspan x="220">Resolve authorization once</tspan><tspan x="220" dy="18">Pass boolean to route catalog</tspan></text></g>
+<g><title>Does the caller have explicit route authorization?</title><rect x="85" y="151" width="270" height="53" rx="9"/><text x="220" y="173"><tspan x="220">Is caller authorization</tspan><tspan x="220" dy="18">strictly true?</tspan></text></g>
+<text x="85" y="241">Yes</text><text x="353" y="241">No</text>
+<g><title>Apply the existing route visibility and owner checks</title><rect x="4" y="252" width="208" height="55" rx="9"/><text x="108" y="274"><tspan x="108">Check route visibility</tspan><tspan x="108" dy="18">and owner match</tspan></text></g>
+<g><title>Deny protected routes when permission is absent or invalid</title><rect x="228" y="252" width="208" height="55" rx="9"/><text x="332" y="274"><tspan x="332">Exclude protected routes</tspan><tspan x="332" dy="18">before rendering</tspan></text></g>
+<g><title>Publish only permitted entities and markers</title><rect x="4" y="342" width="208" height="62" rx="9"/><text x="108" y="368"><tspan x="108">Render permitted routes</tspan><tspan x="108" dy="18">and markers</tspan></text></g>
+<g><title>Public routes remain eligible for rendering</title><rect x="228" y="342" width="208" height="62" rx="9"/><text x="332" y="368"><tspan x="332">Keep public routes</tspan><tspan x="332" dy="18">eligible for display</tspan></text></g>
+</svg>
 </section>
-
-<section>
-<h2>Caller and limits</h2>
-<p>Production standalone catalog imports the resolver at startup (src/standalone/catalog.js).</p>
-<div class="notebox"><p>There is no session or entitlement provider behind this. It answers "is this build granted access", not "who is this user", so it is not multi-customer authorization.</p></div>
-</section>
-</main></body></html>
+<section data-section="blast-radius"><h2>Blast radius</h2>
+<table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody>
+<tr><td><code>src/standalone/authorization.js</code></td><td>Own the explicit startup authorization contract and strict boolean resolution. Default to denied access for missing or unsupported input.</td></tr>
+<tr><td><code>src/standalone/application.js</code></td><td>Accept the standalone authorization option and forward it to the catalog associated with the current application lifetime.</td></tr>
+<tr><td><code>src/standalone/catalog.js</code></td><td>Resolve the supplied option once per catalog and pass the result through <code>pipelineRoutesAuthorized</code>.</td></tr>
+<tr><td><code>src/standalone/authorization.test.mjs</code></td><td>Verify boolean and callback handling, absent configuration, malformed values and strict permission checks.</td></tr>
+<tr><td><code>src/standalone/catalog.test.mjs</code></td><td>Verify authorized, unauthorized and unconfigured startup through actual route-layer initialization and entity counts.</td></tr>
+<tr><td><code>src/app/constructCatalog.js</code></td><td>Read-only integration dependency. Preserve the existing default-denied authorization flag and frozen caller context.</td></tr>
+<tr><td><code>src/app/constructCatalog.test.mjs</code></td><td>Regression coverage for propagation of route authorization through the shared application catalog.</td></tr>
+<tr><td><code>src/app/layers/pipelineRoutes.js</code></td><td>Read-only rendering dependency. Confirm that route geometry, markers and downstream inspection use the same caller context.</td></tr>
+<tr><td><code>src/pipelineWatch/map/routes.js</code></td><td>Read-only dependency from PW-W5-002. Retain filtering before segment entities are added to the route layer.</td></tr>
+<tr><td><code>src/pipelineWatch/map/models.js</code></td><td>Read-only policy dependency. Preserve public visibility, explicit authorization and ownership matching without broadening access.</td></tr>
+</tbody></table>
+</section></main></body></html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add drone mission map layer</title><style>:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 0 4px;
+}
+.panel-title {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.panel-divider {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, var(--glass-border), transparent);
+}
+.panel-collapse-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+.mission-preview {
+  padding: 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--panel-radius);
+  background:
+    linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px),
+    var(--bg-dark);
+  background-size: 28px 28px;
+}
+.mission-preview .proposed {
+  max-width: 390px;
+  margin: 0 auto;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border-hover);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--btn-radius);
+  font: 12px/1.8 var(--font-mono);
+}
+.mission-preview strong { color: var(--accent); font-size: 14px; }
+.mission-preview svg { max-width: 390px; }
+.mission-preview svg text { font: 11px var(--font-mono); }
+.mission-states { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.mission-states span { padding: 4px 9px; border: 1px solid var(--glass-border-hover); border-radius: 6px; font: 11px var(--font-mono); }
+.mission-states .active { color: var(--accent); background: var(--accent-dim); }
+.mission-states .completed { color: #91d7a3; }
+.mission-states .failed { color: #ff927e; }
+</style></head><body><main data-work-item="PW-W5-015" data-stage="4" data-basis="f3ba4db182328c23"><header><a href="index.html#stage-4">All plans</a><p class="meta">PW-W5-015 · Stage 4 · <span data-status>DONE</span></p><h1>Add drone mission map layer</h1></header><section data-section="description"><h2>Work-item description</h2><p>Show the latest drone mission status on its linked pipeline segment so an authorized operator can see whether a patrol has been requested, is underway, has completed, or has failed. Each map card identifies the mission and its source. The card updates as adapter callbacks arrive and disappears when the segment leaves the operator’s permitted view.</p><p>This delivers the map visibility requirement in <code>PW-DRONE-01</code>. The mission layer consumes the existing drone adapter and uses the pipeline map’s visibility and level-of-detail decisions. Its position identifies the linked segment. Live aircraft tracking and flight commands remain outside this work item.</p><p><strong>Acceptance</strong> Requested, active, completed, and failed missions render on the map with state and source visible to authorized operators.</p><p><strong>Depends on</strong> <a href="PW-W5-004.html">PW-W5-004</a>, <a href="PW-W6-004.html">PW-W6-004</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li><strong>Connect the mission source.</strong> Use <code>createDroneMissionLayer({ source, onChange })</code> and the existing <code>pipeline-watch-drone-missions</code> layer ID. Require a mission ID, segment ID and subscription function. Initialize the card from the adapter’s current state, defaulting a new mission to Requested. Retain the subscription cleanup function for <code>destroy()</code>.</li><li><strong>Translate callbacks into operator-facing states.</strong> Map <code>requested</code> to Requested, both <code>accepted</code> and <code>launched</code> to Active, <code>completed</code> to Completed and <code>failed</code> to Failed. Keep the latest recognized state when an unsupported callback arrives. Preserve the server processor’s callback deduplication and reuse a stable <code>drone-mission-${source.missionId}</code> entry ID so repeated updates cannot create extra cards.</li><li><strong>Resolve visibility and position.</strong> Match <code>source.segmentId</code> against the caller-filtered <code>visibleSegments</code> supplied by the pipeline route layer. Use its <code>positionFor</code> callback to anchor the card to the segment’s first coordinate. Return no entries for a missing or unauthorized segment or an unusable position. Reuse the existing level-of-detail transitions and avoid introducing separate zoom thresholds.</li><li><strong>Publish the mission card.</strong> Include the readable state in the title and accessibility label, with mission ID, status and source in the details. Display the approved media locator when available and use <code>drone adapter</code> as the fallback. Keep credentials and signed URL parameters out of displayed source text. Use the existing pinned, protected list-card behavior and <code>PIPELINE_WATCH_COLLISION_GROUP</code> so nearby pipeline overlays follow the same placement rules.</li><li><strong>Keep the overlay synchronized.</strong> Have <code>publishDroneMissions</code> refresh the existing entry when the adapter changes or the authorized segment snapshot changes. Clear and hide the layer when no permitted entry remains. Ensure disabling the route layer prevents a late callback from making the card visible again. Unsubscribe and clear the overlay when the route layer is destroyed.</li><li><strong>Exercise the replay and access boundaries.</strong> Replay <code>mission-practice-001</code> through the failed attempt, subsequent request and successful completion. Assert that accepted and launched both display Active, the duplicate completion leaves one card, and the source remains visible. Cover missing media, an unrelated segment, revoked access, invalid geometry and callbacks after teardown. Confirm the existing mission requester can still publish one reviewable card for a confirmed incident.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/testing/droneMissions.test.mjs src/pipelineWatch/testing/collisionGroup.test.mjs</code>.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="map-panel"><div class="panel-header">
+        <span class="panel-title">DATA LAYERS</span>
+        <span class="panel-divider"></span>
+        <button disabled class="panel-collapse-btn" data-collapse-target="data-panel" title="Collapse panel">+</button>
+      </div><div class="mission-preview"><p class="proposed"><strong>Drone mission · Active</strong><br>Mission: mission-practice-001<br>Status: Active<br>Source: fixture://drone/practice-spill.mp4</p><svg viewBox="0 0 390 108" role="img" aria-label="Mission card anchored to pipeline segment seg-practice-001-a."><path d="M195 0V43" stroke="#00d4ff" stroke-width="1.5" stroke-dasharray="4 4" fill="none"/><path d="M5 82L76 82L128 58L195 48L267 48L326 21L385 21" stroke="#327b90" stroke-width="9" stroke-linejoin="round" fill="none"/><path d="M5 82L76 82L128 58L195 48L267 48L326 21L385 21" stroke="#85eaff" stroke-width="2" stroke-linejoin="round" fill="none"/><circle cx="195" cy="48" r="12" fill="#00d4ff" opacity=".2"/><circle cx="195" cy="48" r="5" fill="#00d4ff" stroke="#e8eaed" stroke-width="2"/><text x="225" y="84">seg-practice-001-a</text></svg></div><div class="mission-states" aria-label="Supported mission states"><span>Requested</span><span class="active">Active</span><span class="completed">Completed</span><span class="failed">Failed</span></div></div><figcaption>Data Layers header from <code>src/ui/templates/layer-panels.html</code> with panel styles from <code>src/ui/styles/controls.css</code>. The proposed overlay illustrates the card returned by <code>src/pipelineWatch/map/droneMissions.js</code> using the practice replay. The four labels show alternative states for a single mission.</figcaption><aside><strong>Downstream example</strong> After an operator confirms a spill incident, <code>src/pipelineWatch/integrations/droneMission.js</code> publishes a Requested card on this layer. An accepted or launched callback changes the same card to Active. A failed callback gives the operator a visible reason to review the patrol against the incident timeline.</aside></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 420 342" role="img" aria-label="Read the mission state or callback. Is the linked segment authorized, visible and positionable? Yes, resolve the mission label and update one card with its source. No, clear and hide the mission overlay."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M210 49V74"/><path d="M210 135V157H102V187"/><path d="M210 135V157H318V187"/><path d="M102 247V278"/></g><text x="81" y="176">Yes</text><text x="338" y="176">No</text><g><title>Read the adapter state or receive a mission callback</title><rect x="78" y="1" width="264" height="48" rx="9"/><text x="210" y="30"><tspan x="210" dy="0">Mission state or callback</tspan></text></g><g><title>Check the caller-filtered segment and its map position</title><rect x="69" y="75" width="282" height="60" rx="9"/><text x="210" y="100"><tspan x="210" dy="0">Linked segment authorized,</tspan><tspan x="210" dy="19">visible and positionable?</tspan></text></g><g><title>Resolve the four display states</title><rect x="3" y="188" width="198" height="59" rx="9"/><text x="102" y="213"><tspan x="102" dy="0">Requested · Active</tspan><tspan x="102" dy="19">Completed · Failed</tspan></text></g><g><title>Remove any previously published card and hide the layer</title><rect x="219" y="188" width="198" height="59" rx="9"/><text x="318" y="213"><tspan x="318" dy="0">Clear and hide</tspan><tspan x="318" dy="19">the mission overlay</tspan></text></g><g><title>Publish one stable mission card with its current status and source</title><rect x="3" y="279" width="198" height="59" rx="9"/><text x="102" y="304"><tspan x="102" dy="0">Update one card</tspan><tspan x="102" dy="19">with state and source</tspan></text></g></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>src/pipelineWatch/map/droneMissions.js</code></td><td>Own the mission subscription, state labels, source display, visible-segment lookup, stable overlay entry and teardown. Handle unsupported states and missing positions safely.</td></tr><tr><td><code>src/app/layers/pipelineRoutes.js</code></td><td>Verify that the route layer supplies authorized segments and Cesium positions, refreshes the card on callbacks, and clears stale entries on visibility changes or teardown.</td></tr><tr><td><code>src/pipelineWatch/map/lod.js</code></td><td>Reuse the existing world, route and local level-of-detail decisions. Preserve the current transition thresholds and hysteresis.</td></tr><tr><td><code>server/pipelineWatch/integrations/droneStatus.js</code></td><td>Preserve the incident timeline’s callback identity and deduplication contract. Check that replayed completion events remain consistent with the displayed mission state.</td></tr><tr><td><code>src/pipelineWatch/integrations/droneMission.js</code></td><td>Check compatibility with the confirmed-incident request flow, which publishes a reviewable card using the shared mission layer ID.</td></tr><tr><td><code>data/pipeline-fixtures/drones/mission-replay.json</code></td><td>Reuse the existing failure, retry, completion and duplicate callback sequence as deterministic verification data.</td></tr><tr><td><code>src/pipelineWatch/testing/droneMissions.test.mjs</code></td><td>Extend coverage for accepted and launched states, source details and fallback, stable identity, access loss, malformed positions and subscription cleanup.</td></tr><tr><td><code>src/pipelineWatch/testing/collisionGroup.test.mjs</code></td><td>Verify mission cards retain the shared Pipeline Watch collision group and remain compatible with neighboring overlays.</td></tr></tbody></table></section></main></body></html>

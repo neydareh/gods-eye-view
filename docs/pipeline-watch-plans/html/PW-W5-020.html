@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Make route authorization defaults fail closed</title><style>:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 0 4px;
+}
+.panel-title {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.panel-divider {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, var(--glass-border), transparent);
+}
+.panel-collapse-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+.route-preview {
+  margin: 12px 0;
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #102531, #08111b);
+  overflow: hidden;
+}
+.route-preview svg { max-width: none; }
+.route-preview .terrain { fill: #192f34; stroke: #335055; stroke-width: 1.3; }
+.route-preview .grid { stroke: #435e6a; stroke-width: .6; opacity: .42; }
+.route-preview .route { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.route-preview .marker { fill: #0a1923; stroke: var(--accent); stroke-width: 3; }
+.route-preview .label { font: 600 12px var(--font-mono); text-anchor: start; }
+.route-preview .source { font: 11px var(--font-mono); fill: #a9bec9; text-anchor: start; }
+.route-preview .key { fill: #101721; stroke: #354859; }
+</style></head><body><main data-work-item="PW-W5-020" data-stage="5" data-basis="50d522a2cdfeaaf2"><header><a href="index.html#stage-5">All plans</a><p class="meta">PW-W5-020 · Stage 5 · <span data-status>DONE</span></p><h1>Make route authorization defaults fail closed</h1></header><section data-section="description"><h2>Work-item description</h2><p>A caller that omits its identity must still be able to display public oil pipelines. Protected geometry must remain undiscoverable unless the caller supplies explicit authorization and satisfies the pipeline’s ownership rule. Enforce this decision before the map creates segment entities, including when callers use the model directly.</p><p>This hardens the global route layer against accidental disclosure under PRD requirements <code>PW-SEG-02</code> and <code>PW-SEG-06</code>. The current implementation already contains the restrictive defaults. Preserve them and extend regression coverage to exercise mixed visibility and repeated refreshes.</p><p><strong>Acceptance</strong> <code>createRouteLayer</code> and the route model require an explicit caller context instead of defaulting <code>authorized</code> to true, so a caller that forgets to pass it hides protected routes rather than exposing them; tests assert the missing-context case hides protected routes and that public routes still render.</p><p><strong>Depends on</strong> <a href="PW-W5-002.html">PW-W5-002</a>, <a href="PW-W5-019.html">PW-W5-019</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li><strong>Keep the layer restrictive by default.</strong> In <code>createRouteLayer</code>, resolve an omitted or null <code>callerContext</code> to <code>{ authorization: false }</code>. Pass the resolved context to <code>createPipelineModel</code> on every refresh. Skip a rejected pipeline before selecting its segments or adding geometry, IDs and source metadata to the entity map.</li><li><strong>Use the existing per-caller policy.</strong> Keep <code>isPipelineVisible</code> as the shared decision point. Public routes remain visible without context. For <code>private</code>, <code>authorized</code> and <code>customer</code> routes, require <code>callerContext.authorization === true</code>. When a pipeline has an owner, also require an exact <code>ownerId</code> match. An empty context, a truthy string or a legacy top-level <code>authorized: true</code> must confer no access.</li><li><strong>Preserve the model and layer lifecycle.</strong> Return <code>null</code> from the pipeline, segment and aggregate model paths when visibility fails. Clear previous entities before refreshing and leave the disabled layer empty. Confirm that the application passes the same resolved context to route and marker creation so a hidden pipeline cannot reappear through a downstream map representation.</li><li><strong>Exercise mixed route fixtures.</strong> Give public and protected pipelines distinct IDs and segments. With context omitted or null, assert that the complete entity list contains only the public segment with its original geometry and source. Repeat after <code>refresh()</code> and a disable/enable cycle. Assert that a protected-only layer returns an empty array without throwing.</li><li><strong>Cover explicit access and direct model calls.</strong> Test each protected policy with missing and false authorization, an authorized ownerless route, matching ownership, mismatched ownership and an absent owner ID on an owned route. Verify the legacy boolean cannot bypass the model. Retain the public model and public layer assertions as positive controls.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/map/routes.test.mjs src/pipelineWatch/map/models.test.mjs</code>. Confirm that both suites pass and inspect <code>git diff -- src/pipelineWatch/map</code> for changes outside the authorization and regression-test scope.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="map-panel"><div class="panel-header">
+        <span class="panel-title">DATA LAYERS</span>
+        <span class="panel-divider"></span>
+        <button disabled class="panel-collapse-btn" data-collapse-target="data-panel" title="Collapse panel">+</button>
+      </div><div class="route-preview"><svg viewBox="0 0 480 215" role="img" aria-label="Illustrative map showing the public Oil Route fixture and its marker when caller context is missing."><path class="terrain" d="M0 0H480V43L445 56L415 84L383 87L358 118L329 125L305 158L272 152L245 183L184 176L159 215H0Z"/><path class="grid" fill="none" d="M0 43H480M0 86H480M0 129H480M0 172H480M60 0V215M120 0V215M180 0V215M240 0V215M300 0V215M360 0V215M420 0V215"/><path class="route" d="M86 154L252 62"/><circle class="marker" cx="169" cy="108" r="7"/><circle fill="#00d4ff" cx="169" cy="108" r="2.5"/><rect class="key" x="183" y="105" width="148" height="48" rx="7"/><text class="label" x="194" y="124">Oil Route</text><text class="source" x="194" y="141">PUBLIC · FIXTURE</text><path class="route" d="M20 192H46"/><text class="source" x="56" y="196">Public pipeline</text></svg></div><p class="proposed"><strong>Downstream example · Missing caller context</strong><br>The public Oil Route fixture remains visible and selectable. Protected routes contribute no lines, markers, labels or inspection targets. The map gives no indication of how many protected routes exist.</p></div><figcaption>Data Layers header from <code>src/ui/templates/layer-panels.html</code>, with application styles from <code>src/ui/styles/controls.css</code>. The illustrative map uses the public fixture from <code>src/pipelineWatch/map/routes.test.mjs</code> to show the downstream behavior of <code>src/app/layers/pipelineRoutes.js</code>. The explanatory callout is a plan annotation. No new application control is required.</figcaption></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 440 392" role="img" aria-label="Validate each pipeline. Public routes produce visible entities. Protected routes require explicit authorization and a matching owner when owned. Missing context or failed ownership excludes the route."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M220 48V73"/><path d="M110 98H53V333"/><path d="M220 123V164"/><path d="M220 214V255"/><path d="M330 189H387V333"/><path d="M110 280H89V333"/><path d="M330 280H351V333"/></g><text x="79" y="89">No</text><text x="240" y="148">Yes</text><text x="240" y="239">Yes</text><text x="358" y="180">No</text><text x="69" y="309">Yes</text><text x="370" y="309">No</text><g><title>Validate the pipeline during layer refresh</title><rect x="110" y="1" width="220" height="47" rx="9"/><text x="220" y="29">Validate pipeline</text></g><g><title>Does the pipeline have a protected visibility policy?</title><rect x="110" y="74" width="220" height="49" rx="9"/><text x="220" y="103">Protected visibility policy?</text></g><g><title>Does the caller context explicitly grant authorization?</title><rect x="110" y="165" width="220" height="49" rx="9"/><text x="220" y="185"><tspan x="220">Caller context present</tspan><tspan x="220" dy="18">and authorization true?</tspan></text></g><g><title>Is the route ownerless or does its owner match the caller?</title><rect x="110" y="256" width="220" height="49" rx="9"/><text x="220" y="276"><tspan x="220">Owner absent or</tspan><tspan x="220" dy="18">caller owner ID matches?</tspan></text></g><g><title>Return the model and create visible segment entities</title><rect x="3" y="334" width="204" height="54" rx="9"/><text x="105" y="356"><tspan x="105">Return model</tspan><tspan x="105" dy="18">Add segment entities</tspan></text></g><g><title>Return null and omit all protected geometry</title><rect x="233" y="334" width="204" height="54" rx="9"/><text x="335" y="356"><tspan x="335">Return null</tspan><tspan x="335" dy="18">Skip route and segments</tspan></text></g></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>src/pipelineWatch/map/routes.js</code></td><td>Retain the unauthorized fallback and the model visibility check before entity creation. Preserve the existing layer API, refresh behavior and public geometry.</td></tr><tr><td><code>src/pipelineWatch/map/models.js</code></td><td>Preserve strict caller authorization and owner matching across pipeline, segment and aggregate models. Keep missing context restrictive for direct consumers.</td></tr><tr><td><code>src/pipelineWatch/map/routes.test.mjs</code></td><td>Extend existing route tests with mixed public and protected fixtures, null context, exact entity comparisons and repeated layer toggles.</td></tr><tr><td><code>src/pipelineWatch/map/models.test.mjs</code></td><td>Exercise all protected policies, malformed authorization values, ownership boundaries and direct model calls without context.</td></tr><tr><td><code>src/app/layers/pipelineRoutes.js</code></td><td>Read-only integration check. Confirm that visible snapshots, route entities and representative markers use consistent caller context. Retain existing map rendering and controls.</td></tr></tbody></table></section></main></body></html>

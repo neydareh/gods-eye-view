@@ -3,6 +3,7 @@ import { resolvePracticeReview, confirmPracticeReview } from './practiceReview.j
 import { createResponsePanel } from '../../../src/pipelineWatch/incidents/response.js';
 import { createDispatchSender } from '../integrations/dispatchSend.js';
 import { createMockDispatchAdapter } from '../../../data/pipeline-fixtures/dispatch/mockDispatch.js';
+import { createResponseLeadNotifier } from '../integrations/notifications.js';
 
 /**
  * Headless practice-run composition. It reuses the review, response, outbound
@@ -22,6 +23,7 @@ export function runPracticeResponse({
   idempotencyKey = `practice-dispatch-${observation?.id}`,
   runtime = createPipelineWatchRuntime(),
   mockAdapter = createMockDispatchAdapter({ runtime, now: () => approvedAt }),
+  notificationSender = () => {},
   overlayHost = { setEntries() {}, setVisible() {}, setRouteDetails() {} },
   state = { incidents: [], dispatches: [] },
 } = {}) {
@@ -37,13 +39,14 @@ export function runPracticeResponse({
       return { state: 'queued', mockJob: result.job, fieldUpdate: result.fieldUpdate };
     },
   };
+  const notifier = createResponseLeadNotifier({ send: notificationSender, now: () => reviewedAt });
   let runState = resolvePracticeReview(state, observation, {
-    operator, reason: reviewReason, reviewedAt, runtime,
+    operator, reason: reviewReason, reviewedAt, runtime, notifier,
   });
   const reviewed = runState;
   const target = reviewed.incidents.find((incident) => incident.idempotencyKey === observation.id) ?? reviewed.incidents[0];
   runState = confirmPracticeReview(reviewed, target.id, {
-    operator, reason: reviewReason, reviewedAt, runtime,
+    operator, reason: reviewReason, reviewedAt, runtime, notifier,
   });
   const reviewedIncident = runState.incidents.find((incident) => incident.id === target.id);
 
@@ -130,5 +133,6 @@ export function runPracticeResponse({
     state: runState,
     sender,
     response,
+    notifier,
   });
 }

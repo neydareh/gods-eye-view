@@ -18,7 +18,7 @@ export function createResponseLeadNotifier({ send, now = () => new Date().toISOS
     payload: 'the complete incident record is passed unchanged, including source references and evidence ids',
     decisions: 'confirm and escalate notify; acknowledge and dismiss are deliberately excluded',
     vocabulary: 'callers may pass review actions confirm/escalate or resulting states confirmed/escalated; acknowledge, dismiss, and more_review do not notify',
-    integration: 'no review path in this repository calls notify yet; the one-send behavior is composed by the caller and covered here',
+    integration: 'the practice review path calls notify after an applied review; its injected sender is the only delivery seam',
     idempotency: 'incident id, decision, and response-lead identity form the process-lifetime key; a different lead is a different notification target',
     recipient: 'the assigned response-lead record is used as supplied; no address is invented',
   });

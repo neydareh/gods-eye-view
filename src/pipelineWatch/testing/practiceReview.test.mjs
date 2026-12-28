@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { confirmPracticeReview, resolvePracticeReview } from '../../../server/pipelineWatch/incidents/practiceReview.js';
+import { confirmPracticeReview, escalatePracticeReview, resolvePracticeReview } from '../../../server/pipelineWatch/incidents/practiceReview.js';
 import { createPipelineWatchRuntime } from '../../../server/pipelineWatch/runtime.js';
+import { createResponseLeadNotifier } from '../../../server/pipelineWatch/integrations/notifications.js';
 
 const observation = { id: 'obs-practice-spill-001', pipelineId: 'pipe-practice-001', segmentId: 'seg-practice-001-a', label: 'possible_spill', severity: 'high', confidence: 0.91, evidenceIds: ['evidence-practice-spill-frame-001'], observedAt: '2026-11-23T18:00:10.000Z' };
 
@@ -20,4 +21,21 @@ test('resolves repeated observations to one reviewed incident and confirms once'
   assert.deepEqual(repeated.incidents[0].evidenceIds, observation.evidenceIds);
   assert.deepEqual(replayed, confirmed); assert.deepEqual(confirmed.dispatches, []);
   assert.deepEqual(runtime.auditStore.list().map((event) => event.action), ['review_applied', 'review_applied']);
+});
+
+test('practice review notifies a recorded lead once for confirmation and escalation only', () => {
+  const calls = [];
+  const notifier = createResponseLeadNotifier({ send(value) { calls.push(value); } });
+  const runtime = createPipelineWatchRuntime();
+  const withLead = { ...observation, responseLead: { id: 'lead-practice-1', name: 'Lead One' } };
+  const first = resolvePracticeReview({ incidents: [], dispatches: [] }, withLead, { operator: 'operator-1', reason: 'Review evidence', reviewedAt: '2026-11-23T18:01:00.000Z', runtime, notifier });
+  const confirmed = confirmPracticeReview(first, first.incidents[0].id, { operator: 'operator-1', reason: 'Confirmed', reviewedAt: '2026-11-23T18:02:00.000Z', runtime, notifier });
+  const replayed = confirmPracticeReview(confirmed, first.incidents[0].id, { operator: 'operator-1', reason: 'Confirmed', reviewedAt: '2026-11-23T18:02:00.000Z', runtime, notifier });
+  assert.deepEqual(calls.map((call) => call.decision), ['confirm']);
+  assert.equal(replayed.incidents[0].state, 'confirmed');
+
+  const escalationReview = resolvePracticeReview({ incidents: [], dispatches: [] }, { ...withLead, id: 'obs-practice-spill-002' }, { operator: 'operator-1', reason: 'Review evidence', reviewedAt: '2026-11-23T18:01:00.000Z', runtime, notifier });
+  const escalation = escalatePracticeReview(escalationReview, escalationReview.incidents[0].id, { operator: 'operator-1', reason: 'Escalated', reviewedAt: '2026-11-23T18:02:00.000Z', runtime, notifier });
+  assert.deepEqual(calls.map((call) => call.decision), ['confirm', 'escalate']);
+  assert.equal(escalation.incidents[0].state, 'escalated');
 });

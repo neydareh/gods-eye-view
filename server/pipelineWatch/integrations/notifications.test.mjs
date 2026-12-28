@@ -41,7 +41,7 @@ test('resulting confirmed and escalated states map explicitly to notifying actio
   assert.equal(notifier.notify({ ...incident, id: 'incident-confirmed' }, 'confirmed').sent, true);
   assert.equal(notifier.notify({ ...incident, id: 'incident-escalated' }, 'escalated').sent, true);
   assert.deepEqual(calls.map((call) => call.decision), ['confirm', 'escalate']);
-  assert.match(notifier.boundary.integration, /no review path/);
+  assert.match(notifier.boundary.integration, /practice review path calls notify/);
 });
 
 test('missing lead sends nothing and does not invent a recipient', () => {

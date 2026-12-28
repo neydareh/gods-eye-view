@@ -10,7 +10,7 @@ const segment = { id: 'seg-practice-001-a' };
 test('acknowledgement resolves mapping, audits actor/time, and performs zero control writes', () => {
   let writes = 0;
   const store = createAuditEventStore();
-  const acknowledgement = createScadaAcknowledgement({ mapper: createScadaMapper(), audit: createAuditEventWriter({ store }), controlWriter: { write() { writes++; } } });
+  const acknowledgement = createScadaAcknowledgement({ mapper: createScadaMapper(), audit: createAuditEventWriter({ store }), controlWriter: { write() { writes++; } }, authorizationSource: { authorize({ actor, alarm, mapping }) { return actor === 'operator-7' && alarm.id === 'scada-alarm-001' && mapping.segmentId === segment.id; } } });
   const result = acknowledgement.acknowledge(alarm, { actor: 'operator-7', occurredAt: '2026-12-26T18:00:00.000Z', authorized: true, visibleSegments: [segment] });
   assert.equal(result.acknowledged, true);
   assert.equal(result.mapping.segmentId, segment.id);
@@ -27,12 +27,25 @@ test('acknowledgement resolves mapping, audits actor/time, and performs zero con
 test('unmapped and protected alarms fail closed without audit or control writes', () => {
   let writes = 0;
   const store = createAuditEventStore();
-  const acknowledgement = createScadaAcknowledgement({ audit: createAuditEventWriter({ store }), controlWriter: { write() { writes++; } } });
+  const acknowledgement = createScadaAcknowledgement({ audit: createAuditEventWriter({ store }), controlWriter: { write() { writes++; } }, authorizationSource: { authorize: () => false } });
   const unmapped = acknowledgement.acknowledge({ ...alarm, tagId: 'unknown-tag' }, { actor: 'operator-7', authorized: true, visibleSegments: [segment] });
   assert.equal(unmapped.acknowledged, false);
   const protectedAlarm = acknowledgement.acknowledge(alarm, { actor: 'operator-7', authorized: false, visibleSegments: [segment] });
   assert.equal(protectedAlarm.acknowledged, false);
+  assert.equal(protectedAlarm.mapping.segmentId, segment.id);
+  const hidden = createScadaAcknowledgement({ audit: createAuditEventWriter({ store }), authorizationSource: { authorize: () => true } }).acknowledge(alarm, { actor: 'operator-7', authorized: true, visibleSegments: [] });
+  assert.equal(hidden.acknowledged, false);
+  assert.equal(hidden.mapping.segmentId, segment.id);
   assert.equal(store.list().length, 0);
   assert.equal(writes, 0);
+});
+
+test('caller authorization boolean alone cannot acknowledge without a source', () => {
+  const store = createAuditEventStore();
+  const result = createScadaAcknowledgement({ audit: createAuditEventWriter({ store }) }).acknowledge(alarm, { actor: 'operator-7', authorized: true, visibleSegments: [segment] });
+  assert.equal(result.acknowledged, false);
+  assert.match(result.reason, /no explicit authorization source/);
+  assert.equal(result.mapping.segmentId, segment.id);
+  assert.equal(store.list().length, 0);
 });
 

@@ -44,6 +44,20 @@ test('approved webhook failure reaches the fallback once with the same approval 
   assert.match(setup.fallback.boundary.idempotency, /process-lifetime/);
 });
 
+test('adapter failure records distinct sender refusal and fallback attempt audits', () => {
+  const setup = makeFallback();
+  const result = setup.fallback.send({ incidentId: 'incident-1', approvalId: 'approval-1', idempotencyKey: 'dispatch-audit-1' });
+  assert.equal(result.accepted, true);
+  assert.deepEqual(setup.sender.audit().map(({ action, code, idempotencyKey }) => ({ action, code, idempotencyKey })), [
+    { action: 'dispatch_refused', code: 'transport_unavailable', idempotencyKey: 'dispatch-audit-1' },
+  ]);
+  assert.deepEqual(setup.fallback.audit().map(({ route, idempotencyKey, delivered }) => ({ route, idempotencyKey, delivered })), [
+    { route: 'fallback', idempotencyKey: 'dispatch-audit-1', delivered: false },
+  ]);
+  assert.notEqual(setup.sender.audit()[0].action, setup.fallback.audit()[0].route);
+  assert.match(setup.fallback.boundary.failedWebhook, /records a transport_unavailable refusal/);
+});
+
 test('unapproved dispatch never reaches webhook or fallback', () => {
   const setup = makeFallback();
   const result = setup.fallback.send({ incidentId: 'incident-1', approvalId: 'missing', idempotencyKey: 'dispatch-2' });

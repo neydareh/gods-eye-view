@@ -10,7 +10,7 @@ export function createDispatchFallback({ dispatchSender, approvalRegistry, fallb
     idempotency: 'fallback attempts are remembered by idempotency key in process-lifetime memory',
     approval: 'approval id and incident are preflight-checked against the W5-011 registry before the fallback; the sender checks them again',
     delivery: 'transport invocation is observed; message delivery is not claimed',
-    failedWebhook: 'an adapter failure may leave no W6-005 job or sender audit row; this fallback audit records the attempted fallback separately',
+    failedWebhook: 'an adapter failure records a transport_unavailable refusal in the sender audit; this fallback records its own route: fallback attempt separately, and neither record claims delivery',
   });
 
   function send(input = {}) {

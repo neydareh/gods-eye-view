@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Keep a failed notification from aborting a review</title><style>:root {
+  --bg-dark: #0a0a0f;
+  --glass-bg: rgba(12, 12, 20, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.15);
+  --accent: #00d4ff;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --accent-glow: rgba(0, 212, 255, 0.4);
+  --text-primary: #e8eaed;
+  --text-secondary: rgba(232, 234, 237, 0.5);
+  --text-dim: rgba(232, 234, 237, 0.3);
+  --menu-bg: #12121c;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --panel-radius: 16px;
+  --btn-radius: 10px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  --left-stack-x: 52px;
+  --right-rail-x: 52px;
+  --left-stack-top: 26vh;
+  --left-stack-gap: 72px;
+  --left-collapsed-width: 176px;
+  --display-panel-expanded-width: 272px;
+  --cockpit-radio-collapsed-width: 148px;
+  --cockpit-radio-expanded-width: 232px;
+}* { box-sizing: border-box; }
+body { margin: 0; background: #10131a; color: #e8eaed; font: 16px/1.55 var(--font-sans); }
+main { max-width: 840px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+main > header { border-bottom: 2px solid var(--accent); padding: 16px 0 24px; }
+main > section { padding: 22px 0; border-bottom: 1px solid #38424d; }
+h1 { font-size: clamp(27px, 5vw, 42px); line-height: 1.14; margin: 8px 0; }
+main > section > h2 { margin: 0 0 12px; font-size: 21px; }
+a { color: #85eaff; } nav { display: flex; flex-wrap: wrap; gap: 12px; }
+p, figure, ol { margin: 8px 0; } ol, ul { padding-left: 1.5em; } li + li { margin-top: 9px; }
+.meta, code, small { font-family: var(--font-mono); } small, .meta, figcaption { color: #bfccd8; }
+code { overflow-wrap: anywhere; } table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: left; vertical-align: top; padding: 10px 6px; border-bottom: 1px solid #38424d; overflow-wrap: anywhere; }
+th:first-child { width: 45%; }
+[data-section="blast-radius"] td:first-child > code {
+  display: inline-block; max-width: 100%; padding: .24em .65em; background: var(--accent-dim);
+  border: 1px solid #327b90; border-radius: .75em; color: #a4efff; font-size: .875rem; line-height: 1.45;
+}
+figure > .cctv-watch-module, .map-panel { border: 1px solid #354859; border-radius: 12px; overflow: hidden; }
+.map-panel { background: #101721; padding: 15px; } figure .panel-title { color: #a9bec9; }
+.proposed { border-left: 3px solid #f0d36d; background: #29251d; margin: 6px 0; padding: 10px 14px; overflow-wrap: anywhere; }
+figcaption, aside { margin-top: 8px; font-size: 14px; }
+svg { display: block; width: 100%; max-width: 475px; margin: auto; height: auto; }
+svg text { fill: #e8eaed; text-anchor: middle; font: 14px var(--font-sans); }
+svg rect { fill: #19232d; stroke: #64798a; } .edges { stroke: var(--accent); stroke-width: 2; fill: none; }
+@media (max-width: 480px) { figure .cctv-watch-summary { flex-wrap: wrap; } th, td { font-size: 14px; } }
+figure .cctv-watch-detail { display: block; }
+.cctv-watch-module {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.14), transparent 30%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    #06080d;
+  background-size:
+    auto,
+    36px 36px,
+    36px 36px,
+    auto;
+}
+
+.cctv-watch-header,
+.cctv-watch-detail,
+.cctv-watch-list-panel {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--panel-radius);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.35);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.36),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.cctv-watch-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-header span,
+.cctv-watch-kicker,
+.cctv-watch-list-status {
+  color: var(--accent);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-header h2,
+.cctv-watch-detail h3 {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  letter-spacing: 1px;
+}
+
+.cctv-watch-header h2 {
+  font-size: 18px;
+}
+
+.cctv-watch-header button,
+.cctv-watch-detail button {
+  border: 1px solid rgba(0, 212, 255, 0.34);
+  border-radius: var(--btn-radius);
+  background: rgba(0, 212, 255, 0.1);
+  color: var(--text-primary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.2px;
+  padding: 9px 12px;
+}
+
+.cctv-watch-header button:disabled,
+.cctv-watch-detail button:disabled {
+  opacity: 0.45;
+}
+
+.cctv-watch-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.5fr);
+  gap: 12px;
+}
+
+.cctv-watch-list-panel {
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.cctv-watch-selector {
+  position: relative;
+  display: grid;
+  gap: 7px;
+}
+
+.cctv-watch-selector span {
+  color: var(--text-secondary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: 1.4px;
+}
+
+.cctv-watch-selector input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font: 600 12px var(--font-sans);
+  padding: 10px;
+}
+
+.cctv-watch-selector input::placeholder {
+  color: var(--text-dim);
+}
+
+.cctv-watch-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: min(340px, 46vh);
+  overflow: auto;
+  border: 1px solid rgba(0, 212, 255, 0.24);
+  border-radius: 12px;
+  background: rgba(10, 12, 18, 0.96);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.44);
+  padding: 6px;
+}
+
+.cctv-watch-option,
+.cctv-watch-option-empty {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  display: grid;
+  gap: 3px;
+  padding: 9px;
+  text-align: left;
+}
+
+.cctv-watch-option:hover,
+.cctv-watch-option[aria-selected='true'] {
+  background: rgba(0, 212, 255, 0.12);
+}
+
+.cctv-watch-option strong,
+.cctv-watch-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-option strong {
+  font-size: 12px;
+}
+
+.cctv-watch-option span,
+.cctv-watch-option-empty {
+  color: var(--text-secondary);
+  font: 600 10px var(--font-mono);
+}
+
+.cctv-watch-detail {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(220px, 1fr) auto minmax(120px, 0.44fr);
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap {
+  position: relative;
+  min-height: 0;
+  background: #020408;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.cctv-watch-frame-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 4px;
+  opacity: 0.24;
+}
+
+#cctv-watch-frame,
+#cctv-watch-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cctv-watch-empty {
+  color: var(--text-dim);
+  font: 700 12px var(--font-mono);
+  letter-spacing: 1.8px;
+}
+
+.cctv-watch-detail-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--glass-border);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.cctv-watch-detail-body > div {
+  min-width: 0;
+}
+
+.cctv-watch-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.cctv-watch-detail h3,
+.cctv-watch-detail p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cctv-watch-detail h3 {
+  font-size: 15px;
+}
+
+.cctv-watch-detail p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.cctv-watch-report {
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 14px;
+  color: #b7f4ff;
+  background: rgba(0, 0, 0, 0.28);
+  font: 500 11px/1.45 var(--font-mono);
+  white-space: pre-wrap;
+}
+
+.cctv-watch-analysis {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.cctv-watch-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cctv-watch-summary strong,
+.cctv-watch-summary span,
+#cctv-watch-assessment,
+#cctv-watch-events,
+#cctv-watch-history {
+  font: 600 11px/1.45 var(--font-mono);
+}
+
+.cctv-watch-summary strong[data-level='normal'] { color: #91d7a3; }
+.cctv-watch-summary strong[data-level='watch'] { color: #f0d36d; }
+.cctv-watch-summary strong[data-level='elevated'],
+.cctv-watch-summary strong[data-level='critical_review'] { color: #ff927e; }
+.cctv-watch-summary span,
+#cctv-watch-assessment { color: var(--text-secondary); }
+#cctv-watch-assessment { margin: 0; }
+
+#cctv-watch-events,
+#cctv-watch-detections,
+#cctv-watch-evidence,
+#cctv-watch-history { margin: 0; padding-left: 18px; color: var(--text-primary); }
+
+.cctv-watch-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cctv-watch-review-actions button { padding: 7px 9px; }
+.cctv-watch-analysis h4 { margin: 2px 0 0; font: 700 10px var(--font-mono); color: var(--text-secondary); }
+.cctv-watch-analysis .cctv-watch-report { max-height: 180px; }
+
+@media (max-width: 720px) {
+  .cctv-watch-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(160px, 0.7fr) minmax(0, 1fr);
+  }
+
+  .cctv-watch-detail {
+    grid-template-rows: minmax(180px, 1fr) auto minmax(0, 0.8fr);
+  }
+}
+figure .cctv-watch-detail .proposed {
+  white-space: normal;
+  color: #f0d36d;
+  margin: 0;
+  font: 600 11px/1.6 var(--font-mono);
+}
+figure .cctv-watch-report { overflow-wrap: anywhere; }
+svg .success { fill: #102e26; stroke: #519b79; }
+svg .failure { fill: #30291b; stroke: #c6a84e; }
+svg .result { fill: #102c38; stroke: var(--accent); }
+svg .branch { fill: #a9bec9; font-size: 12px; }
+</style></head><body><main data-work-item="PW-W6-019" data-stage="5" data-basis="1894123b48245f40"><header><a href="index.html#stage-5">All plans</a><p class="meta">PW-W6-019 · Stage 5 · <span data-status>PLANNED</span></p><h1>Keep a failed notification from aborting a review</h1></header><section data-section="description"><h2>Work-item description</h2><p>Protect the practice review result when the response-lead notification fails. Today, <code>runtime.applyReview()</code> records the operator’s decision and writes its audit event before <code>notifyReview()</code> calls the injected notifier. A throwing sender interrupts the return path, leaving the caller without the updated incident even though the audit already records the decision.</p><p>Convert a synchronous notification exception into a refusal receipt containing <code>sent: false</code> and the failure reason. Return that receipt alongside the reviewed incident through the existing <code>notifications</code> collection. Preserve the notification rules established by PW-INC-07 and PW-W6-014, including the assigned lead, the complete incident payload and the restriction to confirmation and escalation.</p><p><strong>Acceptance</strong> A sender that throws, or a notifier that fails, produces a refusal receipt with the failure reason and the review result still reaches the caller, so no notification outcome can discard an applied and audited review. A test injects a throwing sender and asserts the review result, the refusal receipt and the audit row all survive.</p><p><strong>Depends on</strong> <a href="PW-W6-014.html">PW-W6-014</a></p></section><section data-section="steps"><h2>Proposed execution steps</h2><ol><li><strong>Isolate the notification call.</strong> In <code>notifyReview()</code>, retain the existing <code>null</code> return when no callable notifier is configured. Guard the synchronous invocation of <code>notifier.notify(incident, decision)</code> so an exception from either the notifier or its injected sender is handled in one place. Keep incident creation, review validation, <code>runtime.applyReview()</code> and audit writes outside that exception handler.</li><li><strong>Return a refusal with the reason.</strong> On failure, return an immutable receipt matching the existing refusal shape, such as <code>Object.freeze({ sent: false, reason: 'Sender unavailable' })</code>. Use the thrown error’s nonempty message or a nonempty thrown string. Supply a stable fallback such as <code>Notification failed</code> for an empty or unusable value. Avoid storing an exception object or stack trace in the receipt.</li><li><strong>Preserve the completed decision.</strong> Let <code>resolvePracticeReview()</code> and <code>applyPracticeReviewDecision()</code> continue through their existing return paths. Use <code>appendNotification()</code> to retain prior receipts and append the new refusal once. Preserve the updated incident, review history, evidence references and dispatches. Pass through successful receipts and existing refusals for excluded decisions, missing leads and duplicates unchanged.</li><li><strong>Keep replay behavior intact.</strong> Retain the existing early returns for repeated observations and decisions. A repeated confirmation after a failed send must leave the returned state, sender call count and audit count unchanged. Do not retry delivery, fabricate a successful send, change the notifier’s deduplication map or introduce real email, SMS or dispatch activity.</li><li><strong>Exercise a throwing sender.</strong> Extend <code>practiceReview.test.mjs</code> with a real <code>createPipelineWatchRuntime()</code> and a practice observation carrying <code>responseLead</code>. Acknowledge it, then confirm through <code>createResponseLeadNotifier()</code> with an injected sender that counts its call and throws <code>Error('Sender unavailable')</code>. Assert that the caller receives one confirmed incident with the original acknowledgement and the new confirmation, that the last receipt has <code>sent: false</code> and the exact reason, and that the notifier’s successful-send audit remains empty.</li><li><strong>Verify the audit and failure boundaries.</strong> Assert that <code>runtime.auditStore.list()</code> contains exactly two <code>review_applied</code> events for the acknowledgement and confirmation, with the expected incident ID and operator on the second event. Replay the confirmation and assert no additional event, receipt or send attempt. Use a separate acknowledged incident to test escalation with a directly throwing notifier. Cover a non-Error throw, an absent notifier and a runtime review failure that must still propagate. Retain the existing successful-send tests.</li><li>Verify the proposed implementation with <code>node --test src/pipelineWatch/testing/practiceReview.test.mjs server/pipelineWatch/audit/events.test.mjs</code>. Inspect the implementation and regression-test changes with <code>git diff -- server/pipelineWatch/incidents/practiceReview.js src/pipelineWatch/testing/practiceReview.test.mjs</code>.</li></ol></section><section data-section="wireframe"><h2>Application wireframe</h2><figure><div class="cctv-watch-module"><header class="cctv-watch-header">
+        <div>
+          <span>CCTV WATCH</span>
+          <h2>Camera Intelligence</h2>
+        </div>
+        <button disabled id="cctv-watch-refresh" type="button">REFRESH</button>
+      </header><div class="cctv-watch-detail"><div class="cctv-watch-analysis"><div class="cctv-watch-summary">
+              <strong id="cctv-watch-threat" data-level="elevated"
+                >POSSIBLE SPILL</strong
+              >
+              <span id="cctv-watch-review-state"
+                >Confirmed by operator-1</span
+              >
+            </div><p id="cctv-watch-assessment">Practice incident · seg-practice-001-a</p><p class="proposed"><strong>Response-lead notification failed</strong><br>Sender unavailable. Your confirmation was recorded.</p><h4>REVIEW HISTORY</h4><ul id="cctv-watch-history"><li>18:01 UTC · Acknowledged by operator-1</li><li>18:02 UTC · Confirmed by operator-1</li></ul><h4>RETURNED NOTIFICATION RECEIPT</h4><pre class="cctv-watch-report">{
+  "sent": false,
+  "reason": "Sender unavailable"
+}</pre></div></div></div><figcaption>Downstream example of how the CCTV Watch panel could present the returned review and refusal independently. Panel markup comes from <code>index.html</code> and styles from <code>src/ui/styles/cctv-watch.css</code>. The warning and receipt illustrate the proposed server behavior. This work item requires no panel changes.</figcaption></figure></section><section data-section="flow"><h2>Feature flowchart</h2><svg viewBox="0 0 460 428" role="img" aria-label="Apply and audit a valid new review. Attempt notification when configured. If the notifier throws, create a refusal receipt with the failure reason. Otherwise preserve its existing result. Both paths return the reviewed incident and notification history."><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#00d4ff" d="M0 0L10 5L0 10Z"/></marker></defs><g class="edges" marker-end="url(#tip)"><path d="M230 52V75"/><path d="M230 125V148"/><path d="M230 198V220H112V250"/><path d="M230 198V220H348V250"/><path d="M112 310V332H230V355"/><path d="M348 310V332H230V355"/></g><text class="branch" x="87" y="239">Yes</text><text class="branch" x="370" y="239">No</text><g><title>Apply the review and retain its audit event</title><rect x="89" y="2" width="282" height="50" rx="9"/><text x="230" y="23"><tspan x="230">Apply the review</tspan><tspan x="230" dy="18">Write the audit event</tspan></text></g><g><title>Call the configured notifier with the reviewed incident</title><rect x="89" y="76" width="282" height="49" rx="9"/><text x="230" y="97"><tspan x="230">Call notifyReview</tspan><tspan x="230" dy="18">with the updated incident</tspan></text></g><g><title>Did the sender or notifier throw?</title><rect x="89" y="149" width="282" height="49" rx="9"/><text x="230" y="178">Did notification throw?</text></g><g><title>Record a refusal with the failure reason</title><rect class="failure" x="4" y="251" width="216" height="59" rx="9"/><text x="112" y="275"><tspan x="112">Create refusal receipt</tspan><tspan x="112" dy="19">sent: false + reason</tspan></text></g><g><title>Preserve the existing receipt or return no receipt when disabled</title><rect class="success" x="240" y="251" width="216" height="59" rx="9"/><text x="348" y="275"><tspan x="348">Keep the receipt or</tspan><tspan x="348" dy="19">skip if unconfigured</tspan></text></g><g><title>Return the applied review, preserved audit and updated notification history</title><rect class="result" x="64" y="356" width="332" height="67" rx="9"/><text x="230" y="380"><tspan x="230">Return the reviewed incident</tspan><tspan x="230" dy="19">and notification history</tspan><tspan x="230" dy="17" class="branch">Original audit event remains intact</tspan></text></g></svg></section><section data-section="blast-radius"><h2>Blast radius</h2><table><thead><tr><th scope="col">Repository path</th><th scope="col">Proposed impact</th></tr></thead><tbody><tr><td><code>server/pipelineWatch/incidents/practiceReview.js</code></td><td>Modify the shared <code>notifyReview()</code> helper to convert synchronous notification exceptions into refusal receipts. Preserve both review return paths and their existing replay guards.</td></tr><tr><td><code>src/pipelineWatch/testing/practiceReview.test.mjs</code></td><td>Add regression coverage for a throwing sender, a failing notifier, retained incident decisions, refusal reasons, audit events and replay behavior. Verify that genuine review failures still propagate.</td></tr><tr><td><code>server/pipelineWatch/integrations/notifications.js</code></td><td>Read-only dependency from PW-W6-014. Exercise the real injected sender and existing receipt contract. Preserve lead selection, eligible decisions and successful-send deduplication.</td></tr><tr><td><code>server/pipelineWatch/runtime.js</code></td><td>Read-only dependency. Use the existing runtime to apply reviews and inspect the audit store independently of notification outcomes.</td></tr><tr><td><code>server/pipelineWatch/audit/events.test.mjs</code></td><td>Run unchanged as a regression check for review audit events and runtime audit ordering.</td></tr></tbody></table></section></main></body></html>

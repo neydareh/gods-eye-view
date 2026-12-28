@@ -71,7 +71,6 @@ if (supportedBreaks.has(broken)) try {
     const replayObservation = broken === 'missing-fixture' ? null : { ...observation, segmentId: broken === 'wrong-segment' ? 'segment-not-in-pilot-fixture' : observation.segmentId };
     if (replayObservation && replayObservation.segmentId !== observation.segmentId) throw new Error(`wrong segment ${replayObservation.segmentId}; expected ${observation.segmentId}`);
     const notifications = [];
-    observedNotificationCount = 0;
     result = runPracticeResponse({
       observation: replayObservation,
       operator: 'pilot-operator',
@@ -82,8 +81,9 @@ if (supportedBreaks.has(broken)) try {
       reviewedAt: '2026-12-26T18:01:00.000Z',
       approvedAt: '2026-12-26T18:02:00.000Z',
       updatedAt: '2026-12-26T18:06:00.000Z',
-      notificationSender: (notification) => { notifications.push(notification); observedNotificationCount += 1; },
+      notificationSender: (notification) => notifications.push(notification),
     });
+    observedNotificationCount = notifications.length;
   }
 } catch (error) {
   report('review', 'W5-010', 'FAIL', `practice fixture could not be replayed: ${error.message}`);
